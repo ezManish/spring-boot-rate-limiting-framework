@@ -4,9 +4,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.ezmanish.trafficcontrol.spring.autoconfigure.TrafficControlProperties;
 import io.github.ezmanish.trafficcontrol.spring.validation.PolicyConfigValidator;
 import io.github.ezmanish.trafficcontrol.spring.web.policy.PolicyRegistry;
+import io.lettuce.core.RedisException;
 import io.lettuce.core.cluster.api.sync.RedisClusterCommands;
 import io.lettuce.core.pubsub.RedisPubSubListener;
 import io.lettuce.core.pubsub.StatefulRedisPubSubConnection;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,7 +26,7 @@ public class RedisPolicyUpdateSubscriber implements RedisPubSubListener<String, 
   private final RedisClusterCommands<String, String> commands;
   private final PolicyConfigValidator validator;
   private final ObjectMapper objectMapper;
-  private StatefulRedisPubSubConnection<String, String> pubSubConnection;
+  private volatile StatefulRedisPubSubConnection<String, String> pubSubConnection;
 
   private final String key;
   private final java.util.concurrent.ExecutorService worker =
@@ -50,18 +52,43 @@ public class RedisPolicyUpdateSubscriber implements RedisPubSubListener<String, 
     this.policyRegistry = registry;
     this.commands = commands;
     this.validator = validator == null ? new PolicyConfigValidator() : validator;
-    this.objectMapper = mapper == null ? new ObjectMapper() : mapper;
+    this.objectMapper =
+        (mapper == null ? new ObjectMapper() : mapper.copy()).findAndRegisterModules();
     this.key = RedisPolicyUpdateBroadcaster.key(namespace);
   }
 
-  public void subscribe(StatefulRedisPubSubConnection<String, String> connection) {
+  public synchronized void subscribe(StatefulRedisPubSubConnection<String, String> connection) {
+    if (pubSubConnection != null && pubSubConnection != connection && pubSubConnection.isOpen()) {
+      pubSubConnection.close();
+    }
     pubSubConnection = connection;
     connection.addListener(this);
     connection.sync().subscribe(key + ":channel");
   }
 
-  public void close() {
-    if (pubSubConnection != null) pubSubConnection.close();
+  public boolean isSubscribed() {
+    var conn = pubSubConnection;
+    return conn != null && conn.isOpen();
+  }
+
+  public synchronized void ensureSubscribed(
+      Supplier<StatefulRedisPubSubConnection<String, String>> connector) {
+    if (connector == null || isSubscribed()) {
+      return;
+    }
+    try {
+      subscribe(connector.get());
+      log.info("Subscribed to Redis Pub/Sub policy channel {}:channel", key);
+    } catch (Exception e) {
+      log.debug("Redis Pub/Sub subscription deferred (relying on poller): {}", e.getMessage());
+    }
+  }
+
+  public synchronized void close() {
+    if (pubSubConnection != null) {
+      pubSubConnection.close();
+      pubSubConnection = null;
+    }
     worker.shutdownNow();
   }
 
@@ -85,8 +112,13 @@ public class RedisPolicyUpdateSubscriber implements RedisPubSubListener<String, 
       props.setRules(revision.rules());
       if (validator.validate(props).hasErrors()) return false;
       return policyRegistry.updateSnapshot(revision.compile(policyRegistry));
+    } catch (RedisException e) {
+      log.warn("Unable to sync policy revision from Redis: {}", e.getMessage());
+      log.debug("Redis policy sync exception", e);
+      return false;
     } catch (Exception e) {
-      log.warn("Unable to apply authoritative policy revision", e);
+      log.warn("Unable to apply authoritative policy revision: {}", e.getMessage());
+      log.debug("Policy revision apply failure", e);
       return false;
     }
   }

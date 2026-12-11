@@ -1,4 +1,4 @@
-package com.example.betatest;
+package com.example.alphatest;
 
 import io.github.ezmanish.trafficcontrol.core.api.Algorithm;
 import io.github.ezmanish.trafficcontrol.core.api.RateLimitKey;
@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api")
-public class BetaController {
+public class AlphaController {
 
     @GetMapping("/orders")
     @RateLimit(requests = 5, window = "1m", algorithm = Algorithm.TOKEN_BUCKET, key = RateLimitKey.IP)

@@ -13,9 +13,9 @@ public class RateLimitHeaderWriter {
       return;
     }
 
-    // RFC / Spec: Not sent when the decision is degraded (fail-open or store-unavailable):
-    // there is no result to report.
-    if (decision.degraded()) {
+    // RFC / Spec: Not sent when the decision is degraded (fail-open or store-unavailable)
+    // or when an unmatched plan-only policy bypassed evaluation without an active rule.
+    if (decision.degraded() || (decision.limit() <= 0 && decision.ruleId() == null)) {
       return;
     }
 

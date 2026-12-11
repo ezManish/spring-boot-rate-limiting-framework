@@ -15,21 +15,21 @@ trafficcontrol:
   store: ${TRAFFICCONTROL_STORE:local}
   redis:
     url: ${REDIS_URL:redis://localhost:6379}
-    namespace: ${REDIS_NAMESPACE:beta-test}
+    namespace: ${REDIS_NAMESPACE:alpha-test}
   headers:
     enabled: true
     style: BOTH
   policies:
     public-api:
       key: IP
-      on-failure: FAIL_OPEN
+      fail-mode: FAIL_OPEN
       rules:
         - id: pub-1m
           requests: 5
           window: 1m
     login:
       key: IP
-      on-failure: FAIL_CLOSED
+      fail-mode: FAIL_CLOSED
       rules:
         - id: login-1m
           requests: 3

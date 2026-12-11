@@ -219,9 +219,15 @@ public class LocalRateLimitStore implements RateLimitStore {
           }
         }
 
-        if (rules.isEmpty() && concurrency != null)
+        if (rules.isEmpty() && concurrency != null) {
+          long concRemaining = Math.max(0L, concurrency.max() - active.size());
           return StoreResult.allow(
-              0, 0, concurrency.max(), nowMs + concurrency.leaseTtl().toMillis(), permitId);
+              0,
+              concRemaining,
+              concurrency.max(),
+              nowMs + concurrency.leaseTtl().toMillis(),
+              permitId);
+        }
         return StoreResult.allow(
             bindingIndex, bindingRemaining, bindingLimit, bindingResetAt, permitId);
       } else {

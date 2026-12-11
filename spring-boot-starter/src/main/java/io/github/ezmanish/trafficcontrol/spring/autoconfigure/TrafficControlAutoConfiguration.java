@@ -108,6 +108,43 @@ public class TrafficControlAutoConfiguration {
                 io.lettuce.core.pubsub.StatefulRedisPubSubConnection<String, String>>
             notifications) {}
 
+    static io.lettuce.core.RedisURI configureUri(
+        String rawUrl, TrafficControlProperties.RedisConfig cfg) {
+      io.lettuce.core.RedisURI uri = io.lettuce.core.RedisURI.create(rawUrl.trim());
+      if (cfg != null) {
+        if (cfg.getCommandTimeout() != null) {
+          uri.setTimeout(cfg.getCommandTimeout());
+        }
+        if (cfg.isSsl()) {
+          uri.setSsl(true);
+        }
+        if (cfg.getUsername() != null && !cfg.getUsername().isBlank()) {
+          uri.setUsername(cfg.getUsername());
+        }
+        if (cfg.getPassword() != null && !cfg.getPassword().isEmpty()) {
+          uri.setPassword(cfg.getPassword().toCharArray());
+        }
+      }
+      return uri;
+    }
+
+    static io.lettuce.core.SocketOptions buildSocketOptions(
+        TrafficControlProperties.RedisConfig cfg) {
+      var builder = io.lettuce.core.SocketOptions.builder();
+      if (cfg != null && cfg.getConnectTimeout() != null) {
+        builder.connectTimeout(cfg.getConnectTimeout());
+      }
+      return builder.build();
+    }
+
+    static io.lettuce.core.TimeoutOptions buildTimeoutOptions(
+        TrafficControlProperties.RedisConfig cfg) {
+      if (cfg != null && cfg.getCommandTimeout() != null) {
+        return io.lettuce.core.TimeoutOptions.enabled(cfg.getCommandTimeout());
+      }
+      return io.lettuce.core.TimeoutOptions.enabled();
+    }
+
     // Imported through the Redis store configuration only.
     @ConditionalOnProperty(
         prefix = "trafficcontrol.redis",
@@ -119,11 +156,16 @@ public class TrafficControlAutoConfiguration {
       @ConditionalOnMissingBean
       public io.lettuce.core.RedisClient trafficControlRedisClient(
           TrafficControlProperties properties) {
+        var cfg = properties.getRedis();
         String redisUrl =
-            properties.getRedis() != null && properties.getRedis().getUrl() != null
-                ? properties.getRedis().getUrl()
-                : "redis://localhost:6379";
-        return io.lettuce.core.RedisClient.create(redisUrl);
+            cfg != null && cfg.getUrl() != null ? cfg.getUrl() : "redis://localhost:6379";
+        var client = io.lettuce.core.RedisClient.create(configureUri(redisUrl, cfg));
+        client.setOptions(
+            io.lettuce.core.ClientOptions.builder()
+                .socketOptions(buildSocketOptions(cfg))
+                .timeoutOptions(buildTimeoutOptions(cfg))
+                .build());
+        return client;
       }
 
       @Bean(destroyMethod = "close")
@@ -198,11 +240,23 @@ public class TrafficControlAutoConfiguration {
       @ConditionalOnMissingBean
       io.lettuce.core.cluster.RedisClusterClient trafficControlClusterClient(
           TrafficControlProperties properties) {
-        String url = properties.getRedis().getUrl();
-        if (url == null || url.isBlank())
+        var cfg = properties.getRedis();
+        String url = cfg.getUrl();
+        if (url == null || url.isBlank()) {
           throw new IllegalArgumentException(
-              "trafficcontrol.redis.url must identify a cluster seed");
-        var client = io.lettuce.core.cluster.RedisClusterClient.create(url);
+              "trafficcontrol.redis.url must identify at least one cluster seed");
+        }
+        List<io.lettuce.core.RedisURI> seeds =
+            java.util.Arrays.stream(url.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .map(seed -> configureUri(seed, cfg))
+                .toList();
+        if (seeds.isEmpty()) {
+          throw new IllegalArgumentException(
+              "trafficcontrol.redis.url must identify at least one cluster seed");
+        }
+        var client = io.lettuce.core.cluster.RedisClusterClient.create(seeds);
         var refresh =
             io.lettuce.core.cluster.ClusterTopologyRefreshOptions.builder()
                 .enableAllAdaptiveRefreshTriggers()
@@ -211,22 +265,113 @@ public class TrafficControlAutoConfiguration {
         client.setOptions(
             io.lettuce.core.cluster.ClusterClientOptions.builder()
                 .topologyRefreshOptions(refresh)
+                .socketOptions(buildSocketOptions(cfg))
+                .timeoutOptions(buildTimeoutOptions(cfg))
                 .build());
         return client;
       }
 
       @Bean(destroyMethod = "close")
+      ResilientClusterConnection trafficControlResilientClusterConnection(
+          io.lettuce.core.cluster.RedisClusterClient client) {
+        return new ResilientClusterConnection(client);
+      }
+
+      @Bean(destroyMethod = "")
       @ConditionalOnMissingBean
       io.lettuce.core.cluster.api.StatefulRedisClusterConnection<String, String>
-          trafficControlClusterConnection(io.lettuce.core.cluster.RedisClusterClient client) {
-        return client.connect();
+          trafficControlClusterConnection(ResilientClusterConnection holder) {
+        return holder.connectionProxy();
       }
 
       @Bean
       Transport clusterTransport(
-          io.lettuce.core.cluster.RedisClusterClient client,
-          io.lettuce.core.cluster.api.StatefulRedisClusterConnection<String, String> connection) {
-        return new Transport(connection.sync(), client::connectPubSub);
+          io.lettuce.core.cluster.RedisClusterClient client, ResilientClusterConnection holder) {
+        return new Transport(holder.commandsProxy(), client::connectPubSub);
+      }
+    }
+
+    static final class ResilientClusterConnection implements AutoCloseable {
+      private final io.lettuce.core.cluster.RedisClusterClient client;
+      private volatile io.lettuce.core.cluster.api.StatefulRedisClusterConnection<String, String>
+          connection;
+
+      ResilientClusterConnection(io.lettuce.core.cluster.RedisClusterClient client) {
+        this.client = client;
+        try {
+          this.connection = client.connect();
+        } catch (Exception e) {
+          log.warn(
+              "Initial Redis Cluster connection failed (will retry lazily on demand): {}",
+              e.getMessage());
+        }
+      }
+
+      private io.lettuce.core.cluster.api.StatefulRedisClusterConnection<String, String>
+          ensureConnection() {
+        var conn = this.connection;
+        if (conn == null || !conn.isOpen()) {
+          synchronized (this) {
+            conn = this.connection;
+            if (conn == null || !conn.isOpen()) {
+              conn = client.connect();
+              this.connection = conn;
+            }
+          }
+        }
+        return conn;
+      }
+
+      @SuppressWarnings("unchecked")
+      io.lettuce.core.cluster.api.StatefulRedisClusterConnection<String, String> connectionProxy() {
+        return (io.lettuce.core.cluster.api.StatefulRedisClusterConnection<String, String>)
+            java.lang.reflect.Proxy.newProxyInstance(
+                ResilientClusterConnection.class.getClassLoader(),
+                new Class<?>[] {io.lettuce.core.cluster.api.StatefulRedisClusterConnection.class},
+                (proxy, method, args) -> {
+                  String name = method.getName();
+                  if ("close".equals(name) || "closeAsync".equals(name)) {
+                    var conn = this.connection;
+                    if (conn == null) {
+                      return "closeAsync".equals(name)
+                          ? java.util.concurrent.CompletableFuture.completedFuture(null)
+                          : null;
+                    }
+                    return invoke(conn, method, args);
+                  }
+                  if ("isOpen".equals(name)) {
+                    var conn = this.connection;
+                    return conn != null && conn.isOpen();
+                  }
+                  return invoke(ensureConnection(), method, args);
+                });
+      }
+
+      @SuppressWarnings("unchecked")
+      io.lettuce.core.cluster.api.sync.RedisClusterCommands<String, String> commandsProxy() {
+        return (io.lettuce.core.cluster.api.sync.RedisClusterCommands<String, String>)
+            java.lang.reflect.Proxy.newProxyInstance(
+                ResilientClusterConnection.class.getClassLoader(),
+                new Class<?>[] {io.lettuce.core.cluster.api.sync.RedisClusterCommands.class},
+                (proxy, method, args) -> invoke(ensureConnection().sync(), method, args));
+      }
+
+      private static Object invoke(Object target, java.lang.reflect.Method method, Object[] args)
+          throws Throwable {
+        try {
+          return method.invoke(target, args);
+        } catch (java.lang.reflect.InvocationTargetException e) {
+          throw e.getCause();
+        }
+      }
+
+      @Override
+      public void close() {
+        var conn = this.connection;
+        if (conn != null) {
+          conn.close();
+          this.connection = null;
+        }
       }
     }
 
@@ -278,22 +423,18 @@ public class TrafficControlAutoConfiguration {
                   validator,
                   objectMapper.orElse(null),
                   properties.getRedis().requireNamespace());
-      try {
-        io.lettuce.core.pubsub.StatefulRedisPubSubConnection<String, String> pubSubConn =
-            transport.notifications().get();
-        subscriber.subscribe(pubSubConn);
-      } catch (Exception e) {
+      subscriber.ensureSubscribed(transport.notifications());
+      if (!subscriber.isSubscribed()) {
         LoggerFactory.getLogger(RedisStoreConfiguration.class)
             .warn(
-                "Could not connect to Redis Pub/Sub for live policy updates (relying on poller): {}",
-                e.getMessage());
+                "Could not connect to Redis Pub/Sub for live policy updates (relying on poller and will retry)");
       }
       java.time.Duration interval =
           properties.getAdmin() != null && properties.getAdmin().getPollInterval() != null
               ? properties.getAdmin().getPollInterval()
               : java.time.Duration.ofSeconds(30);
       return new io.github.ezmanish.trafficcontrol.spring.web.policy.update.PolicyPollScheduler(
-          subscriber, interval);
+          subscriber, interval, () -> subscriber.ensureSubscribed(transport.notifications()));
     }
   }
 
@@ -359,9 +500,12 @@ public class TrafficControlAutoConfiguration {
                   io.github.ezmanish.trafficcontrol.spring.web.policy.update
                       .PolicyUpdateBroadcaster>
               broadcaster,
-          Optional<ObjectMapper> objectMapper) {
+          Optional<ObjectMapper> objectMapper,
+          Optional<io.github.ezmanish.trafficcontrol.spring.web.policy.update.PolicyPollScheduler>
+              pollScheduler) {
+    Optional<Runnable> preSync = pollScheduler.map(s -> s::syncNow);
     return new io.github.ezmanish.trafficcontrol.spring.web.admin.PolicyAdminController(
-        policyRegistry, validator, auditLog, broadcaster, objectMapper.orElse(null));
+        policyRegistry, validator, auditLog, broadcaster, objectMapper.orElse(null), preSync);
   }
 
   @Bean
@@ -520,7 +664,8 @@ public class TrafficControlAutoConfiguration {
                     > 0;
       } catch (Throwable ignored) {
       }
-      ValidationResult result = validator.validate(properties, hasSecurity);
+      ValidationResult result =
+          validator.validate(properties, hasSecurity, applicationContext.getEnvironment());
 
       applicationContext
           .getBean(PolicyRegistry.class)

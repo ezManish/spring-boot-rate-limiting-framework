@@ -1,12 +1,12 @@
-package com.example.betatest;
+package com.example.alphatest;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class BetaTestApplication {
+public class AlphaTestApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(BetaTestApplication.class, args);
+        SpringApplication.run(AlphaTestApplication.class, args);
     }
 }

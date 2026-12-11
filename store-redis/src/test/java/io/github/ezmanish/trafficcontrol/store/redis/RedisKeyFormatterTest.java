@@ -21,4 +21,14 @@ class RedisKeyFormatterTest {
     String key = RedisKeyFormatter.formatConcurrencyKey("a1b2c3d4", "login");
     assertThat(key).isEqualTo("tc:{a1b2c3d4}:login:conc");
   }
+
+  @Test
+  @DisplayName("Keys with curly braces are deterministically hashed so hash tags never break")
+  void testBracesInClientKeySanitized() {
+    String ruleKey = RedisKeyFormatter.formatRuleKey("}evil{user", "login", "r1");
+    String concKey = RedisKeyFormatter.formatConcurrencyKey("}evil{user", "login");
+    String tag1 = ruleKey.substring(ruleKey.indexOf('{') + 1, ruleKey.indexOf('}'));
+    String tag2 = concKey.substring(concKey.indexOf('{') + 1, concKey.indexOf('}'));
+    assertThat(tag1).isEqualTo(tag2).hasSize(16).doesNotContain("{").doesNotContain("}");
+  }
 }

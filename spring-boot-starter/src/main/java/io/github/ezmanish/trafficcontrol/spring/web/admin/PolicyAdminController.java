@@ -37,6 +37,7 @@ public class PolicyAdminController {
   private final Optional<PolicyUpdateBroadcaster> broadcaster;
   private final ObjectMapper objectMapper;
   private final Optional<PolicyHistory> sharedHistory;
+  private final Optional<Runnable> preOperationSync;
 
   public PolicyAdminController(
       PolicyRegistry policyRegistry,
@@ -44,13 +45,25 @@ public class PolicyAdminController {
       PolicyAuditLog auditLog,
       Optional<PolicyUpdateBroadcaster> broadcaster,
       ObjectMapper objectMapper) {
+    this(policyRegistry, validator, auditLog, broadcaster, objectMapper, Optional.empty());
+  }
+
+  public PolicyAdminController(
+      PolicyRegistry policyRegistry,
+      PolicyConfigValidator validator,
+      PolicyAuditLog auditLog,
+      Optional<PolicyUpdateBroadcaster> broadcaster,
+      ObjectMapper objectMapper,
+      Optional<Runnable> preOperationSync) {
     this.policyRegistry = Objects.requireNonNull(policyRegistry, "policyRegistry cannot be null");
     this.validator = validator != null ? validator : new PolicyConfigValidator();
     this.auditLog = auditLog != null ? auditLog : new PolicyAuditLog();
     this.broadcaster = broadcaster != null ? broadcaster : Optional.empty();
     this.sharedHistory =
         this.broadcaster.filter(PolicyHistory.class::isInstance).map(PolicyHistory.class::cast);
-    this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
+    this.objectMapper =
+        (objectMapper != null ? objectMapper.copy() : new ObjectMapper()).findAndRegisterModules();
+    this.preOperationSync = preOperationSync != null ? preOperationSync : Optional.empty();
 
     // Retain initial startup snapshot
     this.auditLog.retainSnapshot(policyRegistry.getSnapshot());
@@ -58,6 +71,7 @@ public class PolicyAdminController {
 
   @GetMapping(value = "/policies", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<Map<String, Object>> getPolicies() {
+    preOperationSync.ifPresent(Runnable::run);
     PolicySnapshot snapshot = policyRegistry.getSnapshot();
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("version", snapshot.version());
@@ -73,6 +87,7 @@ public class PolicyAdminController {
 
   @GetMapping(value = "/policies/{name}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<?> getPolicy(@PathVariable("name") String name) {
+    preOperationSync.ifPresent(Runnable::run);
     PolicySnapshot snapshot = policyRegistry.getSnapshot();
     PolicyConfig config = snapshot.rawConfigs().get(name);
     if (config == null) {
@@ -101,6 +116,7 @@ public class PolicyAdminController {
       @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
       Principal principal) {
 
+    preOperationSync.ifPresent(Runnable::run);
     PolicySnapshot current = policyRegistry.getSnapshot();
     String actor = principal != null ? principal.getName() : "unknown";
 
@@ -195,6 +211,7 @@ public class PolicyAdminController {
       @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
       Principal principal) {
 
+    preOperationSync.ifPresent(Runnable::run);
     PolicySnapshot current = policyRegistry.getSnapshot();
     String actor = principal != null ? principal.getName() : "unknown";
 
@@ -278,6 +295,7 @@ public class PolicyAdminController {
       @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
       Principal principal) {
 
+    preOperationSync.ifPresent(Runnable::run);
     PolicySnapshot current = policyRegistry.getSnapshot();
     String actor = principal != null ? principal.getName() : "unknown";
 

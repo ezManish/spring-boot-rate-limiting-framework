@@ -104,4 +104,65 @@ class ResilienceAndAutoConfigTest {
               assertThat(ctx).hasSingleBean(AdaptiveSignalProvider.class);
             });
   }
+
+  @Test
+  void redisClusterDownAtStartupStillBootsWithMultiSeedAndAppliesFailModes() throws Exception {
+    int port1;
+    int port2;
+    try (ServerSocket s1 = new ServerSocket(0);
+        ServerSocket s2 = new ServerSocket(0)) {
+      port1 = s1.getLocalPort();
+      port2 = s2.getLocalPort();
+    }
+
+    runner
+        .withPropertyValues(
+            "trafficcontrol.store=redis",
+            "trafficcontrol.redis.cluster=true",
+            "trafficcontrol.redis.url=redis://127.0.0.1:" + port1 + ",redis://127.0.0.1:" + port2,
+            "trafficcontrol.redis.namespace=cluster-resilience",
+            "trafficcontrol.redis.command-timeout=200ms",
+            "trafficcontrol.redis.connect-timeout=200ms",
+            "trafficcontrol.redis.circuit-breaker.failure-threshold=2",
+            "trafficcontrol.redis.circuit-breaker.open-duration=10s")
+        .run(
+            ctx -> {
+              assertThat(ctx).hasNotFailed();
+              assertThat(ctx)
+                  .hasSingleBean(io.lettuce.core.cluster.api.StatefulRedisClusterConnection.class);
+              RateLimitEngine engine = ctx.getBean(RateLimitEngine.class);
+              Policy open =
+                  Policy.builder("open")
+                      .failMode(FailMode.FAIL_OPEN)
+                      .rules(List.of(RateRule.of(5, Duration.ofMinutes(1))))
+                      .build();
+              Policy closed =
+                  Policy.builder("closed")
+                      .failMode(FailMode.FAIL_CLOSED)
+                      .rules(List.of(RateRule.of(5, Duration.ofMinutes(1))))
+                      .build();
+
+              assertThat(engine.evaluate(RequestContext.of("u1", "open"), open).degraded())
+                  .isTrue();
+              var closedDecision = engine.evaluate(RequestContext.of("u1", "closed"), closed);
+              assertThat(closedDecision.allowed()).isFalse();
+              assertThat(closedDecision.degraded()).isTrue();
+            });
+  }
+
+  @Test
+  void unknownYamlKeyFailsStartupWithV024() {
+    runner
+        .withPropertyValues(
+            "trafficcontrol.policies.login.key=IP",
+            "trafficcontrol.policies.login.on-failure=FAIL_CLOSED",
+            "trafficcontrol.policies.login.rules[0].requests=5",
+            "trafficcontrol.policies.login.rules[0].window=1m")
+        .run(
+            ctx -> {
+              assertThat(ctx.getStartupFailure()).isInstanceOf(InvalidConfigurationException.class);
+              assertThat(ctx.getStartupFailure().getMessage()).contains("V-024");
+              assertThat(ctx.getStartupFailure().getMessage()).contains("fail-mode");
+            });
+  }
 }

@@ -10,6 +10,7 @@ import io.github.ezmanish.trafficcontrol.core.api.Algorithm;
 import io.github.ezmanish.trafficcontrol.core.api.ConcurrencyRule;
 import io.github.ezmanish.trafficcontrol.core.api.RateRule;
 import io.github.ezmanish.trafficcontrol.core.spi.StoreResult;
+import io.lettuce.core.RedisCommandExecutionException;
 import io.lettuce.core.api.sync.RedisCommands;
 import java.time.Duration;
 import java.util.List;
@@ -142,5 +143,38 @@ class RedisRateLimitStoreTest {
 
     assertThat(result.allowed()).isTrue();
     assertThat(result.permitId()).isEqualTo("custom-evt-999");
+  }
+
+  @Test
+  @DisplayName("Zero rules and no concurrency skips Lua eval to avoid keyless Cluster calls")
+  void testZeroRulesSkipsRedisEval() {
+    StoreResult result = store.tryConsume("userHash", "api", List.of(), 1, null, "evt-empty");
+
+    assertThat(result.allowed()).isTrue();
+    assertThat(result.limit()).isZero();
+    verifyNoInteractions(scriptManager);
+  }
+
+  @Test
+  @DisplayName("Deterministic script/slot errors do not trip the circuit breaker")
+  void testDeterministicScriptErrorDoesNotTripBreaker() {
+    RateRule rule = new RateRule("r1", Algorithm.TOKEN_BUCKET, 10, Duration.ofSeconds(1), 10);
+    when(scriptManager.evalDecide(eq(commands), any(), any()))
+        .thenThrow(new RedisCommandExecutionException("ERR TC_ERR_ARGS invalid base arguments"));
+
+    for (int i = 0; i < 4; i++) {
+      assertThatThrownBy(() -> store.tryConsume("userHash", "api", List.of(rule), 1, null, "e"))
+          .isInstanceOf(RedisStoreUnavailableException.class);
+    }
+
+    assertThat(circuitBreaker.getState()).isEqualTo(CircuitBreaker.State.CLOSED);
+  }
+
+  @Test
+  @DisplayName("Namespace containing braces is rejected")
+  void testNamespaceRejectsBraces() {
+    assertThatThrownBy(
+            () -> new RedisRateLimitStore(commands, scriptManager, circuitBreaker, "bad{ns}"))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 }

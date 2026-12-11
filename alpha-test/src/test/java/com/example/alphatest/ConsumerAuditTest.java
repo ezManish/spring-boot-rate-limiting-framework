@@ -1,9 +1,13 @@
-package com.example.betatest;
+package com.example.alphatest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ezmanish.trafficcontrol.core.api.Algorithm;
 import io.github.ezmanish.trafficcontrol.core.api.RateLimitKey;
+import io.github.ezmanish.trafficcontrol.core.api.RateRule;
+import io.github.ezmanish.trafficcontrol.core.spi.PlanResolver;
+import io.github.ezmanish.trafficcontrol.core.spi.RateLimitStore;
+import io.github.ezmanish.trafficcontrol.spring.actuator.RateLimitHealthIndicator;
 import io.github.ezmanish.trafficcontrol.spring.annotation.RateLimit;
 import io.github.ezmanish.trafficcontrol.spring.annotation.RateLimitPolicy;
 import io.github.ezmanish.trafficcontrol.spring.autoconfigure.TrafficControlAutoConfiguration;
@@ -13,6 +17,7 @@ import io.github.ezmanish.trafficcontrol.spring.validation.PolicyConfigValidator
 import io.github.ezmanish.trafficcontrol.spring.validation.ValidationResult;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.net.ServerSocket;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -20,10 +25,8 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.actuate.health.Status;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.web.servlet.DispatcherServletAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.servlet.ServletWebServerFactoryAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.servlet.WebMvcAutoConfiguration;
 import org.springframework.boot.autoconfigure.web.servlet.DispatcherServletAutoConfiguration;
 import org.springframework.boot.autoconfigure.web.servlet.ServletWebServerFactoryAutoConfiguration;
 import org.springframework.boot.autoconfigure.web.servlet.WebMvcAutoConfiguration;
@@ -37,7 +40,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @SpringBootTest(
-    classes = {BetaTestApplication.class, ConsumerAuditTest.AuditEndpoints.class},
+    classes = {AlphaTestApplication.class, ConsumerAuditTest.AuditEndpoints.class},
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
       "trafficcontrol.headers.style=BOTH",
@@ -94,7 +97,14 @@ import org.springframework.web.bind.annotation.RestController;
       "trafficcontrol.policies.metrics-only.key=IP",
       "trafficcontrol.policies.metrics-only.rules[0].id=r1",
       "trafficcontrol.policies.metrics-only.rules[0].requests=5",
-      "trafficcontrol.policies.metrics-only.rules[0].window=1m"
+      "trafficcontrol.policies.metrics-only.rules[0].window=1m",
+      "trafficcontrol.policies.plan-only.key=IP",
+      "trafficcontrol.policies.plan-only.plan-resolver=headerPlanResolver",
+      "trafficcontrol.policies.plan-only.plans.pro.requests=1",
+      "trafficcontrol.policies.plan-only.plans.pro.window=1m",
+      "trafficcontrol.policies.pure-conc.key=IP",
+      "trafficcontrol.policies.pure-conc.concurrency.max=2",
+      "trafficcontrol.policies.pure-conc.concurrency.lease-ttl=5s"
     })
 class ConsumerAuditTest {
 
@@ -160,6 +170,23 @@ class ConsumerAuditTest {
         @RateLimitPolicy("burst-stress")
         public String burstStress() throws InterruptedException {
             Thread.sleep(25);
+            return "ok";
+        }
+
+        @Bean("headerPlanResolver")
+        PlanResolver headerPlanResolver() {
+            return ctx -> ctx.header("X-Plan").map(String::trim).filter(s -> !s.isEmpty());
+        }
+
+        @GetMapping("/audit/plan-only")
+        @RateLimitPolicy("plan-only")
+        public String planOnly() {
+            return "ok";
+        }
+
+        @GetMapping("/audit/pure-conc")
+        @RateLimitPolicy("pure-conc")
+        public String pureConc() {
             return "ok";
         }
     }
@@ -376,6 +403,135 @@ class ConsumerAuditTest {
                 assertThat(ctx.getStartupFailure())
                     .hasRootCauseInstanceOf(InvalidConfigurationException.class);
                 assertThat(ctx.getStartupFailure().getMessage()).contains("V-022");
+            });
+    }
+
+    @Test
+    void beta3_V024RejectsUnknownKeysStrictlyAndAllowsWhenOptedOut() {
+        new WebApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(TrafficControlAutoConfiguration.class))
+            .withPropertyValues(
+                "trafficcontrol.policies.bad.key=IP",
+                "trafficcontrol.policies.bad.on-failure=FAIL_CLOSED",
+                "trafficcontrol.policies.bad.rules[0].requests=5",
+                "trafficcontrol.policies.bad.rules[0].window=1m")
+            .run(ctx -> {
+                assertThat(ctx.getStartupFailure())
+                    .isInstanceOf(InvalidConfigurationException.class);
+                assertThat(ctx.getStartupFailure().getMessage())
+                    .contains("V-024")
+                    .contains("fail-mode");
+            });
+
+        new WebApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(TrafficControlAutoConfiguration.class))
+            .withPropertyValues(
+                "trafficcontrol.strict=false",
+                "trafficcontrol.policies.bad.key=IP",
+                "trafficcontrol.policies.bad.on-failure=FAIL_CLOSED",
+                "trafficcontrol.policies.bad.rules[0].requests=5",
+                "trafficcontrol.policies.bad.rules[0].window=1m")
+            .run(ctx -> assertThat(ctx).hasNotFailed());
+    }
+
+    @Test
+    void beta3_PlanOnlyUnmatchedBypassesStoreCleanlyAndMatchedEnforcesLimit() {
+        ResponseEntity<String> unmatched1 = rest.getForEntity("/audit/plan-only", String.class);
+        assertThat(unmatched1.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(unmatched1.getHeaders().getFirst("X-RateLimit-Limit")).isNull();
+
+        ResponseEntity<String> unmatched2 = rest.getForEntity("/audit/plan-only", String.class);
+        assertThat(unmatched2.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(unmatched2.getHeaders().getFirst("X-RateLimit-Limit")).isNull();
+
+        HttpHeaders pro = new HttpHeaders();
+        pro.set("X-Plan", "pro");
+        ResponseEntity<String> matchedAllow =
+            rest.exchange("/audit/plan-only", HttpMethod.GET, new HttpEntity<>(pro), String.class);
+        assertThat(matchedAllow.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(matchedAllow.getHeaders().getFirst("X-RateLimit-Limit")).isEqualTo("1");
+        assertThat(matchedAllow.getHeaders().getFirst("X-RateLimit-Remaining")).isEqualTo("0");
+
+        ResponseEntity<String> matchedDeny =
+            rest.exchange("/audit/plan-only", HttpMethod.GET, new HttpEntity<>(pro), String.class);
+        assertThat(matchedDeny.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+    }
+
+    @Test
+    void beta3_PureConcurrencyReportsRemainingPermits() {
+        ResponseEntity<String> r = rest.getForEntity("/audit/pure-conc", String.class);
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(r.getHeaders().getFirst("X-RateLimit-Limit")).isEqualTo("2");
+        assertThat(r.getHeaders().getFirst("X-RateLimit-Remaining")).isEqualTo("1");
+    }
+
+    @Test
+    void beta3_HealthIndicatorReportsUpDegradedForFailOpenAndDownForFailClosed() throws Exception {
+        int closedPort;
+        try (ServerSocket ss = new ServerSocket(0)) {
+            closedPort = ss.getLocalPort();
+        }
+
+        new WebApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(TrafficControlAutoConfiguration.class))
+            .withPropertyValues(
+                "trafficcontrol.store=redis",
+                "trafficcontrol.fail-mode=FAIL_OPEN",
+                "trafficcontrol.redis.url=redis://127.0.0.1:" + closedPort,
+                "trafficcontrol.redis.namespace=health-audit",
+                "trafficcontrol.redis.circuit-breaker.failure-threshold=1",
+                "trafficcontrol.policies.open.key=IP",
+                "trafficcontrol.policies.open.fail-mode=FAIL_OPEN",
+                "trafficcontrol.policies.open.rules[0].requests=5",
+                "trafficcontrol.policies.open.rules[0].window=1m")
+            .run(ctx -> {
+                assertThat(ctx).hasNotFailed();
+                RateLimitStore store = ctx.getBean(RateLimitStore.class);
+                try {
+                    store.tryConsume(
+                        "k1",
+                        "open",
+                        List.of(RateRule.of(5, Duration.ofMinutes(1))),
+                        1,
+                        null,
+                        "ev-1");
+                } catch (RuntimeException ignored) {
+                }
+                var health = ctx.getBean(RateLimitHealthIndicator.class).health();
+                assertThat(health.getStatus()).isEqualTo(Status.UP);
+                assertThat(health.getDetails())
+                    .containsEntry("circuitBreaker", "OPEN")
+                    .containsEntry("degraded", true);
+            });
+
+        new WebApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(TrafficControlAutoConfiguration.class))
+            .withPropertyValues(
+                "trafficcontrol.store=redis",
+                "trafficcontrol.fail-mode=FAIL_OPEN",
+                "trafficcontrol.redis.url=redis://127.0.0.1:" + closedPort,
+                "trafficcontrol.redis.namespace=health-audit",
+                "trafficcontrol.redis.circuit-breaker.failure-threshold=1",
+                "trafficcontrol.policies.closed.key=IP",
+                "trafficcontrol.policies.closed.fail-mode=FAIL_CLOSED",
+                "trafficcontrol.policies.closed.rules[0].requests=5",
+                "trafficcontrol.policies.closed.rules[0].window=1m")
+            .run(ctx -> {
+                assertThat(ctx).hasNotFailed();
+                RateLimitStore store = ctx.getBean(RateLimitStore.class);
+                try {
+                    store.tryConsume(
+                        "k1",
+                        "closed",
+                        List.of(RateRule.of(5, Duration.ofMinutes(1))),
+                        1,
+                        null,
+                        "ev-1");
+                } catch (RuntimeException ignored) {
+                }
+                var health = ctx.getBean(RateLimitHealthIndicator.class).health();
+                assertThat(health.getStatus()).isEqualTo(Status.DOWN);
+                assertThat(health.getDetails()).containsEntry("circuitBreaker", "OPEN");
             });
     }
 }

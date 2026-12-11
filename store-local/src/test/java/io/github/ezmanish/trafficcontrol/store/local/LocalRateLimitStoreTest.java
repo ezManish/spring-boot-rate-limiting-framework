@@ -156,4 +156,32 @@ class LocalRateLimitStoreTest {
     assertThat(allowedCount.get()).isEqualTo((int) limit);
     assertThat(rejectedCount.get()).isEqualTo(totalRequests - (int) limit);
   }
+
+  @Test
+  @DisplayName("Pure concurrency policy reports remaining permits accurately")
+  void pureConcurrencyReportsRemainingPermits() {
+    ConcurrencyRule conc = new ConcurrencyRule(3, Duration.ZERO, Duration.ofSeconds(30));
+
+    StoreResult r1 = store.tryConsume("u1", "conc", List.of(), 1, conc, "l1");
+    assertThat(r1.allowed()).isTrue();
+    assertThat(r1.limit()).isEqualTo(3L);
+    assertThat(r1.remaining()).isEqualTo(2L);
+
+    StoreResult r2 = store.tryConsume("u1", "conc", List.of(), 1, conc, "l2");
+    assertThat(r2.allowed()).isTrue();
+    assertThat(r2.remaining()).isEqualTo(1L);
+
+    StoreResult r3 = store.tryConsume("u1", "conc", List.of(), 1, conc, "l3");
+    assertThat(r3.allowed()).isTrue();
+    assertThat(r3.remaining()).isEqualTo(0L);
+
+    StoreResult denied = store.tryConsume("u1", "conc", List.of(), 1, conc, "l4");
+    assertThat(denied.allowed()).isFalse();
+    assertThat(denied.reason()).isEqualTo(2);
+
+    store.release("u1", "conc", "l1");
+    StoreResult afterRelease = store.tryConsume("u1", "conc", List.of(), 1, conc, "l5");
+    assertThat(afterRelease.allowed()).isTrue();
+    assertThat(afterRelease.remaining()).isEqualTo(0L);
+  }
 }

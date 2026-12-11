@@ -5,10 +5,12 @@ import io.github.ezmanish.trafficcontrol.core.api.ConcurrencyRule;
 import io.github.ezmanish.trafficcontrol.core.api.RateRule;
 import io.github.ezmanish.trafficcontrol.core.spi.RateLimitStore;
 import io.github.ezmanish.trafficcontrol.core.spi.StoreResult;
+import io.lettuce.core.RedisCommandExecutionException;
 import io.lettuce.core.api.sync.RedisCommands;
 import io.lettuce.core.cluster.api.sync.RedisClusterCommands;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,7 +40,11 @@ public class RedisRateLimitStore implements RateLimitStore {
       RedisScriptManager scriptManager,
       CircuitBreaker circuitBreaker,
       String namespace) {
-    this.namespace = namespace;
+    String effectiveNs = (namespace == null || namespace.isBlank()) ? "tc" : namespace;
+    if (effectiveNs.indexOf('{') >= 0 || effectiveNs.indexOf('}') >= 0) {
+      throw new IllegalArgumentException("Redis namespace must not contain '{' or '}' characters");
+    }
+    this.namespace = effectiveNs;
     this.commands = Objects.requireNonNull(commands, "RedisCommands cannot be null");
     this.scriptManager = scriptManager != null ? scriptManager : new RedisScriptManager();
     this.circuitBreaker = circuitBreaker != null ? circuitBreaker : new CircuitBreaker();
@@ -57,14 +63,17 @@ public class RedisRateLimitStore implements RateLimitStore {
       ConcurrencyRule concurrency,
       String eventId) {
 
+    List<RateRule> safeRules = rules != null ? rules : List.of();
+    boolean hasConc = concurrency != null && concurrency.max() > 0;
+    int n = safeRules.size();
+    if (n == 0 && !hasConc) {
+      return StoreResult.allow(0, 0L, 0L, 0L, null);
+    }
+
     if (!circuitBreaker.allowRequest()) {
       throw new RedisStoreUnavailableException(
           "Redis circuit breaker is open", circuitBreaker.getRemainingWaitMs());
     }
-
-    List<RateRule> safeRules = rules != null ? rules : List.of();
-    boolean hasConc = concurrency != null && concurrency.max() > 0;
-    int n = safeRules.size();
 
     // Build KEYS with {clientKey} hash tags to ensure exact slot alignment in Redis Cluster
     List<String> keyList = new ArrayList<>(n + (hasConc ? 1 : 0));
@@ -126,6 +135,14 @@ public class RedisRateLimitStore implements RateLimitStore {
       return new StoreResult(
           allowed, bindingRuleIndex, reason, remaining, limit, resetAtMs, retryAfterMs, permitId);
     } catch (Throwable t) {
+      if (isDeterministicScriptError(t)) {
+        log.error(
+            "Redis script or slot contract error for key {} (not tripping circuit breaker): {}",
+            clientKey,
+            t.getMessage());
+        throw new RedisStoreUnavailableException(
+            "Redis script contract error: " + t.getMessage(), 0);
+      }
       circuitBreaker.recordFailure();
       log.error(
           "Failed to execute rate limit decision script against Redis for key: {}", clientKey, t);
@@ -193,6 +210,16 @@ public class RedisRateLimitStore implements RateLimitStore {
 
   public CircuitBreaker getCircuitBreaker() {
     return circuitBreaker;
+  }
+
+  private static boolean isDeterministicScriptError(Throwable t) {
+    if (!(t instanceof RedisCommandExecutionException) || t.getMessage() == null) {
+      return false;
+    }
+    String msg = t.getMessage().toUpperCase(Locale.ROOT);
+    return msg.contains("TC_ERR_ARGS")
+        || msg.contains("TC_ERR_VERSION")
+        || msg.contains("CROSSSLOT");
   }
 
   private int toAlgoId(Algorithm algo) {

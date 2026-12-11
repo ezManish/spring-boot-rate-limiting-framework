@@ -15,6 +15,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class TrafficControlProperties {
 
   private boolean enabled = true;
+  private boolean strict = true;
+  private Integer schemaVersion = 1;
   private String store = "local"; // local | redis
   private FailMode failMode = FailMode.FAIL_OPEN;
   private int failClosedStatus = 429;
@@ -33,6 +35,22 @@ public class TrafficControlProperties {
 
   public void setEnabled(boolean enabled) {
     this.enabled = enabled;
+  }
+
+  public boolean isStrict() {
+    return strict;
+  }
+
+  public void setStrict(boolean strict) {
+    this.strict = strict;
+  }
+
+  public Integer getSchemaVersion() {
+    return schemaVersion;
+  }
+
+  public void setSchemaVersion(Integer schemaVersion) {
+    this.schemaVersion = schemaVersion;
   }
 
   public String getStore() {
@@ -230,6 +248,11 @@ public class TrafficControlProperties {
     }
 
     private String url;
+    private java.time.Duration commandTimeout = java.time.Duration.ofSeconds(2);
+    private java.time.Duration connectTimeout = java.time.Duration.ofSeconds(2);
+    private String username;
+    private String password;
+    private boolean ssl = false;
 
     public String getUrl() {
       return url;
@@ -237,6 +260,46 @@ public class TrafficControlProperties {
 
     public void setUrl(String url) {
       this.url = url;
+    }
+
+    public java.time.Duration getCommandTimeout() {
+      return commandTimeout;
+    }
+
+    public void setCommandTimeout(java.time.Duration commandTimeout) {
+      this.commandTimeout = commandTimeout;
+    }
+
+    public java.time.Duration getConnectTimeout() {
+      return connectTimeout;
+    }
+
+    public void setConnectTimeout(java.time.Duration connectTimeout) {
+      this.connectTimeout = connectTimeout;
+    }
+
+    public String getUsername() {
+      return username;
+    }
+
+    public void setUsername(String username) {
+      this.username = username;
+    }
+
+    public String getPassword() {
+      return password;
+    }
+
+    public void setPassword(String password) {
+      this.password = password;
+    }
+
+    public boolean isSsl() {
+      return ssl;
+    }
+
+    public void setSsl(boolean ssl) {
+      this.ssl = ssl;
     }
   }
 

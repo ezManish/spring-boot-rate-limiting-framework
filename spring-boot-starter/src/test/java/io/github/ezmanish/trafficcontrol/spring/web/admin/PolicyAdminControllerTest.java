@@ -217,4 +217,35 @@ class PolicyAdminControllerTest {
     assertThat(registry.hasPolicy("v2-policy")).isFalse();
     assertThat(registry.hasPolicy("api")).isTrue();
   }
+
+  @Test
+  @DisplayName("Pre-operation sync aligns stale node version before If-Match validation")
+  void testPreOperationSyncBeforeIfMatch() {
+    var syncedController =
+        new PolicyAdminController(
+            registry,
+            validator,
+            auditLog,
+            Optional.empty(),
+            null,
+            Optional.of(
+                () -> {
+                  var snap =
+                      registry.compileSnapshot(
+                          2L, "other-node", registry.getSnapshot().rawConfigs(), List.of());
+                  registry.updateSnapshot(snap);
+                }));
+
+    PolicyConfig valid = new PolicyConfig();
+    RuleConfig r = new RuleConfig();
+    r.setRequests(30);
+    r.setWindow("1m");
+    valid.setRules(List.of(r));
+
+    // Client knows Redis is at v2 (from another instance) and sends If-Match: "2" to this node
+    ResponseEntity<?> response =
+        syncedController.putPolicy("synced-policy", valid, "\"2\"", principal);
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    assertThat(registry.getSnapshot().version()).isEqualTo(3L);
+  }
 }

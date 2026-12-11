@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.ezmanish.trafficcontrol.core.spi.DecisionListener;
@@ -142,5 +143,40 @@ class DefaultRateLimitEngineTest {
     assertThat(closedDecision.allowed()).isFalse();
     assertThat(closedDecision.degraded()).isTrue();
     assertThat(closedDecision.retryAfter()).isEqualTo(Duration.ofSeconds(10));
+  }
+
+  @Test
+  @DisplayName("Plan-only policy with no matching plan and no concurrency bypasses store cleanly")
+  void planOnlyUnmatchedBypassesStoreCleanly() {
+    RateLimitStore store = mock(RateLimitStore.class);
+    RateRule proRule = RateRule.of(100, Duration.ofMinutes(1));
+    Policy policy =
+        Policy.builder("tiered").plans(Map.of("PRO", new PlanOverride(List.of(proRule)))).build();
+
+    DefaultRateLimitEngine engine = new DefaultRateLimitEngine(store);
+    Decision decision = engine.evaluate(RequestContext.of("u1", "tiered"), policy);
+
+    assertThat(decision.allowed()).isTrue();
+    assertThat(decision.degraded()).isFalse();
+    assertThat(decision.limit()).isZero();
+    assertThat(decision.ruleId()).isNull();
+    verifyNoInteractions(store);
+  }
+
+  @Test
+  @DisplayName("Pure concurrency policy sets ruleId to concurrency on allow")
+  void pureConcurrencySetsRuleIdOnAllow() {
+    RateLimitStore store = mock(RateLimitStore.class);
+    when(store.tryConsume(anyString(), anyString(), any(), anyLong(), any(), anyString()))
+        .thenReturn(StoreResult.allow(0, 2L, 3L, 5000L, "lease-1"));
+
+    Policy policy = Policy.builder("conc").concurrency(ConcurrencyRule.of(3)).build();
+    DefaultRateLimitEngine engine = new DefaultRateLimitEngine(store);
+
+    Decision decision = engine.evaluate(RequestContext.of("u1", "conc"), policy);
+    assertThat(decision.allowed()).isTrue();
+    assertThat(decision.ruleId()).isEqualTo("concurrency");
+    assertThat(decision.remaining()).isEqualTo(2L);
+    assertThat(decision.limit()).isEqualTo(3L);
   }
 }

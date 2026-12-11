@@ -73,34 +73,40 @@ public class DefaultRateLimitEngine implements RateLimitEngine {
 
     long start = System.nanoTime();
     List<RateRule> effectiveRules = adapt(policy, resolveRules(ctx, policy));
-    String eventId = needsEventId(policy, effectiveRules) ? UUID.randomUUID().toString() : "";
+    boolean hasConc = policy.concurrency() != null && policy.concurrency().max() > 0;
 
     Decision decision;
-    try {
-      long waitNanos =
-          policy.concurrency() == null ? 0 : policy.concurrency().waitDuration().toNanos();
-      long deadline = System.nanoTime() + waitNanos;
-      long backoff = 5;
-      StoreResult result;
-      while (true) {
-        result =
-            store.tryConsume(
-                ctx.clientKey(),
-                policy.name(),
-                effectiveRules,
-                ctx.cost(),
-                policy.concurrency(),
-                eventId);
-        long left = deadline - System.nanoTime();
-        if (result.reason() != 2 || left <= 0 || Thread.currentThread().isInterrupted()) break;
-        LockSupport.parkNanos(Math.min(left, TimeUnit.MILLISECONDS.toNanos(backoff)));
-        if (System.nanoTime() >= deadline || Thread.currentThread().isInterrupted()) break;
-        backoff = Math.min(50, backoff * 2);
-      }
+    if (!policy.plans().isEmpty() && effectiveRules.isEmpty() && !hasConc) {
+      // Plan-only policy with no matching plan and no fallback rule: bypass store cleanly.
+      decision = Decision.allow(0, 0, Instant.EPOCH, policy.name(), null, null);
+    } else {
+      String eventId = needsEventId(policy, effectiveRules) ? UUID.randomUUID().toString() : "";
+      try {
+        long waitNanos =
+            policy.concurrency() == null ? 0 : policy.concurrency().waitDuration().toNanos();
+        long deadline = System.nanoTime() + waitNanos;
+        long backoff = 5;
+        StoreResult result;
+        while (true) {
+          result =
+              store.tryConsume(
+                  ctx.clientKey(),
+                  policy.name(),
+                  effectiveRules,
+                  ctx.cost(),
+                  policy.concurrency(),
+                  eventId);
+          long left = deadline - System.nanoTime();
+          if (result.reason() != 2 || left <= 0 || Thread.currentThread().isInterrupted()) break;
+          LockSupport.parkNanos(Math.min(left, TimeUnit.MILLISECONDS.toNanos(backoff)));
+          if (System.nanoTime() >= deadline || Thread.currentThread().isInterrupted()) break;
+          backoff = Math.min(50, backoff * 2);
+        }
 
-      decision = mapStoreResult(result, policy, effectiveRules);
-    } catch (Throwable t) {
-      decision = failureStrategy.onStoreFailure(policy, ctx, t);
+        decision = mapStoreResult(result, policy, effectiveRules);
+      } catch (Throwable t) {
+        decision = failureStrategy.onStoreFailure(policy, ctx, t);
+      }
     }
 
     long elapsed = System.nanoTime() - start;
@@ -175,7 +181,8 @@ public class DefaultRateLimitEngine implements RateLimitEngine {
     String ruleId = null;
     if (result.bindingRuleIndex() > 0 && result.bindingRuleIndex() <= rules.size()) {
       ruleId = rules.get(result.bindingRuleIndex() - 1).id();
-    } else if (result.reason() == 2) {
+    } else if (result.reason() == 2
+        || (rules.isEmpty() && policy.concurrency() != null && policy.concurrency().max() > 0)) {
       ruleId = "concurrency";
     }
 

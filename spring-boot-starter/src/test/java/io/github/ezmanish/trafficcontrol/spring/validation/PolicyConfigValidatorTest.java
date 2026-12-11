@@ -13,9 +13,13 @@ import io.github.ezmanish.trafficcontrol.spring.autoconfigure.TrafficControlProp
 import io.github.ezmanish.trafficcontrol.spring.autoconfigure.TrafficControlProperties.RuleConfig;
 import java.lang.reflect.Method;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.mock.env.MockEnvironment;
 
 class PolicyConfigValidatorTest {
 
@@ -290,6 +294,58 @@ class PolicyConfigValidatorTest {
     ValidationResult result = validator.validate(properties);
     assertThat(result.hasErrors()).isTrue();
     assertThat(result.getErrors()).anyMatch(e -> e.code().equals("V-016"));
+  }
+
+  @Test
+  @DisplayName("V-024: Unknown YAML keys fail validation in strict mode and warn when strict=false")
+  void testV024_UnknownKeysStrictAndPermissive() {
+    MockEnvironment env = new MockEnvironment();
+    env.setProperty("trafficcontrol.policies.login.on-failure", "FAIL_CLOSED");
+    env.setProperty("trafficcontrol.stor", "local");
+
+    ValidationResult strictResult = validator.validate(properties, false, env);
+    assertThat(strictResult.hasErrors()).isTrue();
+    assertThat(strictResult.getErrors())
+        .anyMatch(e -> e.code().equals("V-024") && e.message().contains("fail-mode"));
+    assertThat(strictResult.getErrors())
+        .anyMatch(e -> e.code().equals("V-024") && e.message().contains("store"));
+
+    properties.setStrict(false);
+    ValidationResult lenientResult = validator.validate(properties, false, env);
+    assertThat(lenientResult.hasErrors()).isFalse();
+    assertThat(lenientResult.getWarnings()).hasSize(2).allMatch(w -> w.code().equals("V-024"));
+
+    // Maven/Gradle -Dtrafficcontrol.version system property must not trigger V-024
+    MockEnvironment sysPropEnv = new MockEnvironment();
+    sysPropEnv
+        .getPropertySources()
+        .addLast(
+            new MapPropertySource(
+                StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME,
+                Map.of("trafficcontrol.version", "0.1.0-SNAPSHOT")));
+    assertThat(validator.validate(properties, false, sysPropEnv).hasErrors()).isFalse();
+  }
+
+  @Test
+  @DisplayName("V-024: Supported schema-version=1 passes and unsupported schema-version fails")
+  void testV024_SchemaVersionValidation() {
+    MockEnvironment env = new MockEnvironment();
+    env.setProperty("trafficcontrol.schema-version", "1");
+    env.setProperty("trafficcontrol.policies.login.key", "IP");
+    env.setProperty("trafficcontrol.policies.login.fail-mode", "FAIL_CLOSED");
+    env.setProperty("trafficcontrol.policies.login.rules[0].requests", "5");
+    env.setProperty("trafficcontrol.policies.login.rules[0].window", "1m");
+
+    PolicyConfig login = new PolicyConfig();
+    login.getRules().add(createRule("r1", 5, "1m"));
+    properties.setPolicies(Map.of("login", login));
+
+    assertThat(validator.validate(properties, false, env).hasErrors()).isFalse();
+
+    properties.setSchemaVersion(2);
+    ValidationResult badSchema = validator.validate(properties, false, env);
+    assertThat(badSchema.hasErrors()).isTrue();
+    assertThat(badSchema.getErrors()).anyMatch(e -> e.code().equals("V-024"));
   }
 
   private RuleConfig createRule(String id, long requests, String window) {

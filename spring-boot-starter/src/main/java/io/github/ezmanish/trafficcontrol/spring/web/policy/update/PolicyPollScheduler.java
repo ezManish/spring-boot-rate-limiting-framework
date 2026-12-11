@@ -18,11 +18,22 @@ public class PolicyPollScheduler {
 
   private final RedisPolicyUpdateSubscriber subscriber;
   private final Duration pollInterval;
+  private final Runnable pubSubReconnectHook;
   private ScheduledExecutorService executor;
 
   public PolicyPollScheduler(RedisPolicyUpdateSubscriber subscriber, Duration pollInterval) {
+    this(subscriber, pollInterval, null);
+  }
+
+  public PolicyPollScheduler(
+      RedisPolicyUpdateSubscriber subscriber, Duration pollInterval, Runnable pubSubReconnectHook) {
     this.subscriber = Objects.requireNonNull(subscriber, "subscriber cannot be null");
     this.pollInterval = pollInterval != null ? pollInterval : Duration.ofSeconds(30);
+    this.pubSubReconnectHook = pubSubReconnectHook;
+  }
+
+  public boolean syncNow() {
+    return subscriber.pollAndSync();
   }
 
   public synchronized void start() {
@@ -41,6 +52,9 @@ public class PolicyPollScheduler {
     executor.scheduleWithFixedDelay(
         () -> {
           try {
+            if (pubSubReconnectHook != null) {
+              pubSubReconnectHook.run();
+            }
             subscriber.pollAndSync();
           } catch (Throwable t) {
             log.warn("Error during policy poll: {}", t.getMessage());

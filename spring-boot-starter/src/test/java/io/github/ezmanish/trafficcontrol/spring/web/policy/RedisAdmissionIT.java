@@ -98,4 +98,51 @@ class RedisAdmissionIT {
       }
     }
   }
+
+  @Test
+  void pureConcurrencyReportsRemainingAndSubscriberHandlesRealPoliciesWithPubSubReconnect() {
+    try (var connection = client.connect()) {
+      String ns = UUID.randomUUID().toString();
+      var store = new RedisRateLimitStore(connection.sync(), null, null, ns);
+      var lease = new ConcurrencyRule(3, Duration.ZERO, Duration.ofSeconds(10));
+      var r1 = store.tryConsume("k1", "conc", List.of(), 1, lease, "l1");
+      assertThat(r1.allowed()).isTrue();
+      assertThat(r1.limit()).isEqualTo(3L);
+      assertThat(r1.remaining()).isEqualTo(2L);
+      var r2 = store.tryConsume("k1", "conc", List.of(), 1, lease, "l2");
+      assertThat(r2.remaining()).isEqualTo(1L);
+      store.release("k1", "conc", "l1");
+      store.release("k1", "conc", "l2");
+
+      // Test non-empty policy sync & Pub/Sub reconnect via PolicyPollScheduler
+      var registry = new PolicyRegistry(new TrafficControlProperties());
+      var first = registry.getSnapshot();
+      var pCfg = new TrafficControlProperties.PolicyConfig();
+      var rc = new TrafficControlProperties.RuleConfig();
+      rc.setRequests(42);
+      rc.setWindow("1m");
+      pCfg.setRules(List.of(rc));
+      var second = registry.compileSnapshot(2, "alice", Map.of("orders", pCfg), List.of());
+
+      var broadcaster = new RedisPolicyUpdateBroadcaster(connection.sync(), null, ns);
+      var sub = new RedisPolicyUpdateSubscriber(registry, connection.sync(), null, null, ns);
+      var scheduler =
+          new PolicyPollScheduler(
+              sub, Duration.ofSeconds(1), () -> sub.ensureSubscribed(client::connectPubSub));
+      try {
+        scheduler.start();
+        org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(5)).until(sub::isSubscribed);
+
+        var entry =
+            new PolicyAuditEntry("e2", 2, Instant.now(), "alice", "CREATE", "orders", null, null);
+        assertThat(broadcaster.commit(first, second, entry, "")).isTrue();
+        org.awaitility.Awaitility.await()
+            .atMost(Duration.ofSeconds(5))
+            .until(() -> registry.getSnapshot().version() == 2L);
+        assertThat(registry.getNamedPolicy("orders")).isPresent();
+      } finally {
+        scheduler.stop();
+      }
+    }
+  }
 }

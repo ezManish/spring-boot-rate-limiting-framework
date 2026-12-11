@@ -64,7 +64,7 @@ jobs:
           mvn -B versions:set -DnewVersion="$REL_VERSION" -DgenerateBackupPoms=false
 
       - name: Verify formatting, build, and tests
-        run: mvn -B spotless:check verify
+        run: mvn -B spotless:check verify -Pintegration
 
       - name: Publish signed bundle to Sonatype Central Portal
         env:

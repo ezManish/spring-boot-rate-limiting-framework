@@ -24,6 +24,10 @@ import org.springframework.web.method.HandlerMethod;
 public class PolicyRegistry {
 
   private static final Logger log = LoggerFactory.getLogger(PolicyRegistry.class);
+  private static final com.fasterxml.jackson.databind.ObjectMapper CHECKSUM_MAPPER =
+      new com.fasterxml.jackson.databind.ObjectMapper()
+          .enable(com.fasterxml.jackson.databind.SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+          .findAndRegisterModules();
 
   private final AtomicReference<PolicySnapshot> snapshotRef;
   private final Map<Method, CompiledPolicy> methodCache = new ConcurrentHashMap<>();
@@ -64,12 +68,27 @@ public class PolicyRegistry {
   }
 
   private final Set<String> referencedPolicies = ConcurrentHashMap.newKeySet();
+  private volatile boolean annotationFailClosed = false;
 
   public void registerReferences(HandlerMethod handler) {
     RateLimitPolicy method = handler.getMethodAnnotation(RateLimitPolicy.class);
     RateLimitPolicy owner = handler.getBeanType().getAnnotation(RateLimitPolicy.class);
     if (method != null) referencedPolicies.add(method.value());
     if (owner != null) referencedPolicies.add(owner.value());
+    RateLimit methodLimit = handler.getMethodAnnotation(RateLimit.class);
+    RateLimit classLimit = handler.getBeanType().getAnnotation(RateLimit.class);
+    if ((methodLimit != null && "FAIL_CLOSED".equalsIgnoreCase(methodLimit.onFailure().trim()))
+        || (classLimit != null && "FAIL_CLOSED".equalsIgnoreCase(classLimit.onFailure().trim()))) {
+      annotationFailClosed = true;
+    }
+  }
+
+  public boolean hasAnyFailClosed() {
+    if (globalFailMode == FailMode.FAIL_CLOSED || annotationFailClosed) {
+      return true;
+    }
+    return snapshotRef.get().namedPolicies().values().stream()
+        .anyMatch(p -> p.policy().failMode() == FailMode.FAIL_CLOSED);
   }
 
   public boolean referencesValid(PolicySnapshot candidate) {
@@ -137,14 +156,11 @@ public class PolicyRegistry {
     try {
       checksum =
           PolicySnapshot.computeChecksum(
-              new com.fasterxml.jackson.databind.ObjectMapper()
-                  .enable(
-                      com.fasterxml.jackson.databind.SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
-                  .writeValueAsString(
-                      List.of(
-                          version,
-                          policies == null ? Map.of() : policies,
-                          pathRules == null ? List.of() : pathRules)));
+              CHECKSUM_MAPPER.writeValueAsString(
+                  List.of(
+                      version,
+                      policies == null ? Map.of() : policies,
+                      pathRules == null ? List.of() : pathRules)));
     } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
       throw new IllegalArgumentException("Policy content cannot be serialized", e);
     }

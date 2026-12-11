@@ -7,10 +7,10 @@ Goal: protect an endpoint in under 5 minutes (AC-19).
 <dependency>
   <groupId>io.github.ezmanish</groupId>
   <artifactId>trafficcontrol-spring-boot-starter</artifactId>
-  <version>0.1.0-beta.2</version>
+  <version>0.1.0-beta.3</version>
 </dependency>
 ```
-2. For Redis, also add `io.github.ezmanish:trafficcontrol-store-redis:0.1.0-beta.2`. Start a standalone server (skip this step for local mode)
+2. For Redis, also add `io.github.ezmanish:trafficcontrol-store-redis:0.1.0-beta.3`. Start a standalone server (skip this step for local mode)
 ```bash
 docker run -d --name redis -p 6379:6379 redis:7
 ```

@@ -1,4 +1,4 @@
-package com.example.betatest;
+package com.example.alphatest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @SpringBootTest(
-    classes = {BetaTestApplication.class, ContextPathAndAdminAuditTest.PrefixController.class},
+    classes = {AlphaTestApplication.class, ContextPathAndAdminAuditTest.PrefixController.class},
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
       "server.servlet.context-path=/v1",

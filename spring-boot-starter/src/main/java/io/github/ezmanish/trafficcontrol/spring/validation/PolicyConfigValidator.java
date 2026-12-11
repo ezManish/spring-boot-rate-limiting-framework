@@ -9,6 +9,12 @@ import io.github.ezmanish.trafficcontrol.spring.web.proxy.CidrMatcher;
 import java.time.Duration;
 import java.util.*;
 import java.util.regex.Pattern;
+import org.springframework.core.env.ConfigurableEnvironment;
+import org.springframework.core.env.EnumerablePropertySource;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.PropertySource;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 
 /** Validates TrafficControl configuration properties and policies against rules V-001..V-030. */
 public class PolicyConfigValidator {
@@ -26,14 +32,90 @@ public class PolicyConfigValidator {
           RateLimitKey.TENANT,
           RateLimitKey.ENDPOINT);
 
+  private static final Set<String> TOP_LEVEL_KEYS =
+      Set.of(
+          "enabled",
+          "strict",
+          "schema-version",
+          "store",
+          "fail-mode",
+          "fail-closed-status",
+          "trusted-proxies",
+          "headers",
+          "local",
+          "redis",
+          "admin",
+          "problem",
+          "policies",
+          "rules");
+  private static final Set<String> HEADERS_KEYS = Set.of("enabled", "style");
+  private static final Set<String> LOCAL_KEYS = Set.of("max-keys", "idle-ttl");
+  private static final Set<String> REDIS_KEYS =
+      Set.of(
+          "cluster",
+          "namespace",
+          "url",
+          "command-timeout",
+          "connect-timeout",
+          "username",
+          "password",
+          "ssl",
+          "circuit-breaker");
+  private static final Set<String> CIRCUIT_BREAKER_KEYS =
+      Set.of("failure-threshold", "open-duration");
+  private static final Set<String> ADMIN_KEYS =
+      Set.of("enabled", "base-path", "role", "poll-interval");
+  private static final Set<String> PROBLEM_KEYS =
+      Set.of("base-uri", "expose-details", "include-instance");
+  private static final Set<String> PATH_RULE_KEYS = Set.of("path", "method", "policy");
+  private static final Set<String> POLICY_KEYS =
+      Set.of(
+          "key",
+          "components",
+          "api-key-header",
+          "claim",
+          "tenant",
+          "key-resolver",
+          "plan-resolver",
+          "algorithm",
+          "fail-mode",
+          "on-missing-key",
+          "rules",
+          "concurrency",
+          "plans",
+          "adaptive");
+  private static final Set<String> TENANT_KEYS = Set.of("source", "name");
+  private static final Set<String> RULE_KEYS =
+      Set.of("id", "algorithm", "requests", "window", "burst");
+  private static final Set<String> CONCURRENCY_KEYS = Set.of("max", "wait", "lease-ttl");
+  private static final Set<String> PLAN_KEYS = Set.of("requests", "window", "burst", "algorithm");
+  private static final Set<String> ADAPTIVE_KEYS =
+      Set.of("enabled", "min-multiplier", "target-p95");
+
   public ValidationResult validate(TrafficControlProperties props) {
-    return validate(props, false);
+    return validate(props, false, null);
   }
 
   public ValidationResult validate(TrafficControlProperties props, boolean hasAdminSecurity) {
+    return validate(props, hasAdminSecurity, null);
+  }
+
+  public ValidationResult validate(
+      TrafficControlProperties props, boolean hasAdminSecurity, Environment environment) {
     ValidationResult result = new ValidationResult();
     if (props == null || !props.isEnabled()) {
       return result;
+    }
+
+    // V-024: Schema version & unknown configuration keys (strict mode by default)
+    if (props.getSchemaVersion() != null && props.getSchemaVersion() != 1) {
+      result.addError(
+          "V-024",
+          "trafficcontrol.schema-version",
+          "Unsupported schema-version: " + props.getSchemaVersion() + " (expected 1)");
+    }
+    if (environment != null) {
+      validateUnknownKeys(environment, props.isStrict(), result);
     }
 
     // V-027: admin.enabled requires a security filter chain on the admin path
@@ -78,6 +160,22 @@ public class PolicyConfigValidator {
             "V-022",
             "trafficcontrol.redis.namespace",
             "'store: redis' requires 'trafficcontrol.redis.namespace' matching ^[a-zA-Z0-9_.-]{1,80}$");
+      }
+      if (props.getRedis() != null) {
+        if (props.getRedis().getCommandTimeout() != null
+            && props.getRedis().getCommandTimeout().toMillis() < 1) {
+          result.addError(
+              "V-022",
+              "trafficcontrol.redis.command-timeout",
+              "redis.command-timeout must be at least 1ms");
+        }
+        if (props.getRedis().getConnectTimeout() != null
+            && props.getRedis().getConnectTimeout().toMillis() < 1) {
+          result.addError(
+              "V-022",
+              "trafficcontrol.redis.connect-timeout",
+              "redis.connect-timeout must be at least 1ms");
+        }
       }
     }
 
@@ -626,6 +724,205 @@ public class PolicyConfigValidator {
       rc.setBurst(rl.burst());
       validateRule(rc, 0, location, rl.algorithm(), ruleIds, result);
     }
+  }
+
+  private void validateUnknownKeys(
+      Environment environment, boolean strict, ValidationResult result) {
+    if (!(environment instanceof ConfigurableEnvironment configurable)) {
+      return;
+    }
+    Set<String> unknown = new LinkedHashSet<>();
+    for (PropertySource<?> ps : configurable.getPropertySources()) {
+      if (ps instanceof SystemEnvironmentPropertySource
+          || !(ps instanceof EnumerablePropertySource<?> eps)) {
+        continue;
+      }
+      boolean isSystemProperties =
+          StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME.equals(ps.getName());
+      for (String rawName : eps.getPropertyNames()) {
+        if (rawName != null && rawName.startsWith("trafficcontrol.")) {
+          if (isSystemProperties && "trafficcontrol.version".equals(rawName)) {
+            continue;
+          }
+          if (!isKnownTrafficControlKey(rawName)) {
+            unknown.add(rawName);
+          }
+        }
+      }
+    }
+    for (String propName : unknown) {
+      String hint = suggestKeyHint(propName);
+      String message = "Unknown configuration key '" + propName + "'" + hint;
+      if (strict) {
+        result.addError("V-024", propName, message);
+      } else {
+        result.addWarning("V-024", propName, message);
+      }
+    }
+  }
+
+  private boolean isKnownTrafficControlKey(String fullKey) {
+    String rest = fullKey.substring("trafficcontrol.".length());
+    List<String> rawSegments = splitOutsideBrackets(rest);
+    if (rawSegments.isEmpty()) {
+      return false;
+    }
+    String s0 = normalizeSegment(rawSegments.get(0));
+    if (s0 == null || !TOP_LEVEL_KEYS.contains(s0)) {
+      return false;
+    }
+    if (rawSegments.size() == 1) {
+      return true;
+    }
+    String s1 = normalizeSegment(rawSegments.get(1));
+    return switch (s0) {
+      case "headers" -> rawSegments.size() == 2 && s1 != null && HEADERS_KEYS.contains(s1);
+      case "local" -> rawSegments.size() == 2 && s1 != null && LOCAL_KEYS.contains(s1);
+      case "admin" -> rawSegments.size() == 2 && s1 != null && ADMIN_KEYS.contains(s1);
+      case "problem" -> rawSegments.size() == 2 && s1 != null && PROBLEM_KEYS.contains(s1);
+      case "rules" ->
+          hasNumericIndex(rawSegments.get(0))
+              && rawSegments.size() == 2
+              && s1 != null
+              && PATH_RULE_KEYS.contains(s1);
+      case "redis" -> validateRedisKey(rawSegments, s1);
+      case "policies" -> validatePolicyPropertyKey(rawSegments);
+      default -> false;
+    };
+  }
+
+  private boolean validateRedisKey(List<String> rawSegments, String s1) {
+    if (s1 == null || !REDIS_KEYS.contains(s1)) {
+      return false;
+    }
+    if (rawSegments.size() == 2) {
+      return true;
+    }
+    if ("circuit-breaker".equals(s1) && rawSegments.size() == 3) {
+      String s2 = normalizeSegment(rawSegments.get(2));
+      return s2 != null && CIRCUIT_BREAKER_KEYS.contains(s2);
+    }
+    return false;
+  }
+
+  private boolean validatePolicyPropertyKey(List<String> rawSegments) {
+    if (rawSegments.size() == 2) {
+      return true;
+    }
+    String field = normalizeSegment(rawSegments.get(2));
+    if (field == null || !POLICY_KEYS.contains(field)) {
+      return false;
+    }
+    if (rawSegments.size() == 3) {
+      return true;
+    }
+    String nested = normalizeSegment(rawSegments.get(3));
+    return switch (field) {
+      case "tenant" -> rawSegments.size() == 4 && nested != null && TENANT_KEYS.contains(nested);
+      case "rules" ->
+          hasNumericIndex(rawSegments.get(2))
+              && rawSegments.size() == 4
+              && nested != null
+              && RULE_KEYS.contains(nested);
+      case "concurrency" ->
+          rawSegments.size() == 4 && nested != null && CONCURRENCY_KEYS.contains(nested);
+      case "adaptive" ->
+          rawSegments.size() == 4 && nested != null && ADAPTIVE_KEYS.contains(nested);
+      case "plans" -> {
+        if (rawSegments.size() == 4) {
+          yield true;
+        }
+        if (rawSegments.size() == 5) {
+          String planField = normalizeSegment(rawSegments.get(4));
+          yield planField != null && PLAN_KEYS.contains(planField);
+        }
+        yield false;
+      }
+      default -> false;
+    };
+  }
+
+  private String suggestKeyHint(String fullKey) {
+    List<String> segs = splitOutsideBrackets(fullKey.substring("trafficcontrol.".length()));
+    if (segs.isEmpty()) {
+      return "";
+    }
+    String last = normalizeSegment(segs.get(segs.size() - 1));
+    if (last == null) {
+      return "";
+    }
+    Set<String> candidates = TOP_LEVEL_KEYS;
+    String s0 = normalizeSegment(segs.get(0));
+    if (segs.size() >= 2 && "policies".equals(s0)) {
+      if (segs.size() == 3) {
+        candidates = POLICY_KEYS;
+      } else if (segs.size() == 4) {
+        String pField = normalizeSegment(segs.get(2));
+        if ("rules".equals(pField)) candidates = RULE_KEYS;
+        else if ("concurrency".equals(pField)) candidates = CONCURRENCY_KEYS;
+        else if ("tenant".equals(pField)) candidates = TENANT_KEYS;
+        else if ("adaptive".equals(pField)) candidates = ADAPTIVE_KEYS;
+      } else if (segs.size() == 5 && "plans".equals(normalizeSegment(segs.get(2)))) {
+        candidates = PLAN_KEYS;
+      }
+    } else if (segs.size() == 2 && "redis".equals(s0)) {
+      candidates = REDIS_KEYS;
+    } else if (segs.size() == 2 && "headers".equals(s0)) {
+      candidates = HEADERS_KEYS;
+    } else if (segs.size() == 2 && "local".equals(s0)) {
+      candidates = LOCAL_KEYS;
+    } else if (segs.size() == 2 && "admin".equals(s0)) {
+      candidates = ADMIN_KEYS;
+    } else if (segs.size() == 2 && "problem".equals(s0)) {
+      candidates = PROBLEM_KEYS;
+    }
+    if ("on-failure".equals(last)) {
+      return " (did you mean 'fail-mode'?)";
+    }
+    String match = findClosestMatch(last, candidates);
+    return match != null ? " (did you mean '" + match + "'?)" : "";
+  }
+
+  private static List<String> splitOutsideBrackets(String input) {
+    List<String> parts = new ArrayList<>();
+    StringBuilder current = new StringBuilder();
+    int depth = 0;
+    for (int i = 0; i < input.length(); i++) {
+      char c = input.charAt(i);
+      if (c == '[') {
+        depth++;
+        current.append(c);
+      } else if (c == ']') {
+        if (depth > 0) depth--;
+        current.append(c);
+      } else if (c == '.' && depth == 0) {
+        if (!current.isEmpty()) {
+          parts.add(current.toString());
+          current.setLength(0);
+        }
+      } else {
+        current.append(c);
+      }
+    }
+    if (!current.isEmpty()) {
+      parts.add(current.toString());
+    }
+    return parts;
+  }
+
+  private static boolean hasNumericIndex(String rawSegment) {
+    return rawSegment.matches("^.+\\[\\d+\\]$");
+  }
+
+  private static String normalizeSegment(String rawSegment) {
+    if (rawSegment == null || rawSegment.isBlank()) {
+      return null;
+    }
+    String stripped = rawSegment.replaceAll("\\[\\d+\\]$", "");
+    if (stripped.indexOf('[') >= 0 || stripped.indexOf(']') >= 0) {
+      return null;
+    }
+    return stripped.replaceAll("([a-z0-9])([A-Z])", "$1-$2").toLowerCase(Locale.ROOT);
   }
 
   private String findClosestMatch(String input, Set<String> candidates) {

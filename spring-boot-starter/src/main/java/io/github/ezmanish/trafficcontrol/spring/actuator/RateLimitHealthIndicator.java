@@ -42,7 +42,19 @@ public class RateLimitHealthIndicator implements HealthIndicator {
         builder.withDetail("circuitBreaker", breaker.getState().name());
         if (breaker.getState()
             == io.github.ezmanish.trafficcontrol.store.redis.CircuitBreaker.State.OPEN) {
-          builder.down().withDetail("reason", "Redis circuit breaker is OPEN");
+          boolean failClosedActive =
+              properties.getFailMode()
+                      == io.github.ezmanish.trafficcontrol.core.api.FailMode.FAIL_CLOSED
+                  || policyRegistry.hasAnyFailClosed();
+          if (failClosedActive) {
+            builder
+                .down()
+                .withDetail("reason", "Redis circuit breaker is OPEN (FAIL_CLOSED active)");
+          } else {
+            builder
+                .withDetail("degraded", true)
+                .withDetail("reason", "Redis circuit breaker is OPEN (degrading FAIL_OPEN)");
+          }
         }
       }
     } catch (Throwable ignored) {

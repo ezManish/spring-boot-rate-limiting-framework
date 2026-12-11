@@ -288,6 +288,7 @@ end
 -- =========================================================================
 -- Phase 2: Commit or Rollback
 -- =========================================================================
+local conc_active_after = 0
 if all_allowed then
     -- Persist all rate rule state
     for i = 1, n do
@@ -299,6 +300,7 @@ if all_allowed then
     if has_conc == 1 then
         redis.call('ZADD', conc_key, now_ms + conc_lease_ttl, event_id)
         redis.call('PEXPIRE', conc_key, math.max(redis.call('PTTL',conc_key),conc_key_ttl))
+        conc_active_after = redis.call('ZCARD', conc_key)
     end
 end
 
@@ -320,7 +322,8 @@ if all_allowed then
         return {1, best_idx, 0, r.remaining, r.limit, r.reset_at_ms, 0, now_ms}
     else
         -- Pure concurrency policy without rate rules
-        return {1, 0, 0, 0, conc_max, now_ms + conc_lease_ttl, 0, now_ms}
+        local conc_remaining = math.max(0, conc_max - conc_active_after)
+        return {1, 0, 0, conc_remaining, conc_max, now_ms + conc_lease_ttl, 0, now_ms}
     end
 else
     -- Deny
