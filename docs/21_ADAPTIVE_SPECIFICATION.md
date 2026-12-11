@@ -5,6 +5,8 @@ Status: Should (cut-order item 1). Values below are **initial hypotheses** to be
 ## 1. Scope
 Local per-instance controller. Scales **rate** limits of policies that opt in (`adaptive.enabled: true`). Does not scale concurrency limits and does not coordinate across instances (future work). Default OFF, with a global kill switch.
 
+The starter accepts a host-provided `AdaptiveSignalProvider` bean supplying the interval metrics below. Configuring an adaptive policy without that bean fails validation. The engine samples on admission at most once every five seconds per policy. Missing samples keep the current factor. No data is sampled while the policy is idle.
+
 ## 2. Inputs (sampled every `T = 5 s`)
 | Signal | Source | Smoothing |
 |---|---|---|

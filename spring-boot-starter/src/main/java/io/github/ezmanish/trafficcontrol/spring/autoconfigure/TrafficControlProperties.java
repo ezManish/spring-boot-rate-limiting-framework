@@ -136,6 +136,33 @@ public class TrafficControlProperties {
   }
 
   public static class RedisConfig {
+    private boolean cluster;
+
+    public boolean isCluster() {
+      return cluster;
+    }
+
+    public void setCluster(boolean cluster) {
+      this.cluster = cluster;
+    }
+
+    private String namespace;
+
+    public String getNamespace() {
+      return namespace;
+    }
+
+    public void setNamespace(String namespace) {
+      this.namespace = namespace;
+    }
+
+    public String requireNamespace() {
+      if (namespace == null || !namespace.matches("[a-zA-Z0-9_.-]{1,80}"))
+        throw new IllegalArgumentException(
+            "trafficcontrol.redis.namespace must identify the deployment using 1-80 letters, digits, dots, dashes or underscores");
+      return namespace;
+    }
+
     private String url;
 
     public String getUrl() {

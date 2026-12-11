@@ -240,6 +240,16 @@ public class PolicyConfigValidator {
         } else {
           try {
             Duration w = DurationParser.parse(p.getWindow());
+            long burst = p.getBurst() > 0 ? p.getBurst() : p.getRequests();
+            if (io.github.ezmanish.trafficcontrol.core.api.RateRule.exceedsProductBound(
+                    burst, w.toMillis())
+                || io.github.ezmanish.trafficcontrol.core.api.RateRule.exceedsProductBound(
+                    p.getRequests(), w.toMillis())
+                || ((p.getAlgorithm() != null ? p.getAlgorithm() : policy.getAlgorithm())
+                        == Algorithm.SLIDING_WINDOW_LOG
+                    && p.getRequests() > 10000)) {
+              result.addError("V-017", planPath, "Plan exceeds safe algorithm bounds");
+            }
             if (w.toSeconds() < 1 || w.toSeconds() > 7 * 86400) {
               result.addError(
                   "V-017",
@@ -375,7 +385,9 @@ public class PolicyConfigValidator {
 
     if (windowDur != null) {
       long winMs = windowDur.toMillis();
-      if (burst * winMs > MAX_ARITHMETIC_LIMIT || r.getRequests() * winMs > MAX_ARITHMETIC_LIMIT) {
+      if (io.github.ezmanish.trafficcontrol.core.api.RateRule.exceedsProductBound(burst, winMs)
+          || io.github.ezmanish.trafficcontrol.core.api.RateRule.exceedsProductBound(
+              r.getRequests(), winMs)) {
         result.addError(
             "V-007", rulePath, "burst * window_ms exceeds 4x10^15 integer safety bound");
       }

@@ -50,7 +50,7 @@ public class AlgorithmSweepBenchmark {
         new LocalRateLimitStore(100_000, Duration.ofMinutes(10), registry, clock);
     this.engine = new DefaultRateLimitEngine(store);
 
-    long limit = 10_000_000;
+    long limit = 10_000;
     Duration window = Duration.ofSeconds(60);
 
     this.tokenBucketPolicy =

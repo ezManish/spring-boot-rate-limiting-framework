@@ -114,7 +114,7 @@ class RedisRateLimitStoreTest {
   @DisplayName("TC-051: release executes ZREM on concurrency key")
   void testReleaseExecutesZrem() {
     store.release("userHash", "api", "permit-123");
-    verify(commands).zrem("tc:{userHash}:api:conc", "permit-123");
+    verify(commands).zrem("tc:tc:{userHash}:api:conc", "permit-123");
   }
 
   @Test

@@ -2,7 +2,7 @@ package io.github.ezmanish.trafficcontrol.store.redis;
 
 import io.lettuce.core.RedisCommandExecutionException;
 import io.lettuce.core.ScriptOutputType;
-import io.lettuce.core.api.sync.RedisCommands;
+import io.lettuce.core.cluster.api.sync.RedisClusterCommands;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -31,12 +31,12 @@ public class RedisScriptManager {
   }
 
   public List<Long> evalDecide(
-      RedisCommands<String, String> commands, String[] keys, String[] args) {
+      RedisClusterCommands<String, String> commands, String[] keys, String[] args) {
     return executeWithRetry(commands, decideSha, decideScript, keys, args);
   }
 
   public Long evalLeaseExtend(
-      RedisCommands<String, String> commands, String[] keys, String[] args) {
+      RedisClusterCommands<String, String> commands, String[] keys, String[] args) {
     String sha = ensureSha(commands, leaseExtendSha, leaseExtendScript);
     try {
       return commands.evalsha(sha, ScriptOutputType.INTEGER, keys, args);
@@ -53,7 +53,7 @@ public class RedisScriptManager {
 
   @SuppressWarnings("unchecked")
   private List<Long> executeWithRetry(
-      RedisCommands<String, String> commands,
+      RedisClusterCommands<String, String> commands,
       AtomicReference<String> shaRef,
       String scriptText,
       String[] keys,
@@ -73,7 +73,9 @@ public class RedisScriptManager {
   }
 
   private String ensureSha(
-      RedisCommands<String, String> commands, AtomicReference<String> shaRef, String scriptText) {
+      RedisClusterCommands<String, String> commands,
+      AtomicReference<String> shaRef,
+      String scriptText) {
     String sha = shaRef.get();
     if (sha == null) {
       sha = commands.scriptLoad(scriptText);

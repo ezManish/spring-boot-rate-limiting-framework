@@ -8,6 +8,7 @@ import io.github.ezmanish.trafficcontrol.core.spi.PlanResolver;
 import io.github.ezmanish.trafficcontrol.core.spi.RateLimitContext;
 import io.github.ezmanish.trafficcontrol.core.spi.RateLimitStore;
 import io.github.ezmanish.trafficcontrol.spring.autoconfigure.TrafficControlProperties;
+import io.github.ezmanish.trafficcontrol.spring.web.admin.PolicyAdminController;
 import io.github.ezmanish.trafficcontrol.spring.web.policy.CompiledPolicy;
 import io.github.ezmanish.trafficcontrol.spring.web.policy.PolicyRegistry;
 import io.github.ezmanish.trafficcontrol.spring.web.proxy.ClientIpResolver;
@@ -15,23 +16,40 @@ import io.github.ezmanish.trafficcontrol.spring.web.resolver.CompositeKeyResolve
 import io.github.ezmanish.trafficcontrol.spring.web.resolver.MissingIdentityException;
 import io.github.ezmanish.trafficcontrol.spring.web.response.ProblemDetailsResponseWriter;
 import io.github.ezmanish.trafficcontrol.spring.web.response.RateLimitHeaderWriter;
+import jakarta.servlet.AsyncEvent;
+import jakarta.servlet.AsyncListener;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.Future;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.AsyncHandlerInterceptor;
 import org.springframework.web.servlet.HandlerMapping;
+import org.springframework.web.util.UrlPathHelper;
 
 /**
  * Spring MVC HandlerInterceptor that intercepts controller requests, evaluates rate limit policies,
  * sets response headers, enforces concurrency limits, and writes RFC 9457 Problem Details on
  * rejection.
  */
-public class RateLimitInterceptor implements AsyncHandlerInterceptor {
+public class RateLimitInterceptor implements AsyncHandlerInterceptor, AutoCloseable {
 
   public static final String PERMIT_ID_ATTR = "trafficcontrol.permit.id";
   public static final String PERMIT_KEY_ATTR = "trafficcontrol.permit.key";
   public static final String PERMIT_POLICY_ATTR = "trafficcontrol.permit.policy";
+
+  private final ScheduledThreadPoolExecutor renewals =
+      new ScheduledThreadPoolExecutor(
+          1, Thread.ofPlatform().daemon().name("trafficcontrol-leases").factory());
+
+  public void close() {
+    renewals.shutdownNow();
+  }
 
   private final TrafficControlProperties properties;
   private final PolicyRegistry policyRegistry;
@@ -53,6 +71,7 @@ public class RateLimitInterceptor implements AsyncHandlerInterceptor {
       RateLimitHeaderWriter headerWriter,
       ProblemDetailsResponseWriter problemWriter,
       Map<String, PlanResolver> planResolvers) {
+    renewals.setRemoveOnCancelPolicy(true);
     this.properties = properties;
     this.policyRegistry = policyRegistry;
     this.rateLimitEngine = rateLimitEngine;
@@ -75,7 +94,19 @@ public class RateLimitInterceptor implements AsyncHandlerInterceptor {
       return true;
     }
 
-    String requestUri = request.getRequestURI();
+    if (PolicyAdminController.class.isAssignableFrom(handlerMethod.getBeanType())) {
+      if (request.getUserPrincipal() == null) {
+        response.sendError(401);
+        return false;
+      }
+      if (!request.isUserInRole(properties.getAdmin().getRole())) {
+        response.sendError(403);
+        return false;
+      }
+    }
+    if (request.getDispatcherType() == DispatcherType.ASYNC
+        && Boolean.TRUE.equals(request.getAttribute("trafficcontrol.admitted"))) return true;
+    String requestUri = UrlPathHelper.defaultInstance.getLookupPathForRequest(request);
     String httpMethod = request.getMethod();
 
     Optional<CompiledPolicy> policyOpt =
@@ -128,10 +159,32 @@ public class RateLimitInterceptor implements AsyncHandlerInterceptor {
     headerWriter.writeHeaders(response, decision, properties.getHeaders());
 
     if (decision.allowed()) {
+      request.setAttribute("trafficcontrol.admitted", true);
       if (decision.permitId() != null) {
         request.setAttribute(PERMIT_ID_ATTR, decision.permitId());
         request.setAttribute(PERMIT_KEY_ATTR, clientKey);
         request.setAttribute(PERMIT_POLICY_ATTR, corePolicy.name());
+        if (corePolicy.concurrency() != null) {
+          long ttl = corePolicy.concurrency().leaseTtl().toMillis();
+          long interval = Math.max(1, ttl / 3);
+          long deadline = System.nanoTime() + Duration.ofMinutes(10).toNanos();
+          var task =
+              renewals.scheduleWithFixedDelay(
+                  () -> {
+                    if (System.nanoTime() >= deadline) throw new CancellationException();
+                    long remaining = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+                    if (remaining < 1
+                        || !rateLimitStore.renew(
+                            clientKey,
+                            corePolicy.name(),
+                            decision.permitId(),
+                            Math.min(ttl, remaining))) throw new CancellationException();
+                  },
+                  interval,
+                  interval,
+                  TimeUnit.MILLISECONDS);
+          request.setAttribute("trafficcontrol.renewal", task);
+        }
       }
       return true;
     }
@@ -161,7 +214,48 @@ public class RateLimitInterceptor implements AsyncHandlerInterceptor {
   @Override
   public void afterCompletion(
       HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
-    Object permitId = request.getAttribute(PERMIT_ID_ATTR);
+    release(request);
+  }
+
+  @Override
+  public void afterConcurrentHandlingStarted(
+      HttpServletRequest request, HttpServletResponse response, Object handler) {
+    if (request.getAttribute(PERMIT_ID_ATTR) == null) return;
+    AsyncListener listener =
+        new AsyncListener() {
+          public void onComplete(AsyncEvent event) {
+            release(request);
+          }
+
+          public void onError(AsyncEvent event) {
+            release(request);
+          }
+
+          public void onTimeout(AsyncEvent event) {
+            release(request);
+          }
+
+          public void onStartAsync(AsyncEvent event) {
+            event.getAsyncContext().addListener(this);
+          }
+        };
+    try {
+      request.getAsyncContext().addListener(listener);
+    } catch (IllegalStateException completed) {
+      release(request);
+    }
+  }
+
+  private void release(HttpServletRequest request) {
+    Object permitId;
+    synchronized (request) {
+      permitId = request.getAttribute(PERMIT_ID_ATTR);
+      request.removeAttribute(PERMIT_ID_ATTR);
+      if (request.getAttribute("trafficcontrol.renewal") instanceof Future<?> renewal) {
+        renewal.cancel(false);
+        request.removeAttribute("trafficcontrol.renewal");
+      }
+    }
     Object key = request.getAttribute(PERMIT_KEY_ATTR);
     Object policy = request.getAttribute(PERMIT_POLICY_ATTR);
 
@@ -203,6 +297,10 @@ public class RateLimitInterceptor implements AsyncHandlerInterceptor {
       }
     }
 
+    if (org.springframework.util.ClassUtils.isPresent(
+        "org.springframework.security.oauth2.core.ClaimAccessor", getClass().getClassLoader())) {
+      AuthenticatedClaims.copy(request.getUserPrincipal(), claims);
+    }
     return RateLimitContext.builder()
         .principal(principal)
         .clientIp(clientIp)
@@ -213,12 +311,24 @@ public class RateLimitInterceptor implements AsyncHandlerInterceptor {
         .build();
   }
 
+  private static class AuthenticatedClaims {
+    static void copy(java.security.Principal principal, Map<String, Object> claims) {
+      if (principal instanceof org.springframework.security.core.Authentication authentication
+          && authentication.isAuthenticated()
+          && authentication.getPrincipal()
+              instanceof org.springframework.security.oauth2.core.ClaimAccessor token)
+        claims.putAll(token.getClaims());
+    }
+  }
+
   private String resolvePlan(CompiledPolicy compiled, RateLimitContext ctx) {
     if (compiled.planResolverBean() != null
         && planResolvers.containsKey(compiled.planResolverBean())) {
       return planResolvers.get(compiled.planResolverBean()).resolvePlan(ctx).orElse(null);
     }
-    if (!planResolvers.isEmpty()) {
+    if (compiled.planResolverBean() != null)
+      throw new IllegalStateException("Unknown plan resolver: " + compiled.planResolverBean());
+    if (planResolvers.size() == 1) {
       return planResolvers.values().iterator().next().resolvePlan(ctx).orElse(null);
     }
     return ctx.claim("plan").map(Object::toString).orElse(null);

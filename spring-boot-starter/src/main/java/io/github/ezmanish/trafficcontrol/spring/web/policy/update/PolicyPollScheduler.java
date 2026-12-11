@@ -46,7 +46,7 @@ public class PolicyPollScheduler {
             log.warn("Error during policy poll: {}", t.getMessage());
           }
         },
-        intervalSec,
+        0,
         intervalSec,
         TimeUnit.SECONDS);
 
@@ -55,6 +55,7 @@ public class PolicyPollScheduler {
 
   public synchronized void stop() {
     if (executor != null) {
+      subscriber.close();
       executor.shutdownNow();
       executor = null;
     }

@@ -121,7 +121,7 @@ public class CompositeKeyResolverService {
             return Optional
                 .empty(); // If any component of a composite key is missing, composite is unresolved
           }
-          parts.add(part.get());
+          parts.add(part.get().length() + ":" + part.get());
         }
         return Optional.of(String.join("|", parts));
       }

@@ -41,6 +41,8 @@ class CircuitBreakerTest {
     assertThat(breaker.getState()).isEqualTo(CircuitBreaker.State.HALF_OPEN);
     assertThat(breaker.allowRequest()).isTrue();
 
+    assertThat(breaker.allowRequest()).isFalse();
+
     // Successful probe closes circuit
     breaker.recordSuccess();
     assertThat(breaker.getState()).isEqualTo(CircuitBreaker.State.CLOSED);

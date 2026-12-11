@@ -6,6 +6,7 @@ import io.github.ezmanish.trafficcontrol.core.api.RateRule;
 import io.github.ezmanish.trafficcontrol.core.spi.RateLimitStore;
 import io.github.ezmanish.trafficcontrol.core.spi.StoreResult;
 import io.lettuce.core.api.sync.RedisCommands;
+import io.lettuce.core.cluster.api.sync.RedisClusterCommands;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -20,7 +21,8 @@ public class RedisRateLimitStore implements RateLimitStore {
 
   private static final Logger log = LoggerFactory.getLogger(RedisRateLimitStore.class);
 
-  private final RedisCommands<String, String> commands;
+  private final String namespace;
+  private final RedisClusterCommands<String, String> commands;
   private final RedisScriptManager scriptManager;
   private final CircuitBreaker circuitBreaker;
 
@@ -28,6 +30,15 @@ public class RedisRateLimitStore implements RateLimitStore {
       RedisCommands<String, String> commands,
       RedisScriptManager scriptManager,
       CircuitBreaker circuitBreaker) {
+    this(commands, scriptManager, circuitBreaker, "tc");
+  }
+
+  public RedisRateLimitStore(
+      RedisClusterCommands<String, String> commands,
+      RedisScriptManager scriptManager,
+      CircuitBreaker circuitBreaker,
+      String namespace) {
+    this.namespace = namespace;
     this.commands = Objects.requireNonNull(commands, "RedisCommands cannot be null");
     this.scriptManager = scriptManager != null ? scriptManager : new RedisScriptManager();
     this.circuitBreaker = circuitBreaker != null ? circuitBreaker : new CircuitBreaker();
@@ -58,10 +69,14 @@ public class RedisRateLimitStore implements RateLimitStore {
     // Build KEYS with {clientKey} hash tags to ensure exact slot alignment in Redis Cluster
     List<String> keyList = new ArrayList<>(n + (hasConc ? 1 : 0));
     for (RateRule rule : safeRules) {
-      keyList.add(RedisKeyFormatter.formatRuleKey(clientKey, policyName, rule.id()));
+      keyList.add(
+          namespace
+              + ":"
+              + RedisKeyFormatter.formatRuleKey(
+                  clientKey, policyName, "rule:" + rule.algorithm().name() + ":" + rule.id()));
     }
     if (hasConc) {
-      keyList.add(RedisKeyFormatter.formatConcurrencyKey(clientKey, policyName));
+      keyList.add(namespace + ":" + RedisKeyFormatter.formatConcurrencyKey(clientKey, policyName));
     }
     String[] keys = keyList.toArray(new String[0]);
 
@@ -89,7 +104,7 @@ public class RedisRateLimitStore implements RateLimitStore {
       argList.add(String.valueOf(concurrency.max()));
       long leaseTtlMs = concurrency.leaseTtl().toMillis();
       argList.add(String.valueOf(leaseTtlMs));
-      argList.add(String.valueOf(leaseTtlMs * 2)); // key TTL
+      argList.add(String.valueOf(leaseTtlMs + 10000)); // key TTL
     }
     String[] args = argList.toArray(new String[0]);
 
@@ -125,7 +140,8 @@ public class RedisRateLimitStore implements RateLimitStore {
       return;
     }
     try {
-      String concKey = RedisKeyFormatter.formatConcurrencyKey(clientKey, policyName);
+      String concKey =
+          namespace + ":" + RedisKeyFormatter.formatConcurrencyKey(clientKey, policyName);
       commands.zrem(concKey, permitId);
     } catch (Throwable t) {
       // TC-055: Release failure is logged, permit will be reclaimed by lease TTL
@@ -135,6 +151,26 @@ public class RedisRateLimitStore implements RateLimitStore {
           permitId,
           t.getMessage());
     }
+  }
+
+  @Override
+  public boolean renew(String clientKey, String policyName, String permitId, long ttlMillis) {
+    String key = namespace + ":" + RedisKeyFormatter.formatConcurrencyKey(clientKey, policyName);
+    return Long.valueOf(1)
+        .equals(
+            scriptManager.evalLeaseExtend(
+                commands, new String[] {key}, new String[] {permitId, Long.toString(ttlMillis)}));
+  }
+
+  @Override
+  public java.util.Optional<java.util.function.IntSupplier> breakerGauge() {
+    return java.util.Optional.of(
+        () ->
+            switch (circuitBreaker.getState()) {
+              case CLOSED -> 0;
+              case HALF_OPEN -> 1;
+              case OPEN -> 2;
+            });
   }
 
   public CircuitBreaker getCircuitBreaker() {

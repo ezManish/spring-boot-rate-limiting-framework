@@ -29,6 +29,37 @@ class PolicyAdminControllerTest {
   private ObjectMapper objectMapper;
   private Principal principal;
 
+  @Test
+  void invalidRollbackIsBadRequest() {
+    assertThat(controller.rollback(Map.of("toVersion", "unknown"), "1", principal).getStatusCode())
+        .isEqualTo(HttpStatus.BAD_REQUEST);
+  }
+
+  @Test
+  void sameEtagCommitsOneRevisionAndOneAuditEntry() throws Exception {
+    var initial = registry.getSnapshot();
+    var start = new java.util.concurrent.CountDownLatch(1);
+    try (var workers = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+      java.util.concurrent.Callable<Integer> update =
+          () -> {
+            start.await();
+            return controller
+                .putPolicy("api", initial.rawConfigs().get("api"), "1", principal)
+                .getStatusCode()
+                .value();
+          };
+      var left = workers.submit(update);
+      var right = workers.submit(update);
+      start.countDown();
+      assertThat(
+              List.of(
+                  left.get(5, java.util.concurrent.TimeUnit.SECONDS),
+                  right.get(5, java.util.concurrent.TimeUnit.SECONDS)))
+          .containsExactlyInAnyOrder(200, 412);
+      assertThat(auditLog.getEntries(10)).hasSize(1);
+    }
+  }
+
   @BeforeEach
   void setUp() {
     objectMapper = new ObjectMapper();

@@ -52,6 +52,7 @@ public class ClientIpResolver {
     // Walk backwards from rightmost hop to find first untrusted IP
     for (int i = hops.size() - 1; i >= 0; i--) {
       String hop = hops.get(i);
+      if (!CidrMatcher.isLiteral(hop)) return remoteAddr;
       if (!trustedProxiesMatcher.matches(hop)) {
         return hop;
       }

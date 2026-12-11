@@ -11,7 +11,7 @@
 - **Atomic Multi-Rule Evaluation**: Evaluates multiple rate rules (e.g. per-second and per-hour) and distributed concurrency permits in a single atomic Lua script—never partially consumes tokens if any rule fails.
 - **Five Exact Algorithms**: Token Bucket, GCRA (Generic Cell Rate Algorithm / Leaky Bucket), Fixed Window, Sliding Window Counter, and Sliding Window Log behind a unified SPI and conformance suite.
 - **Framework-Independent Core**: Core engine (`trafficcontrol-core`) has zero dependencies on Spring, Redis, or Servlets.
-- **Distributed & Cluster-Safe**: Native Redis support with cluster-safe hash-tags (`{clientHash}`) and Redis `TIME` synchronization.
+- **Distributed enforcement**: Standalone Redis and Redis Cluster use same-slot atomic decisions and Redis server time. Cluster mode uses a topology-aware Lettuce client.
 - **Fail-Safe & Resilient**: Per-policy `FAIL_OPEN` and `FAIL_CLOSED` handling with built-in circuit breaker.
 - **RFC 9457 Problem Details & Standard Headers**: Standard HTTP 429 response bodies (`application/problem+json`), `Retry-After`, and `X-RateLimit-*` headers.
 - **Full Observability**: Micrometer metrics and structured logging built-in.

@@ -20,6 +20,11 @@ public class MetricsDecisionListener implements DecisionListener {
     metrics.recordDecision(decision, context, 0L);
   }
 
+  @Override
+  public void onDecision(Decision decision, RequestContext context, long elapsedNanos) {
+    metrics.recordDecision(decision, context, elapsedNanos);
+  }
+
   public TrafficControlMetrics getMetrics() {
     return metrics;
   }

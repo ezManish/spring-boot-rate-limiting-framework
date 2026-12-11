@@ -26,7 +26,7 @@ public class CidrMatcher {
       return false;
     }
     try {
-      InetAddress address = InetAddress.getByName(ip.trim());
+      InetAddress address = parseLiteral(ip.trim());
       byte[] ipBytes = address.getAddress();
       for (CidrRange range : ranges) {
         if (range.matches(ipBytes)) {
@@ -35,6 +35,29 @@ public class CidrMatcher {
       }
       return false;
     } catch (UnknownHostException e) {
+      return false;
+    }
+  }
+
+  private static InetAddress parseLiteral(String value) throws UnknownHostException {
+    if (value.contains(":") && value.matches("[0-9a-fA-F:.]+")) return InetAddress.getByName(value);
+    String[] octets = value.split("\\.", -1);
+    if (octets.length != 4) throw new UnknownHostException();
+    byte[] bytes = new byte[4];
+    for (int i = 0; i < 4; i++) {
+      if (!octets[i].matches("0|[1-9][0-9]{0,2}")) throw new UnknownHostException();
+      int octet = Integer.parseInt(octets[i]);
+      if (octet > 255) throw new UnknownHostException();
+      bytes[i] = (byte) octet;
+    }
+    return InetAddress.getByAddress(bytes);
+  }
+
+  static boolean isLiteral(String value) {
+    try {
+      parseLiteral(value);
+      return true;
+    } catch (UnknownHostException invalid) {
       return false;
     }
   }
@@ -53,7 +76,7 @@ public class CidrMatcher {
     if (slashIdx < 0) {
       // Host IP without slash -> exact match /32 or /128
       try {
-        InetAddress addr = InetAddress.getByName(cidr);
+        InetAddress addr = parseLiteral(cidr);
         int bits = addr.getAddress().length * 8;
         return new CidrRange(addr.getAddress(), bits);
       } catch (UnknownHostException e) {
@@ -65,7 +88,7 @@ public class CidrMatcher {
     String prefixPart = cidr.substring(slashIdx + 1);
 
     try {
-      InetAddress addr = InetAddress.getByName(ipPart);
+      InetAddress addr = parseLiteral(ipPart);
       int prefixLength = Integer.parseInt(prefixPart);
       int maxBits = addr.getAddress().length * 8;
       if (prefixLength < 0 || prefixLength > maxBits) {

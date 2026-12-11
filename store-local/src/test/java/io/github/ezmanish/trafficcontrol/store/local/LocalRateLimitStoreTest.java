@@ -22,10 +22,31 @@ class LocalRateLimitStoreTest {
   private FakeClock clock;
   private LocalRateLimitStore store;
 
+  @Test
+  void activeKeyCapacityRecoversAfterExpiry() {
+    var bounded = new LocalRateLimitStore(1, Duration.ofMinutes(10), null, clock);
+    var lease = ConcurrencyRule.of(1);
+    assertThat(bounded.tryConsume("a", "p", List.of(), 1, lease, "a").allowed()).isTrue();
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> bounded.tryConsume("b", "p", List.of(), 1, lease, "b"))
+        .isInstanceOf(IllegalStateException.class);
+    clock.advance(Duration.ofMinutes(1));
+    assertThat(bounded.tryConsume("b", "p", List.of(), 1, lease, "b").allowed()).isTrue();
+  }
+
   @BeforeEach
   void setUp() {
     clock = new FakeClock(1_000_000L);
     store = new LocalRateLimitStore(clock);
+  }
+
+  @Test
+  void longQuotaAndAbandonedPermitHaveIndependentLifetimes() {
+    var rules = List.of(new RateRule("daily", Algorithm.FIXED_WINDOW, 2, Duration.ofDays(1), 2));
+    var lease = ConcurrencyRule.of(1);
+    assertThat(store.tryConsume("u", "p", rules, 1, lease, "a").allowed()).isTrue();
+    clock.advance(Duration.ofMinutes(11));
+    assertThat(store.tryConsume("u", "p", rules, 1, lease, "b").remaining()).isZero();
   }
 
   @Test

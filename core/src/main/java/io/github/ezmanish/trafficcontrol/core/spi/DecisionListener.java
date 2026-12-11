@@ -7,5 +7,9 @@ import io.github.ezmanish.trafficcontrol.core.api.RequestContext;
 @FunctionalInterface
 public interface DecisionListener {
 
+  default void onDecision(Decision decision, RequestContext context, long elapsedNanos) {
+    onDecision(decision, context);
+  }
+
   void onDecision(Decision decision, RequestContext context);
 }

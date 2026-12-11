@@ -37,5 +37,13 @@ public interface RateLimitStore {
    * @param policyName policy name
    * @param permitId permit/lease id returned from tryConsume
    */
+  default boolean renew(String clientKey, String policyName, String permitId, long ttlMillis) {
+    return false;
+  }
+
+  default java.util.Optional<java.util.function.IntSupplier> breakerGauge() {
+    return java.util.Optional.empty();
+  }
+
   void release(String clientKey, String policyName, String permitId);
 }

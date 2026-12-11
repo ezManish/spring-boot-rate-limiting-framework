@@ -25,7 +25,7 @@ jobs:
           cache: 'maven'
 
       - name: Build and run Unit Tests
-        run: mvn -B verify -DskipITs
+        run: mvn -B verify spotless:check -DskipITs
 
   integration:
     name: Integration Tests (Redis ${{ matrix.redis }})
@@ -50,3 +50,30 @@ jobs:
 
       - name: Run Integration Tests with Testcontainers
         run: mvn -B verify -Pintegration
+
+  cluster:
+    name: Cluster routing and failover
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Start a disposable three-primary cluster with replicas
+        run: |
+          for port in {7000..7005}; do
+            docker run -d --name tc-$port --network host redis:7 redis-server --bind 127.0.0.1 --port "$port" --cluster-enabled yes --cluster-node-timeout 2000 --cluster-announce-ip 127.0.0.1
+          done
+          for port in {7000..7005}; do
+            for attempt in {1..30}; do
+              if docker exec tc-$port redis-cli -p "$port" ping | grep -q PONG; then break; fi
+              sleep 1
+            done
+          done
+          docker exec tc-7000 redis-cli --cluster create 127.0.0.1:{7000..7005} --cluster-replicas 1 --cluster-yes
+      - name: Verify routing and planned replica promotion
+        env:
+          TC_DISPOSABLE_CLUSTER_URL: redis://127.0.0.1:7000
+        run: mvn -B verify -pl spring-boot-starter -am -Pintegration -Dit.test=RedisClusterVerification -Dfailsafe.failIfNoSpecifiedTests=false

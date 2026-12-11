@@ -21,6 +21,10 @@ public record ConcurrencyRule(int max, Duration waitDuration, Duration leaseTtl)
     if (leaseTtl == null) {
       leaseTtl = Duration.ofSeconds(30);
     }
+    if (leaseTtl.toMillis() < 1 || leaseTtl.compareTo(Duration.ofHours(1)) > 0)
+      throw new IllegalArgumentException("Lease TTL must span 1ms to one hour");
+    if (waitDuration.isNegative() || waitDuration.compareTo(Duration.ofSeconds(30)) > 0)
+      throw new IllegalArgumentException("Concurrency wait must be within 0 to 30 seconds");
   }
 
   public static ConcurrencyRule of(int max) {

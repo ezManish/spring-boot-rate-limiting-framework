@@ -8,8 +8,6 @@ import io.github.ezmanish.trafficcontrol.spring.autoconfigure.TrafficControlProp
 import io.github.ezmanish.trafficcontrol.spring.autoconfigure.TrafficControlProperties.PolicyConfig;
 import io.github.ezmanish.trafficcontrol.spring.autoconfigure.TrafficControlProperties.RuleConfig;
 import io.github.ezmanish.trafficcontrol.spring.validation.PolicyConfigValidator;
-import io.github.ezmanish.trafficcontrol.spring.web.policy.update.PolicyUpdateMessage;
-import io.github.ezmanish.trafficcontrol.spring.web.policy.update.RedisPolicyUpdateBroadcaster;
 import io.github.ezmanish.trafficcontrol.spring.web.policy.update.RedisPolicyUpdateSubscriber;
 import io.lettuce.core.api.sync.RedisCommands;
 import java.util.List;
@@ -65,14 +63,16 @@ class PolicyLiveUpdateTest {
     newRule.setWindow("1m");
     updatedPolicy.setRules(List.of(newRule));
     Map<String, PolicyConfig> updatedMap = Map.of("api", updatedPolicy);
-    String updatedJson = objectMapper.writeValueAsString(updatedMap);
 
-    when(commands.get(RedisPolicyUpdateBroadcaster.SNAPSHOT_KEY)).thenReturn(updatedJson);
-
-    // Publish message with version 2
-    PolicyUpdateMessage msg =
-        new PolicyUpdateMessage(2L, "sha256:abc", System.currentTimeMillis(), "admin");
-    subscriber.message(RedisPolicyUpdateBroadcaster.CHANNEL, objectMapper.writeValueAsString(msg));
+    var candidate = registry.compileSnapshot(2, "admin", updatedMap, List.of());
+    when(commands.hget("tc:{tc}:policies", "current"))
+        .thenReturn(
+            objectMapper.writeValueAsString(
+                io.github.ezmanish.trafficcontrol.spring.web.policy.update.PolicyRevision.from(
+                    candidate)));
+    subscriber.message("tc:{tc}:policies:channel", "2");
+    verify(commands, timeout(2000)).hget("tc:{tc}:policies", "current");
+    org.awaitility.Awaitility.await().until(() -> registry.getSnapshot().version() == 2);
 
     // Verify instant adoption
     assertThat(registry.getSnapshot().version()).isEqualTo(2L);
@@ -93,13 +93,13 @@ class PolicyLiveUpdateTest {
     invalidRule.setRequests(-5);
     invalidRule.setWindow("0s");
     invalidPolicy.setRules(List.of(invalidRule));
-    String invalidJson = objectMapper.writeValueAsString(Map.of("api", invalidPolicy));
 
-    when(commands.get(RedisPolicyUpdateBroadcaster.SNAPSHOT_KEY)).thenReturn(invalidJson);
-
-    PolicyUpdateMessage msg =
-        new PolicyUpdateMessage(2L, "sha256:bad", System.currentTimeMillis(), "malicious");
-    subscriber.message(RedisPolicyUpdateBroadcaster.CHANNEL, objectMapper.writeValueAsString(msg));
+    var invalid =
+        new io.github.ezmanish.trafficcontrol.spring.web.policy.update.PolicyRevision(
+            2, "bad", "admin", Map.of("api", invalidPolicy), List.of());
+    when(commands.hget("tc:{tc}:policies", "current"))
+        .thenReturn(objectMapper.writeValueAsString(invalid));
+    assertThat(subscriber.pollAndSync()).isFalse();
 
     // Must remain on original version and configuration
     assertThat(registry.getSnapshot().version()).isEqualTo(initialVersion);
@@ -111,7 +111,6 @@ class PolicyLiveUpdateTest {
   @DisplayName("TC-072: Concurrent reads during atomic swap experience zero errors or torn reads")
   void testConcurrentReadsDuringAtomicSwap() throws Exception {
     int readers = 20;
-    int iterations = 1000;
     ExecutorService executor = Executors.newFixedThreadPool(readers + 1);
     AtomicBoolean running = new AtomicBoolean(true);
     CountDownLatch startLatch = new CountDownLatch(1);
@@ -163,15 +162,17 @@ class PolicyLiveUpdateTest {
   @DisplayName("TC-073: Missed pub/sub message converges via poll fallback")
   void testPollFallbackConverges() throws Exception {
     // Redis has version 5 stored
-    when(commands.get(RedisPolicyUpdateBroadcaster.VERSION_KEY)).thenReturn("5");
 
     PolicyConfig p = new PolicyConfig();
     RuleConfig r = new RuleConfig();
     r.setRequests(50);
     r.setWindow("1m");
     p.setRules(List.of(r));
-    String json = objectMapper.writeValueAsString(Map.of("api", p));
-    when(commands.get(RedisPolicyUpdateBroadcaster.SNAPSHOT_KEY)).thenReturn(json);
+    when(commands.hget("tc:{tc}:policies", "current"))
+        .thenReturn(
+            objectMapper.writeValueAsString(
+                io.github.ezmanish.trafficcontrol.spring.web.policy.update.PolicyRevision.from(
+                    registry.compileSnapshot(5, "admin", Map.of("api", p), List.of()))));
 
     boolean updated = subscriber.pollAndSync();
 
@@ -190,21 +191,15 @@ class PolicyLiveUpdateTest {
         registry.compileSnapshot(10L, "admin", registry.getSnapshot().rawConfigs(), List.of());
     registry.updateSnapshot(v10);
 
-    // Stale version 9 message
-    PolicyUpdateMessage staleMsg =
-        new PolicyUpdateMessage(9L, "sha256:old", System.currentTimeMillis(), "old-admin");
-    subscriber.message(
-        RedisPolicyUpdateBroadcaster.CHANNEL, objectMapper.writeValueAsString(staleMsg));
-
+    for (long version : List.of(9L, 10L)) {
+      var old = registry.compileSnapshot(version, "admin", v10.rawConfigs(), List.of());
+      when(commands.hget("tc:{tc}:policies", "current"))
+          .thenReturn(
+              objectMapper.writeValueAsString(
+                  io.github.ezmanish.trafficcontrol.spring.web.policy.update.PolicyRevision.from(
+                      old)));
+      assertThat(subscriber.pollAndSync()).isFalse();
+    }
     assertThat(registry.getSnapshot().version()).isEqualTo(10L);
-
-    // Duplicate version 10 message
-    PolicyUpdateMessage dupMsg =
-        new PolicyUpdateMessage(10L, "sha256:dup", System.currentTimeMillis(), "dup-admin");
-    subscriber.message(
-        RedisPolicyUpdateBroadcaster.CHANNEL, objectMapper.writeValueAsString(dupMsg));
-
-    assertThat(registry.getSnapshot().version()).isEqualTo(10L);
-    verify(commands, never()).get(RedisPolicyUpdateBroadcaster.SNAPSHOT_KEY);
   }
 }

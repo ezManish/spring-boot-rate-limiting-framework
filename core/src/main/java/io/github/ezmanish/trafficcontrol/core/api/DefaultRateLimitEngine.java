@@ -1,5 +1,8 @@
 package io.github.ezmanish.trafficcontrol.core.api;
 
+import io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveController;
+import io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignalProvider;
+import io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignals;
 import io.github.ezmanish.trafficcontrol.core.spi.Clock;
 import io.github.ezmanish.trafficcontrol.core.spi.DecisionListener;
 import io.github.ezmanish.trafficcontrol.core.spi.FailureStrategy;
@@ -8,11 +11,29 @@ import io.github.ezmanish.trafficcontrol.core.spi.StoreResult;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.WeakHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 
 /** Default implementation of RateLimitEngine. */
 public class DefaultRateLimitEngine implements RateLimitEngine {
+
+  private final AdaptiveSignalProvider signalProvider;
+  // Weak keys release state when the owning policy snapshot is retired.
+  private final Map<Policy, AdaptiveState> adaptiveStates = new WeakHashMap<>();
+
+  private static final class AdaptiveState {
+    final AdaptiveController controller;
+    long nextSample = Long.MIN_VALUE;
+
+    AdaptiveState(AdaptiveConfig config) {
+      controller =
+          new AdaptiveController(config.minMultiplier(), config.targetP95().toMillis(), true);
+    }
+  }
 
   private final RateLimitStore store;
   private final Clock clock;
@@ -24,6 +45,16 @@ public class DefaultRateLimitEngine implements RateLimitEngine {
       Clock clock,
       FailureStrategy failureStrategy,
       List<DecisionListener> decisionListeners) {
+    this(store, clock, failureStrategy, decisionListeners, null);
+  }
+
+  public DefaultRateLimitEngine(
+      RateLimitStore store,
+      Clock clock,
+      FailureStrategy failureStrategy,
+      List<DecisionListener> decisionListeners,
+      AdaptiveSignalProvider signalProvider) {
+    this.signalProvider = signalProvider;
     this.store = Objects.requireNonNull(store, "RateLimitStore cannot be null");
     this.clock = clock != null ? clock : Clock.system();
     this.failureStrategy =
@@ -40,34 +71,82 @@ public class DefaultRateLimitEngine implements RateLimitEngine {
     Objects.requireNonNull(ctx, "RequestContext cannot be null");
     Objects.requireNonNull(policy, "Policy cannot be null");
 
-    List<RateRule> effectiveRules = resolveRules(ctx, policy);
+    long start = System.nanoTime();
+    List<RateRule> effectiveRules = adapt(policy, resolveRules(ctx, policy));
     String eventId = UUID.randomUUID().toString();
 
     Decision decision;
     try {
-      StoreResult result =
-          store.tryConsume(
-              ctx.clientKey(),
-              policy.name(),
-              effectiveRules,
-              ctx.cost(),
-              policy.concurrency(),
-              eventId);
+      long waitNanos =
+          policy.concurrency() == null ? 0 : policy.concurrency().waitDuration().toNanos();
+      long deadline = System.nanoTime() + waitNanos;
+      long backoff = 5;
+      StoreResult result;
+      while (true) {
+        result =
+            store.tryConsume(
+                ctx.clientKey(),
+                policy.name(),
+                effectiveRules,
+                ctx.cost(),
+                policy.concurrency(),
+                eventId);
+        long left = deadline - System.nanoTime();
+        if (result.reason() != 2 || left <= 0 || Thread.currentThread().isInterrupted()) break;
+        LockSupport.parkNanos(Math.min(left, TimeUnit.MILLISECONDS.toNanos(backoff)));
+        if (System.nanoTime() >= deadline || Thread.currentThread().isInterrupted()) break;
+        backoff = Math.min(50, backoff * 2);
+      }
 
       decision = mapStoreResult(result, policy, effectiveRules);
     } catch (Throwable t) {
       decision = failureStrategy.onStoreFailure(policy, ctx, t);
     }
 
+    long elapsed = System.nanoTime() - start;
     for (DecisionListener listener : decisionListeners) {
       try {
-        listener.onDecision(decision, ctx);
+        listener.onDecision(decision, ctx, elapsed);
       } catch (Throwable ignored) {
         // Decision listeners must never fail request processing
       }
     }
 
     return decision;
+  }
+
+  private List<RateRule> adapt(Policy policy, List<RateRule> rules) {
+    if (!policy.adaptive().enabled()) return rules;
+    if (signalProvider == null)
+      throw new IllegalStateException("Adaptive policy requires an AdaptiveSignalProvider");
+    AdaptiveState state;
+    synchronized (adaptiveStates) {
+      state = adaptiveStates.computeIfAbsent(policy, p -> new AdaptiveState(p.adaptive()));
+    }
+    synchronized (state) {
+      long now = clock.nowMillis();
+      if (now >= state.nextSample) {
+        state.nextSample = now + 5000;
+        AdaptiveSignals signals = null;
+        try {
+          signals = signalProvider.sample(policy.name());
+        } catch (RuntimeException missing) {
+          /* missing samples are neutral */
+        }
+        state.controller.evaluateInterval(signals, now);
+      }
+      if (state.controller.getMultiplier() == 1) return rules;
+      return rules.stream()
+          .map(
+              r ->
+                  new RateRule(
+                      r.id(),
+                      r.algorithm(),
+                      state.controller.scaleRequests(r.requests()),
+                      r.window(),
+                      state.controller.scaleBurst(r.burst())))
+          .toList();
+    }
   }
 
   private List<RateRule> resolveRules(RequestContext ctx, Policy policy) {

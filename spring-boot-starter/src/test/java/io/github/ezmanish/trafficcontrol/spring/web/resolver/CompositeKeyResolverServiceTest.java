@@ -155,7 +155,7 @@ class CompositeKeyResolverServiceTest {
             null,
             OnMissingKeyStrategy.REJECT);
 
-    assertThat(key).contains(KeyHashUtil.hash("alice|POST:/api/checkout"));
+    assertThat(key).contains(KeyHashUtil.hash("5:alice|18:POST:/api/checkout"));
   }
 
   @Test

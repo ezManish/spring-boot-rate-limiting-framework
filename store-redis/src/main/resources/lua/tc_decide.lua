@@ -220,7 +220,7 @@ for i = 1, n do
         remaining = math.max(0, requests - count - (allowed == 1 and cost or 0))
         local newest = redis.call('ZREVRANGE', key, 0, 0, 'WITHSCORES')
         local newest_score = (#newest >= 2) and tonumber(newest[2]) or now_ms
-        reset_at_ms = newest_score + window_ms
+        reset_at_ms = ((allowed == 1) and now_ms or newest_score) + window_ms
         ttl_ms = window_ms + 1000
 
         write_fn = function()
@@ -298,7 +298,7 @@ if all_allowed then
     -- Acquire concurrency permit
     if has_conc == 1 then
         redis.call('ZADD', conc_key, now_ms + conc_lease_ttl, event_id)
-        redis.call('PEXPIRE', conc_key, conc_key_ttl)
+        redis.call('PEXPIRE', conc_key, math.max(redis.call('PTTL',conc_key),conc_key_ttl))
     end
 end
 

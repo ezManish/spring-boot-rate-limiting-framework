@@ -76,31 +76,91 @@ public class TrafficControlAutoConfiguration {
   @ConditionalOnClass(name = "io.lettuce.core.RedisClient")
   static class RedisStoreConfiguration {
 
-    @Bean
-    @ConditionalOnMissingBean
-    public io.lettuce.core.RedisClient trafficControlRedisClient(
-        TrafficControlProperties properties) {
-      String redisUrl =
-          properties.getRedis() != null && properties.getRedis().getUrl() != null
-              ? properties.getRedis().getUrl()
-              : "redis://localhost:6379";
-      return io.lettuce.core.RedisClient.create(redisUrl);
+    record Transport(
+        io.lettuce.core.cluster.api.sync.RedisClusterCommands<String, String> commands,
+        java.util.function.Supplier<
+                io.lettuce.core.pubsub.StatefulRedisPubSubConnection<String, String>>
+            notifications) {}
+
+    // Imported through the Redis store configuration only.
+    @ConditionalOnProperty(
+        prefix = "trafficcontrol.redis",
+        name = "cluster",
+        havingValue = "false",
+        matchIfMissing = true)
+    static class Standalone {
+      @Bean
+      @ConditionalOnMissingBean
+      public io.lettuce.core.RedisClient trafficControlRedisClient(
+          TrafficControlProperties properties) {
+        String redisUrl =
+            properties.getRedis() != null && properties.getRedis().getUrl() != null
+                ? properties.getRedis().getUrl()
+                : "redis://localhost:6379";
+        return io.lettuce.core.RedisClient.create(redisUrl);
+      }
+
+      @Bean
+      @ConditionalOnMissingBean
+      public io.lettuce.core.api.StatefulRedisConnection<String, String>
+          trafficControlRedisConnection(io.lettuce.core.RedisClient client) {
+        return client.connect();
+      }
+
+      @Bean
+      Transport standaloneTransport(
+          io.lettuce.core.RedisClient client,
+          io.lettuce.core.api.StatefulRedisConnection<String, String> connection) {
+        return new Transport(connection.sync(), client::connectPubSub);
+      }
     }
 
-    @Bean
-    @ConditionalOnMissingBean
-    public io.lettuce.core.api.StatefulRedisConnection<String, String>
-        trafficControlRedisConnection(io.lettuce.core.RedisClient client) {
-      return client.connect();
+    // Imported through the Redis store configuration only.
+    @ConditionalOnProperty(prefix = "trafficcontrol.redis", name = "cluster", havingValue = "true")
+    static class Cluster {
+      @Bean(destroyMethod = "shutdown")
+      @ConditionalOnMissingBean
+      io.lettuce.core.cluster.RedisClusterClient trafficControlClusterClient(
+          TrafficControlProperties properties) {
+        String url = properties.getRedis().getUrl();
+        if (url == null || url.isBlank())
+          throw new IllegalArgumentException(
+              "trafficcontrol.redis.url must identify a cluster seed");
+        var client = io.lettuce.core.cluster.RedisClusterClient.create(url);
+        var refresh =
+            io.lettuce.core.cluster.ClusterTopologyRefreshOptions.builder()
+                .enableAllAdaptiveRefreshTriggers()
+                .enablePeriodicRefresh(java.time.Duration.ofSeconds(30))
+                .build();
+        client.setOptions(
+            io.lettuce.core.cluster.ClusterClientOptions.builder()
+                .topologyRefreshOptions(refresh)
+                .build());
+        return client;
+      }
+
+      @Bean(destroyMethod = "close")
+      @ConditionalOnMissingBean
+      io.lettuce.core.cluster.api.StatefulRedisClusterConnection<String, String>
+          trafficControlClusterConnection(io.lettuce.core.cluster.RedisClusterClient client) {
+        return client.connect();
+      }
+
+      @Bean
+      Transport clusterTransport(
+          io.lettuce.core.cluster.RedisClusterClient client,
+          io.lettuce.core.cluster.api.StatefulRedisClusterConnection<String, String> connection) {
+        return new Transport(connection.sync(), client::connectPubSub);
+      }
     }
 
     @Bean
     @ConditionalOnMissingBean(RateLimitStore.class)
     @ConditionalOnClass(name = "io.github.ezmanish.trafficcontrol.store.redis.RedisRateLimitStore")
     public RateLimitStore redisRateLimitStore(
-        io.lettuce.core.api.StatefulRedisConnection<String, String> connection) {
+        TrafficControlProperties properties, Transport transport) {
       return new io.github.ezmanish.trafficcontrol.store.redis.RedisRateLimitStore(
-          connection.sync());
+          transport.commands(), null, null, properties.getRedis().requireNamespace());
     }
 
     @Bean
@@ -108,10 +168,14 @@ public class TrafficControlAutoConfiguration {
         io.github.ezmanish.trafficcontrol.spring.web.policy.update.PolicyUpdateBroadcaster.class)
     public io.github.ezmanish.trafficcontrol.spring.web.policy.update.PolicyUpdateBroadcaster
         redisPolicyUpdateBroadcaster(
-            io.lettuce.core.api.StatefulRedisConnection<String, String> connection,
+            TrafficControlProperties properties,
+            Transport transport,
             Optional<ObjectMapper> objectMapper) {
       return new io.github.ezmanish.trafficcontrol.spring.web.policy.update
-          .RedisPolicyUpdateBroadcaster(connection.sync(), objectMapper.orElse(null));
+          .RedisPolicyUpdateBroadcaster(
+          transport.commands(),
+          objectMapper.orElse(null),
+          properties.getRedis().requireNamespace());
     }
 
     @Bean(initMethod = "start", destroyMethod = "stop")
@@ -120,18 +184,21 @@ public class TrafficControlAutoConfiguration {
         redisPolicyPollScheduler(
             TrafficControlProperties properties,
             PolicyRegistry policyRegistry,
-            io.lettuce.core.RedisClient client,
-            io.lettuce.core.api.StatefulRedisConnection<String, String> connection,
+            Transport transport,
             PolicyConfigValidator validator,
             Optional<ObjectMapper> objectMapper) {
       io.github.ezmanish.trafficcontrol.spring.web.policy.update.RedisPolicyUpdateSubscriber
           subscriber =
               new io.github.ezmanish.trafficcontrol.spring.web.policy.update
                   .RedisPolicyUpdateSubscriber(
-                  policyRegistry, connection.sync(), validator, objectMapper.orElse(null));
+                  policyRegistry,
+                  transport.commands(),
+                  validator,
+                  objectMapper.orElse(null),
+                  properties.getRedis().requireNamespace());
       try {
         io.lettuce.core.pubsub.StatefulRedisPubSubConnection<String, String> pubSubConn =
-            client.connectPubSub();
+            transport.notifications().get();
         subscriber.subscribe(pubSubConn);
       } catch (Exception e) {
         LoggerFactory.getLogger(RedisStoreConfiguration.class)
@@ -192,11 +259,19 @@ public class TrafficControlAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public io.github.ezmanish.trafficcontrol.metrics.TrafficControlMetrics trafficControlMetrics(
+        PolicyRegistry policies,
+        RateLimitStore store,
         ObjectProvider<io.micrometer.core.instrument.MeterRegistry> meterRegistryProvider) {
       io.micrometer.core.instrument.MeterRegistry registry =
           meterRegistryProvider.getIfAvailable(
               io.micrometer.core.instrument.simple.SimpleMeterRegistry::new);
-      return new io.github.ezmanish.trafficcontrol.metrics.TrafficControlMetrics(registry);
+      var metrics =
+          new io.github.ezmanish.trafficcontrol.metrics.TrafficControlMetrics(
+              registry, () -> policies.getSnapshot().version());
+      store
+          .breakerGauge()
+          .ifPresent(gauge -> metrics.registerCircuitBreakerGauge("redis", gauge::getAsInt));
+      return metrics;
     }
 
     @Bean
@@ -221,9 +296,14 @@ public class TrafficControlAutoConfiguration {
       RateLimitStore store,
       Clock clock,
       Optional<FailureStrategy> failureStrategy,
-      List<DecisionListener> listeners) {
+      List<DecisionListener> listeners,
+      Optional<io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignalProvider> signals) {
     return new DefaultRateLimitEngine(
-        store, clock, failureStrategy.orElse(FailureStrategy.defaultStrategy()), listeners);
+        store,
+        clock,
+        failureStrategy.orElse(FailureStrategy.defaultStrategy()),
+        listeners,
+        signals.orElse(null));
   }
 
   @Bean
@@ -318,19 +398,32 @@ public class TrafficControlAutoConfiguration {
       }
       ValidationResult result = validator.validate(properties, hasSecurity);
 
+      applicationContext
+          .getBean(PolicyRegistry.class)
+          .setAdaptiveAvailable(
+              !applicationContext
+                  .getBeansOfType(
+                      io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignalProvider.class)
+                  .isEmpty());
+      applicationContext
+          .getBean(PolicyRegistry.class)
+          .setAvailablePlanResolvers(
+              applicationContext.getBeansOfType(PlanResolver.class).keySet());
       // Scan handler mappings for annotations
       try {
-        RequestMappingHandlerMapping mapping =
-            applicationContext.getBean(RequestMappingHandlerMapping.class);
-        Map<org.springframework.web.servlet.mvc.method.RequestMappingInfo, HandlerMethod>
-            handlerMethods = mapping.getHandlerMethods();
-        for (HandlerMethod hm : handlerMethods.values()) {
-          validator.validateClass(hm.getBeanType(), properties.getPolicies(), result);
-          validator.validateMethod(
-              hm.getMethod(), hm.getBeanType(), properties.getPolicies(), result);
+        for (RequestMappingHandlerMapping mapping :
+            applicationContext.getBeansOfType(RequestMappingHandlerMapping.class).values()) {
+          Map<org.springframework.web.servlet.mvc.method.RequestMappingInfo, HandlerMethod>
+              handlerMethods = mapping.getHandlerMethods();
+          for (HandlerMethod hm : handlerMethods.values()) {
+            applicationContext.getBean(PolicyRegistry.class).registerReferences(hm);
+            validator.validateClass(hm.getBeanType(), properties.getPolicies(), result);
+            validator.validateMethod(
+                hm.getMethod(), hm.getBeanType(), properties.getPolicies(), result);
+          }
         }
-      } catch (Exception ignored) {
-        // Not in a web context or mapping not yet initialized
+      } catch (org.springframework.beans.factory.NoSuchBeanDefinitionException ignored) {
+        // Non-web application
       }
 
       // Print warnings

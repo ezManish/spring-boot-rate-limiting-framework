@@ -50,8 +50,8 @@ public class CircuitBreaker {
       return false;
     }
 
-    // HALF_OPEN: allow probe
-    return true;
+    // The caller that transitioned OPEN to HALF_OPEN owns the probe.
+    return false;
   }
 
   public void recordSuccess() {
@@ -70,8 +70,8 @@ public class CircuitBreaker {
   public void recordFailure() {
     int failures = consecutiveFailures.incrementAndGet();
     if (failures >= failureThreshold || state.get() == State.HALF_OPEN) {
-      state.set(State.OPEN);
       openedAtMs.set(System.currentTimeMillis());
+      state.set(State.OPEN);
     }
   }
 

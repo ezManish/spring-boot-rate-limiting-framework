@@ -8,6 +8,7 @@ import io.github.ezmanish.trafficcontrol.spring.validation.PolicyConfigValidator
 import io.github.ezmanish.trafficcontrol.spring.validation.ValidationResult;
 import io.github.ezmanish.trafficcontrol.spring.web.policy.PolicyRegistry;
 import io.github.ezmanish.trafficcontrol.spring.web.policy.PolicySnapshot;
+import io.github.ezmanish.trafficcontrol.spring.web.policy.update.PolicyHistory;
 import io.github.ezmanish.trafficcontrol.spring.web.policy.update.PolicyUpdateBroadcaster;
 import java.security.Principal;
 import java.time.Instant;
@@ -22,6 +23,10 @@ import org.springframework.web.bind.annotation.*;
  * REST controller implementing the TrafficControl Admin API (05_API_SPECIFICATION.md §5). Secured
  * under trafficcontrol.admin.base-path, disabled by default.
  */
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
+    prefix = "trafficcontrol.admin",
+    name = "enabled",
+    havingValue = "true")
 @RestController
 @RequestMapping("${trafficcontrol.admin.base-path:/trafficcontrol/admin}")
 public class PolicyAdminController {
@@ -31,6 +36,7 @@ public class PolicyAdminController {
   private final PolicyAuditLog auditLog;
   private final Optional<PolicyUpdateBroadcaster> broadcaster;
   private final ObjectMapper objectMapper;
+  private final Optional<PolicyHistory> sharedHistory;
 
   public PolicyAdminController(
       PolicyRegistry policyRegistry,
@@ -42,6 +48,8 @@ public class PolicyAdminController {
     this.validator = validator != null ? validator : new PolicyConfigValidator();
     this.auditLog = auditLog != null ? auditLog : new PolicyAuditLog();
     this.broadcaster = broadcaster != null ? broadcaster : Optional.empty();
+    this.sharedHistory =
+        this.broadcaster.filter(PolicyHistory.class::isInstance).map(PolicyHistory.class::cast);
     this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
 
     // Retain initial startup snapshot
@@ -94,7 +102,7 @@ public class PolicyAdminController {
       Principal principal) {
 
     PolicySnapshot current = policyRegistry.getSnapshot();
-    String actor = principal != null ? principal.getName() : "admin";
+    String actor = principal != null ? principal.getName() : "unknown";
 
     // 1. Concurrency control: If-Match check
     if (ifMatch == null || ifMatch.isBlank()) {
@@ -147,13 +155,12 @@ public class PolicyAdminController {
     long nextVersion = current.version() + 1;
     PolicySnapshot nextSnapshot =
         policyRegistry.compileSnapshot(nextVersion, actor, candidatePolicies, current.pathRules());
-    policyRegistry.updateSnapshot(nextSnapshot);
 
     // 4. Retain snapshot & record audit
-    auditLog.retainSnapshot(nextSnapshot);
+
     String beforeJson = isNew ? null : serializeQuietly(current.rawConfigs().get(name));
     String afterJson = serializeQuietly(config);
-    auditLog.record(
+    PolicyAuditEntry entry =
         new PolicyAuditEntry(
             UUID.randomUUID().toString(),
             nextVersion,
@@ -162,11 +169,11 @@ public class PolicyAdminController {
             isNew ? "CREATE" : "UPDATE",
             name,
             beforeJson,
-            afterJson));
+            afterJson);
 
     // 5. Broadcast to Redis pub/sub if available
-    broadcaster.ifPresent(
-        b -> b.broadcastUpdate(nextSnapshot, serializeQuietly(candidatePolicies)));
+    var failure = commit(current, nextSnapshot, entry);
+    if (failure != null) return failure;
 
     Map<String, Object> metadata = new LinkedHashMap<>();
     metadata.put("version", nextVersion);
@@ -189,7 +196,7 @@ public class PolicyAdminController {
       Principal principal) {
 
     PolicySnapshot current = policyRegistry.getSnapshot();
-    String actor = principal != null ? principal.getName() : "admin";
+    String actor = principal != null ? principal.getName() : "unknown";
 
     if (ifMatch == null || ifMatch.isBlank()) {
       return ResponseEntity.status(428)
@@ -244,10 +251,8 @@ public class PolicyAdminController {
 
     PolicySnapshot nextSnapshot =
         policyRegistry.compileSnapshot(nextVersion, actor, candidatePolicies, current.pathRules());
-    policyRegistry.updateSnapshot(nextSnapshot);
 
-    auditLog.retainSnapshot(nextSnapshot);
-    auditLog.record(
+    PolicyAuditEntry entry =
         new PolicyAuditEntry(
             UUID.randomUUID().toString(),
             nextVersion,
@@ -256,10 +261,10 @@ public class PolicyAdminController {
             "DELETE",
             name,
             serializeQuietly(removedConfig),
-            null));
+            null);
 
-    broadcaster.ifPresent(
-        b -> b.broadcastUpdate(nextSnapshot, serializeQuietly(candidatePolicies)));
+    var failure = commit(current, nextSnapshot, entry);
+    if (failure != null) return failure;
 
     return ResponseEntity.noContent().build();
   }
@@ -274,7 +279,7 @@ public class PolicyAdminController {
       Principal principal) {
 
     PolicySnapshot current = policyRegistry.getSnapshot();
-    String actor = principal != null ? principal.getName() : "admin";
+    String actor = principal != null ? principal.getName() : "unknown";
 
     if (ifMatch == null || ifMatch.isBlank()) {
       return ResponseEntity.status(428)
@@ -299,12 +304,27 @@ public class PolicyAdminController {
     }
 
     Object targetVerObj = request.get("toVersion");
-    if (targetVerObj == null) {
-      return ResponseEntity.badRequest().body("toVersion is required");
+    long toVersion;
+    try {
+      toVersion = Long.parseLong(String.valueOf(targetVerObj));
+      if (toVersion < 1) throw new NumberFormatException();
+    } catch (NumberFormatException invalid) {
+      return ResponseEntity.badRequest()
+          .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+          .body(
+              createProblem(
+                  "urn:trafficcontrol:problem:invalid-version",
+                  "Invalid version",
+                  400,
+                  "toVersion must be a positive integer"));
     }
-    long toVersion = Long.parseLong(targetVerObj.toString());
 
-    Optional<PolicySnapshot> targetSnapshotOpt = auditLog.getRetainedSnapshot(toVersion);
+    Optional<PolicySnapshot> targetSnapshotOpt =
+        sharedHistory
+            .map(
+                history ->
+                    history.retained(toVersion).map(revision -> revision.compile(policyRegistry)))
+            .orElseGet(() -> auditLog.getRetainedSnapshot(toVersion));
     if (targetSnapshotOpt.isEmpty()) {
       return ResponseEntity.status(HttpStatus.NOT_FOUND)
           .contentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -322,10 +342,8 @@ public class PolicyAdminController {
     long nextVersion = current.version() + 1;
     PolicySnapshot nextSnapshot =
         policyRegistry.compileSnapshot(nextVersion, actor, target.rawConfigs(), target.pathRules());
-    policyRegistry.updateSnapshot(nextSnapshot);
 
-    auditLog.retainSnapshot(nextSnapshot);
-    auditLog.record(
+    PolicyAuditEntry entry =
         new PolicyAuditEntry(
             UUID.randomUUID().toString(),
             nextVersion,
@@ -334,10 +352,10 @@ public class PolicyAdminController {
             "ROLLBACK",
             "all",
             "version:" + current.version(),
-            "restored_from:" + toVersion));
+            "restored_from:" + toVersion);
 
-    broadcaster.ifPresent(
-        b -> b.broadcastUpdate(nextSnapshot, serializeQuietly(target.rawConfigs())));
+    var failure = commit(current, nextSnapshot, entry);
+    if (failure != null) return failure;
 
     Map<String, Object> metadata = new LinkedHashMap<>();
     metadata.put("version", nextVersion);
@@ -351,8 +369,33 @@ public class PolicyAdminController {
   @GetMapping(value = "/audit", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<Map<String, Object>> getAudit(
       @RequestParam(value = "limit", defaultValue = "50") int limit) {
-    List<PolicyAuditEntry> entries = auditLog.getEntries(limit);
+    List<PolicyAuditEntry> entries =
+        sharedHistory
+            .map(history -> history.audit(limit))
+            .orElseGet(() -> auditLog.getEntries(limit));
     return ResponseEntity.ok(Map.of("entries", entries));
+  }
+
+  private synchronized ResponseEntity<?> commit(
+      PolicySnapshot previous, PolicySnapshot next, PolicyAuditEntry entry) {
+    if (!policyRegistry.referencesValid(next))
+      return ResponseEntity.status(HttpStatus.CONFLICT).build();
+    if (policyRegistry.getSnapshot().version() != previous.version())
+      return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED).build();
+    if (broadcaster.isPresent()) {
+      try {
+        if (!broadcaster.get().commit(previous, next, entry, serializeQuietly(next.rawConfigs())))
+          return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED).build();
+      } catch (RuntimeException unavailable) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+      }
+    }
+    boolean applied = policyRegistry.updateSnapshot(next);
+    if (!applied && broadcaster.isEmpty())
+      return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED).build();
+    auditLog.retainSnapshot(next);
+    auditLog.record(entry);
+    return null;
   }
 
   private Map<String, Object> createProblem(String type, String title, int status, String detail) {

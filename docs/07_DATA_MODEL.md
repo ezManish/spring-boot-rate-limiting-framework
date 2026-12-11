@@ -70,7 +70,7 @@ Token bucket / GCRA / fixed window: ≈ 100–200 bytes per active key. Sliding 
 | Lease expires before the request ends | Permit is freed early (temporary over-admission); `ZREM` later returns 0 → count `lease.expired_before_release`; mitigation: heartbeat or larger TTL |
 | Acquire fails because the store is down | Per policy: FAIL_OPEN → proceed without a lease (no release needed); FAIL_CLOSED → reject |
 | `wait > 0` | Client-side polling: retry the full atomic decision with backoff 5 ms → 50 ms (+jitter) until the deadline; rate tokens are never consumed by a failed attempt; blocks the request thread (use virtual threads on Java 21) |
-| Local mode | `Semaphore` per key + `finally` release; no TTL |
+| Local mode | Expiring permit IDs per key, serialized acquisition and release |
 
 ## 11. Local Store Limits (frozen)
 | Setting | Value |
@@ -78,7 +78,7 @@ Token bucket / GCRA / fixed window: ≈ 100–200 bytes per active key. Sliding 
 | Implementation | Caffeine in `store-local` (never in `core`) |
 | `max-keys` | Default 100,000 per store; configurable 1,000 – 10,000,000 |
 | Eviction | Size-based (Caffeine W-TinyLFU) + `expireAfterAccess` |
-| Idle TTL per key | `max(2 × longest rule window, 1 min)`, capped at 24 h |
+| Idle TTL per key | at least twice the window and the recovery horizon, with configured idle TTL as a minimum |
 | Cleanup | Caffeine maintenance on writes + scheduled `cleanUp()` every 60 s |
 | At capacity | Evict by policy (default `on-capacity: EVICT`). Evicting an active key resets its counters (extra admissions) — documented; metrics `trafficcontrol.local.evictions{policy}` and `trafficcontrol.local.size`; alert on a sustained eviction rate (cardinality flood) |
 | Pinned keys | Keys with in-flight concurrency permits are never evicted |

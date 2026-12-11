@@ -42,6 +42,45 @@ public class PolicyRegistry {
     this.snapshotRef = new AtomicReference<>(initial);
   }
 
+  private boolean adaptiveAvailable = true;
+
+  public void setAdaptiveAvailable(boolean available) {
+    adaptiveAvailable = available;
+  }
+
+  private java.util.Set<String> availablePlanResolvers;
+
+  public void setAvailablePlanResolvers(Set<String> names) {
+    availablePlanResolvers = Set.copyOf(names);
+    if (!referencesValid(getSnapshot()))
+      throw new IllegalArgumentException(
+          "Invalid policy reference, unavailable plan resolver, or missing AdaptiveSignalProvider");
+  }
+
+  private final Set<String> referencedPolicies = ConcurrentHashMap.newKeySet();
+
+  public void registerReferences(HandlerMethod handler) {
+    RateLimitPolicy method = handler.getMethodAnnotation(RateLimitPolicy.class);
+    RateLimitPolicy owner = handler.getBeanType().getAnnotation(RateLimitPolicy.class);
+    if (method != null) referencedPolicies.add(method.value());
+    if (owner != null) referencedPolicies.add(owner.value());
+  }
+
+  public boolean referencesValid(PolicySnapshot candidate) {
+    return (adaptiveAvailable
+            || candidate.namedPolicies().values().stream()
+                .noneMatch(p -> p.policy().adaptive().enabled()))
+        && (availablePlanResolvers == null
+            || candidate.namedPolicies().values().stream()
+                .allMatch(
+                    p ->
+                        p.planResolverBean() == null
+                            || availablePlanResolvers.contains(p.planResolverBean())))
+        && candidate.namedPolicies().keySet().containsAll(referencedPolicies)
+        && candidate.pathRules().stream()
+            .allMatch(rule -> candidate.namedPolicies().containsKey(rule.getPolicy()));
+  }
+
   public PolicySnapshot getSnapshot() {
     return snapshotRef.get();
   }
@@ -52,6 +91,7 @@ public class PolicyRegistry {
    */
   public boolean updateSnapshot(PolicySnapshot newSnapshot) {
     Objects.requireNonNull(newSnapshot, "newSnapshot cannot be null");
+    if (!referencesValid(newSnapshot)) return false;
     while (true) {
       PolicySnapshot current = snapshotRef.get();
       if (newSnapshot.version() <= current.version()) {
@@ -87,7 +127,21 @@ public class PolicyRegistry {
         compiled.put(entry.getKey(), cp);
       }
     }
-    String checksum = PolicySnapshot.computeChecksum(compiled.keySet() + ":" + version);
+    String checksum;
+    try {
+      checksum =
+          PolicySnapshot.computeChecksum(
+              new com.fasterxml.jackson.databind.ObjectMapper()
+                  .enable(
+                      com.fasterxml.jackson.databind.SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+                  .writeValueAsString(
+                      List.of(
+                          version,
+                          policies == null ? Map.of() : policies,
+                          pathRules == null ? List.of() : pathRules)));
+    } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+      throw new IllegalArgumentException("Policy content cannot be serialized", e);
+    }
     return new PolicySnapshot(
         version,
         checksum,
@@ -120,7 +174,7 @@ public class PolicyRegistry {
           methodCache.computeIfAbsent(
               method,
               m -> {
-                String name = "method:" + m.getDeclaringClass().getSimpleName() + "#" + m.getName();
+                String name = "method:" + m.toGenericString();
                 return PolicyCompiler.compileFromAnnotation(
                     name, m.getAnnotation(RateLimit.class), globalFailMode);
               });
@@ -146,7 +200,7 @@ public class PolicyRegistry {
           classCache.computeIfAbsent(
               beanType,
               c -> {
-                String name = "class:" + c.getSimpleName();
+                String name = "class:" + c.getName();
                 return PolicyCompiler.compileFromAnnotation(
                     name, c.getAnnotation(RateLimit.class), globalFailMode);
               });

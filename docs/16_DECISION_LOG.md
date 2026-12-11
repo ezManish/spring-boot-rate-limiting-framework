@@ -52,3 +52,11 @@ Context / Decision / Alternatives / Consequences
 ## Open Questions (after review)
 Resolved by ADR-025..036: Lua contract, algorithm semantics, key-resolution failure, config validation, admin API contract, lease/release semantics, local store limits, CI/CD, dependency policy.
 Still open (can wait): 1. Exact Spring Boot 3.5.x patch (latest on Maven Central in week 1) and the Boot 4 migration plan after submission. 2. Maven Central vs GitHub Packages (Central recommended at v1.0). 3. Adaptive tuning after E8. 4. Dashboard polish. 5. jqwik (flagged assumption). 6. Extended deployment documentation.
+
+## Audit remediation decisions
+
+- Use standalone Lettuce by default and topology-aware Lettuce for explicit Redis Cluster deployments. Introduce a deployment namespace and algorithm-specific rule keys. See the coordinated migration in the operations runbook. Preserve 20 revisions and 10,000 distributed audit records.
+- Retain local rate state for at least its recovery horizon and two rule windows. Size-based eviction can still reset counters. Local concurrency now uses expiring leases.
+- Add optional Spring Security OAuth2 core for verified claim extraction. Non-Security hosts may provide trusted server-side claim attributes. Named plan resolvers must exist.
+- Use Spring Boot 3.5.16 as the managed baseline. Testcontainers supplies the Redis service in CI.
+- Pin Tomcat embed artifacts at 10.1.63. The [override register](../DEPENDENCY_OVERRIDES.md) records the underlying BOM version.

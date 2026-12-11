@@ -1,60 +1,105 @@
 package io.github.ezmanish.trafficcontrol.spring.web.policy.update;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.ezmanish.trafficcontrol.spring.web.admin.PolicyAuditEntry;
 import io.github.ezmanish.trafficcontrol.spring.web.policy.PolicySnapshot;
-import io.lettuce.core.api.sync.RedisCommands;
-import java.util.Objects;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import io.lettuce.core.ScriptOutputType;
+import io.lettuce.core.cluster.api.sync.RedisClusterCommands;
+import java.util.*;
 
-/**
- * Publishes live policy snapshots across Redis Cluster instances via Pub/Sub (TR-07, TC-070..075).
- */
-public class RedisPolicyUpdateBroadcaster implements PolicyUpdateBroadcaster {
+public class RedisPolicyUpdateBroadcaster implements PolicyUpdateBroadcaster, PolicyHistory {
+  private final RedisClusterCommands<String, String> commands;
+  private final ObjectMapper mapper;
+  private final String key;
+  private static final String COMMIT =
+      """
+    local version = redis.call('HGET', KEYS[1], 'version') or '1'
+    if version ~= ARGV[1] then return 0 end
+    redis.call('HSET',KEYS[1], 'version',ARGV[2], 'current',ARGV[3], 'r:'..ARGV[2],ARGV[3])
+    if ARGV[1]=='1' and ARGV[4]~='' then redis.call('HSET',KEYS[1],'r:1',ARGV[4]) end
+    redis.call('HDEL',KEYS[1],'r:'..(tonumber(ARGV[2])-20))
+    redis.call('LPUSH',KEYS[2],ARGV[5])
+    redis.call('LTRIM',KEYS[2],0,9999)
+    redis.call('PUBLISH',ARGV[6],ARGV[2])
+    return 1
+    """;
 
-  private static final Logger log = LoggerFactory.getLogger(RedisPolicyUpdateBroadcaster.class);
-
-  public static final String CHANNEL = "tc:policies:channel";
-  public static final String VERSION_KEY = "tc:policies:version";
-  public static final String SNAPSHOT_KEY = "tc:policies:snapshot";
-
-  private final RedisCommands<String, String> commands;
-  private final ObjectMapper objectMapper;
-
-  public RedisPolicyUpdateBroadcaster(
-      RedisCommands<String, String> commands, ObjectMapper objectMapper) {
-    this.commands = Objects.requireNonNull(commands, "RedisCommands cannot be null");
-    this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
+  static String key(String namespace) {
+    return "tc:{" + namespace + "}:policies";
   }
 
-  @Override
-  public void broadcastUpdate(PolicySnapshot snapshot, String rawJson) {
-    Objects.requireNonNull(snapshot, "PolicySnapshot cannot be null");
+  public RedisPolicyUpdateBroadcaster(
+      RedisClusterCommands<String, String> commands, ObjectMapper mapper) {
+    this(commands, mapper, "tc");
+  }
+
+  public RedisPolicyUpdateBroadcaster(
+      RedisClusterCommands<String, String> commands, ObjectMapper mapper, String namespace) {
+    this.commands = commands;
+    this.mapper = (mapper == null ? new ObjectMapper() : mapper.copy()).findAndRegisterModules();
+    this.key = key(namespace);
+  }
+
+  public boolean commit(
+      PolicySnapshot previous, PolicySnapshot next, PolicyAuditEntry entry, String ignored) {
+    return writeRevision(previous.version(), PolicyRevision.from(previous), next, entry);
+  }
+
+  private boolean writeRevision(
+      long expected, PolicyRevision previous, PolicySnapshot next, PolicyAuditEntry entry) {
+    if (next.version() != expected + 1)
+      throw new IllegalArgumentException("Policy revision must advance by one");
     try {
-      // 1. Store version and snapshot body in Redis
-      commands.set(VERSION_KEY, String.valueOf(snapshot.version()));
-      if (rawJson != null) {
-        commands.set(SNAPSHOT_KEY, rawJson);
-      }
-
-      // 2. Publish notification to pub/sub channel
-      PolicyUpdateMessage message =
-          new PolicyUpdateMessage(
-              snapshot.version(),
-              snapshot.checksum(),
-              snapshot.updatedAt().toEpochMilli(),
-              snapshot.updatedBy());
-      String serializedMessage = objectMapper.writeValueAsString(message);
-      commands.publish(CHANNEL, serializedMessage);
-
-      log.info(
-          "Broadcasted policy update v{} on {} (checksum={})",
-          snapshot.version(),
-          CHANNEL,
-          snapshot.checksum());
-    } catch (Exception e) {
-      log.error("Failed to broadcast policy update v{} via Redis", snapshot.version(), e);
-      throw new RuntimeException("Failed to broadcast policy update: " + e.getMessage(), e);
+      Long result =
+          commands.eval(
+              COMMIT,
+              ScriptOutputType.INTEGER,
+              new String[] {key, key + ":audit"},
+              Long.toString(expected),
+              Long.toString(next.version()),
+              mapper.writeValueAsString(PolicyRevision.from(next)),
+              previous == null ? "" : mapper.writeValueAsString(previous),
+              mapper.writeValueAsString(entry),
+              key + ":channel");
+      return Long.valueOf(1).equals(result);
+    } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+      throw new IllegalArgumentException("Invalid revision", e);
     }
+  }
+
+  public Optional<PolicyRevision> retained(long version) {
+    String json = commands.hget(key, "r:" + version);
+    return json == null ? Optional.empty() : Optional.of(read(json, PolicyRevision.class));
+  }
+
+  public List<PolicyAuditEntry> audit(int limit) {
+    if (limit <= 0) return List.of();
+    return commands.lrange(key + ":audit", 0, Math.min(limit, 10000) - 1).stream()
+        .map(json -> read(json, PolicyAuditEntry.class))
+        .toList();
+  }
+
+  private <T> T read(String json, Class<T> type) {
+    try {
+      return mapper.readValue(json, type);
+    } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+      throw new IllegalStateException("Invalid stored revision", e);
+    }
+  }
+
+  public void broadcastUpdate(PolicySnapshot next, String json) {
+    long expected = next.version() - 1;
+    var entry =
+        new PolicyAuditEntry(
+            UUID.randomUUID().toString(),
+            next.version(),
+            next.updatedAt(),
+            next.updatedBy(),
+            "PUBLISH",
+            "all",
+            null,
+            json);
+    if (!writeRevision(expected, retained(expected).orElse(null), next, entry))
+      throw new ConcurrentModificationException("A different revision is already committed");
   }
 }

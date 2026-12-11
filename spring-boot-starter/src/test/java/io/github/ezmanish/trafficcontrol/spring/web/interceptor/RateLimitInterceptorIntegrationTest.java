@@ -26,6 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
       "trafficcontrol.store=local",
       "trafficcontrol.headers.enabled=true",
       "trafficcontrol.headers.style=LEGACY",
+      "trafficcontrol.rules[0].path=/api/yaml",
+      "trafficcontrol.rules[0].policy=login",
       "trafficcontrol.policies.login.key=IP",
       "trafficcontrol.policies.login.rules[0].id=r1",
       "trafficcontrol.policies.login.rules[0].requests=2",
@@ -42,6 +44,26 @@ import org.springframework.web.bind.annotation.RestController;
 class RateLimitInterceptorIntegrationTest {
 
   @Autowired private MockMvc mockMvc;
+
+  @Test
+  void asyncDispatchReleasesSinglePermit() throws Exception {
+    for (int i = 0; i < 2; i++) {
+      var result =
+          mockMvc.perform(get("/api/async")).andExpect(request().asyncStarted()).andReturn();
+      mockMvc
+          .perform(
+              org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch(
+                  result))
+          .andExpect(status().isOk());
+    }
+  }
+
+  @Test
+  void yamlWorksBelowContextRoot() throws Exception {
+    mockMvc
+        .perform(get("/prefix/api/yaml").contextPath("/prefix"))
+        .andExpect(header().string("X-RateLimit-Remaining", "1"));
+  }
 
   @Test
   @DisplayName(
@@ -208,6 +230,17 @@ class RateLimitInterceptorIntegrationTest {
 
   @RestController
   static class TestEndpoints {
+
+    @GetMapping("/api/yaml")
+    public String yaml() {
+      return "ok";
+    }
+
+    @GetMapping("/api/async")
+    @RateLimitPolicy("concurrent")
+    public java.util.concurrent.Callable<String> async() {
+      return () -> "ok";
+    }
 
     @GetMapping("/api/hello")
     @RateLimit(requests = 2, window = "1m", key = RateLimitKey.USER)

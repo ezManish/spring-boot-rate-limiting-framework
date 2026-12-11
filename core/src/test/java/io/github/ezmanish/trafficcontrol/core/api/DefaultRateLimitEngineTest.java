@@ -20,6 +20,49 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class DefaultRateLimitEngineTest {
+  @Test
+  void adaptiveSamplesReachTheAdmissionStore() {
+    var store = mock(RateLimitStore.class);
+    when(store.tryConsume(anyString(), anyString(), any(), anyLong(), any(), anyString()))
+        .thenAnswer(
+            call -> {
+              List<RateRule> rules = call.getArgument(2);
+              return StoreResult.allow(1, 0, rules.getFirst().requests(), 0, null);
+            });
+    var clock = new FakeClock();
+    var engine =
+        new DefaultRateLimitEngine(
+            store,
+            clock,
+            null,
+            List.of(),
+            name ->
+                new io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignals(1, 1, 1000, 0));
+    var policy =
+        Policy.builder("adaptive")
+            .rules(List.of(RateRule.of(100, Duration.ofSeconds(1))))
+            .adaptive(new AdaptiveConfig(true, 0.25, Duration.ofMillis(100)))
+            .build();
+    assertThat(engine.evaluate(RequestContext.of("u", "adaptive"), policy).limit()).isEqualTo(100);
+    clock.advance(5000);
+    assertThat(engine.evaluate(RequestContext.of("u", "adaptive"), policy).limit()).isEqualTo(70);
+  }
+
+  @Test
+  void waitingRetriesOnlyConcurrencyDenials() {
+    var store = mock(RateLimitStore.class);
+    when(store.tryConsume(anyString(), anyString(), any(), anyLong(), any(), anyString()))
+        .thenReturn(StoreResult.denyConcurrency(1, 1, 100), StoreResult.allow(0, 0, 1, 0, "lease"));
+    var policy =
+        Policy.builder("wait")
+            .concurrency(new ConcurrencyRule(1, Duration.ofSeconds(1), Duration.ofSeconds(30)))
+            .build();
+    assertThat(
+            new DefaultRateLimitEngine(store)
+                .evaluate(RequestContext.of("u", "wait"), policy)
+                .permitId())
+        .isEqualTo("lease");
+  }
 
   @Test
   @DisplayName("Engine evaluates store and notifies decision listeners")

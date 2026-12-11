@@ -15,7 +15,7 @@ local score = redis.call('ZSCORE', key, event_id)
 if score and tonumber(score) > now_ms then
     local new_expiry = now_ms + lease_ttl_ms
     redis.call('ZADD', key, 'XX', new_expiry, event_id)
-    redis.call('PEXPIRE', key, lease_ttl_ms * 2)
+    redis.call('PEXPIRE', key, math.max(redis.call('PTTL',key),lease_ttl_ms + 10000))
     return 1
 else
     return 0

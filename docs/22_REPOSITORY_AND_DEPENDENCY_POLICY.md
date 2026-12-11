@@ -1,5 +1,9 @@
 # 22 — Repository, Dependency, Versioning and Release Policy
 
+## Enforcement status
+
+The checked-in workflow runs Java 21 verification, formatting and a Redis 6.2/7/8 integration matrix plus a six-node cluster job. The Maven wrapper, Java 25 and Boot 4 compatibility jobs, automated dependency updates, ArchUnit, and release publishing below are planned gates. Use an installed Maven 3.9.x for this checkout.
+
 ## 1. Coordinates (frozen)
 | Item | Value |
 |---|---|

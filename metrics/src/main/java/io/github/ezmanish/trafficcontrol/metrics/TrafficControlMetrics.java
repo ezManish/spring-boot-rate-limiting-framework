@@ -26,8 +26,20 @@ public class TrafficControlMetrics {
   private final AtomicLong activePolicyVersion = new AtomicLong(1L);
 
   public TrafficControlMetrics(MeterRegistry registry) {
+    this(registry, null);
+  }
+
+  public TrafficControlMetrics(
+      MeterRegistry registry, java.util.function.LongSupplier liveVersion) {
     this.registry = Objects.requireNonNull(registry, "MeterRegistry cannot be null");
-    registry.gauge("trafficcontrol.policy.version", activePolicyVersion, AtomicLong::get);
+    io.micrometer.core.instrument.Gauge.builder(
+            "trafficcontrol.policy.version",
+            liveVersion == null
+                ? (java.util.function.LongSupplier) activePolicyVersion::get
+                : liveVersion,
+            java.util.function.LongSupplier::getAsLong)
+        .strongReference(true)
+        .register(registry);
   }
 
   public void recordDecision(Decision decision, RequestContext context, long latencyNanos) {
@@ -89,11 +101,11 @@ public class TrafficControlMetrics {
 
   public void registerCircuitBreakerGauge(
       String store, java.util.function.Supplier<Number> stateSupplier) {
-    registry.gauge(
-        "trafficcontrol.breaker.state",
-        Tags.of("store", store),
-        stateSupplier,
-        s -> s.get().doubleValue());
+    io.micrometer.core.instrument.Gauge.builder(
+            "trafficcontrol.breaker.state", stateSupplier, s -> s.get().doubleValue())
+        .tag("store", store)
+        .strongReference(true)
+        .register(registry);
   }
 
   public void updatePolicyVersion(long version) {

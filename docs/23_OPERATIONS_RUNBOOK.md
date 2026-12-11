@@ -2,13 +2,11 @@
 
 Audience: platform/SRE engineers running an application that uses the framework. Values marked [proposal] are starting points to validate with benchmarks.
 
-## 1. Redis Topologies
-| Topology | Use | Notes |
-|---|---|---|
-| Single instance | Dev, demo, small | No HA; the framework's fail mode applies during outages |
-| Primary + replica with Sentinel | Production default | Failover may reset some counters (documented); breaker absorbs the blip |
-| Redis Cluster | Scale-out | Hash tags `{clientHash}` keep one client on one slot; policy-store keys are separate |
-Do not use replica reads for decisions; all decisions go to the primary/slot owner.
+## 1. Supported Redis topology and upgrade
+
+Standalone Redis is the default. For Redis Cluster set `trafficcontrol.redis.cluster=true` and supply a reachable seed in `trafficcontrol.redis.url`. Lettuce discovers the topology and refreshes it periodically and on redirects. Every primary and replica must advertise an address reachable from the application. Set `trafficcontrol.redis.namespace` to a unique deployment ID shared by replicas. Use separate credentials and ACLs for mutually untrusted applications.
+
+The namespaced layout starts a fresh quota epoch and revision history. For an existing installation, coordinate a maintenance cutover across every replica, drain requests, preserve the old audit history, export the desired policy configuration, and restart all replicas with the same namespace and baseline. For a strict quota cutover wait through the longest outstanding quota recovery horizon before reopening admission. Do not mix the two layouts during a rolling deployment. Old decision keys expire under their original TTLs. Preserve legacy policy records for rollback. All revisions and the latest 10,000 audit entries in the new namespace require normal Redis persistence and backup.
 
 ## 2. Redis Configuration
 | Setting | Recommendation |

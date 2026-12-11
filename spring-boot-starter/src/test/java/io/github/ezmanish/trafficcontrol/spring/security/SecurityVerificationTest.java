@@ -28,6 +28,71 @@ import org.springframework.mock.web.MockHttpServletRequest;
  * End-to-end security compliance test suite mapping to docs/13_SECURITY.md (SEC-01 through SEC-05).
  */
 class SecurityVerificationTest {
+  @Test
+  void adminRequiresConfiguredRoleThroughServletSecurityChain() throws Exception {
+    var props = new TrafficControlProperties();
+    props.getAdmin().setRole("POLICY_EDITOR");
+    var registry = new PolicyRegistry(props);
+    var audit = new PolicyAuditLog();
+    var admin =
+        new PolicyAdminController(
+            registry, new PolicyConfigValidator(), audit, Optional.empty(), null);
+    var interceptor =
+        new io.github.ezmanish.trafficcontrol.spring.web.interceptor.RateLimitInterceptor(
+            props, registry, null, null, null, null, null, null, Map.of());
+    var roles =
+        new org.springframework.security.web.servletapi.SecurityContextHolderAwareRequestFilter();
+    roles.afterPropertiesSet();
+    var chain =
+        new org.springframework.security.web.FilterChainProxy(
+            new org.springframework.security.web.DefaultSecurityFilterChain(
+                org.springframework.security.web.util.matcher.AnyRequestMatcher.INSTANCE, roles));
+    var mvc =
+        org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(admin)
+            .addPlaceholderValue("trafficcontrol.admin.base-path", "/admin")
+            .addInterceptors(interceptor)
+            .addFilters(chain)
+            .build();
+    String url = "/admin/policies";
+    try {
+      mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(url))
+          .andExpect(
+              org.springframework.test.web.servlet.result.MockMvcResultMatchers.status()
+                  .isUnauthorized());
+      for (String role : List.of("USER", "POLICY_EDITOR")) {
+        var auth =
+            new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                "alice",
+                "",
+                List.of(
+                    new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                        "ROLE_" + role)));
+        org.springframework.security.core.context.SecurityContextHolder.getContext()
+            .setAuthentication(auth);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(url))
+            .andExpect(
+                org.springframework.test.web.servlet.result.MockMvcResultMatchers.status()
+                    .is(role.equals("USER") ? 403 : 200));
+        if (role.equals("POLICY_EDITOR")) {
+          org.springframework.security.core.context.SecurityContextHolder.getContext()
+              .setAuthentication(auth);
+          mvc.perform(
+                  org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+                          url + "/example")
+                      .header("If-Match", "1")
+                      .contentType("application/json")
+                      .content("{\"key\":\"IP\",\"rules\":[{\"requests\":5,\"window\":\"1m\"}]}"))
+              .andExpect(
+                  org.springframework.test.web.servlet.result.MockMvcResultMatchers.status()
+                      .isCreated());
+          assertThat(audit.getEntries(1).getFirst().actor()).isEqualTo("alice");
+        }
+      }
+    } finally {
+      org.springframework.security.core.context.SecurityContextHolder.clearContext();
+      interceptor.close();
+    }
+  }
 
   @Test
   @DisplayName("SEC-01: Untrusted remote IP cannot spoof client identity via X-Forwarded-For")

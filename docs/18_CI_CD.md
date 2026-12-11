@@ -2,6 +2,8 @@
 
 Goal: every merge to `main` is built, tested against real Redis, measured for coverage and mutation score, scanned for vulnerable dependencies and packaged, with no manual steps. Version numbers below are policy; exact values live in the parent POM (`22_REPOSITORY_AND_DEPENDENCY_POLICY.md`).
 
+The sections below describe the target pipeline. The current workflow enforces Java 21, Spotless, Maven verification and the standalone Redis version matrix plus a six-node cluster routing and promotion test. See [the dependency policy](22_REPOSITORY_AND_DEPENDENCY_POLICY.md) for deferred release gates.
+
 ## 1. Environment
 | Item | Value |
 |---|---|
