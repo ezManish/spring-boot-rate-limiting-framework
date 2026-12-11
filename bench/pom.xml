@@ -16,6 +16,10 @@
     <name>TrafficControl Benchmarks</name>
     <description>JMH microbenchmarks and baseline comparisons (never published)</description>
 
+    <properties>
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>io.github.ezmanish</groupId>

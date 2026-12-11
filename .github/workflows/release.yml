@@ -1,0 +1,74 @@
+name: Publish to Maven Central
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. 0.1.0-beta.1)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      MAVEN_ARGS: "-Daether.connector.http.maxRetries=5 -Dmaven.artifact.threads=2"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21 and Maven Central credentials
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          server-id: central
+          server-username: MAVEN_CENTRAL_USERNAME
+          server-password: MAVEN_CENTRAL_TOKEN
+          gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          gpg-passphrase: MAVEN_GPG_PASSPHRASE
+
+      - name: Configure Maven Central mirror (avoid GitHub Actions 429 rate limits)
+        run: |
+          python3 -c '
+          import pathlib, xml.etree.ElementTree as ET
+          p = pathlib.Path.home() / ".m2" / "settings.xml"
+          txt = p.read_text()
+          mirror = """  <mirrors>
+              <mirror>
+                <id>google-maven-central</id>
+                <name>GCS Maven Central Mirror</name>
+                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>\n"""
+          p.write_text(txt.replace("</settings>", mirror + "</settings>"))
+          '
+
+      - name: Determine release version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            REL_VERSION="${{ inputs.version }}"
+          else
+            REL_VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          echo "value=$REL_VERSION" >> "$GITHUB_OUTPUT"
+          mvn -B versions:set -DnewVersion="$REL_VERSION" -DgenerateBackupPoms=false
+
+      - name: Verify formatting, build, and tests
+        run: mvn -B spotless:check verify
+
+      - name: Publish signed bundle to Sonatype Central Portal
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          MAVEN_CENTRAL_TOKEN: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: mvn -B -Prelease -pl '!bench,!demo' deploy -DskipTests
