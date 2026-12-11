@@ -6,4 +6,4 @@ The JMH benchmarks measure local throughput. An ordinary Maven verification invo
 
 Admin history is bounded. Distributed mode stores revisions and audit entries in Redis and inherits the service’s persistence and access controls. Local mode keeps history in process memory. Neither storage mode provides cryptographic tamper evidence.
 
-The recorded Java 21 single-thread JMH run sampled a local token-bucket p99 of 3.400 microseconds for TrafficControl and 0.100 microseconds for Bucket4j. Each fork used one one-second warmup and three one-second measurement intervals. These figures cover only this local workload. [Raw JMH output](../bench/results/local-token-bucket.txt)
+The recorded Java 21 single-thread JMH run sampled a local token-bucket throughput of 3.310 ops/us (p99 2.400 microseconds, 277 B/op) for TrafficControl and 49.647 ops/us (p99 0.100 microseconds, 64 B/op) for Bucket4j. Each fork used one one-second warmup and three one-second measurement intervals. These figures cover only this local workload. [Raw JMH output](../bench/results/local-token-bucket.txt)

@@ -55,8 +55,15 @@ public class PolicyConfigValidator {
           "fail-closed-status must be 429 or 503, got: " + status);
     }
 
-    // V-022: store: redis requires redis.url
-    if ("redis".equalsIgnoreCase(props.getStore())) {
+    // V-022: store must be local or redis; store: redis requires redis.url and redis.namespace
+    String store = props.getStore();
+    if (store != null && !"local".equalsIgnoreCase(store) && !"redis".equalsIgnoreCase(store)) {
+      result.addError(
+          "V-022",
+          "trafficcontrol.store",
+          "store must be 'local' or 'redis', got: '" + store + "'");
+    }
+    if ("redis".equalsIgnoreCase(store)) {
       if (props.getRedis() == null
           || props.getRedis().getUrl() == null
           || props.getRedis().getUrl().isBlank()) {
@@ -64,6 +71,13 @@ public class PolicyConfigValidator {
             "V-022",
             "trafficcontrol.redis.url",
             "'store: redis' requires 'trafficcontrol.redis.url' to be configured");
+      }
+      String ns = props.getRedis() != null ? props.getRedis().getNamespace() : null;
+      if (ns == null || !ns.matches("[a-zA-Z0-9_.-]{1,80}")) {
+        result.addError(
+            "V-022",
+            "trafficcontrol.redis.namespace",
+            "'store: redis' requires 'trafficcontrol.redis.namespace' matching ^[a-zA-Z0-9_.-]{1,80}$");
       }
     }
 
@@ -116,11 +130,12 @@ public class PolicyConfigValidator {
           "V-001", path, "Policy name '" + name + "' must match ^[a-z][a-z0-9-]{1,62}$");
     }
 
-    // V-002: at least one rate rule or concurrency block; at most 8 rules
+    // V-002: at least one rate rule, concurrency block, or plan override; at most 8 rules
     List<RuleConfig> rules = policy.getRules() != null ? policy.getRules() : List.of();
     boolean hasConcurrency =
         policy.getConcurrency() != null && policy.getConcurrency().getMax() > 0;
-    if (rules.isEmpty() && !hasConcurrency) {
+    boolean hasPlans = policy.getPlans() != null && !policy.getPlans().isEmpty();
+    if (rules.isEmpty() && !hasConcurrency && !hasPlans) {
       result.addError(
           "V-002", path, "Policy must define at least one rate rule or a concurrency block");
     }
@@ -250,11 +265,11 @@ public class PolicyConfigValidator {
                     && p.getRequests() > 10000)) {
               result.addError("V-017", planPath, "Plan exceeds safe algorithm bounds");
             }
-            if (w.toSeconds() < 1 || w.toSeconds() > 7 * 86400) {
+            if (w.toMillis() < 1 || w.compareTo(Duration.ofDays(7)) > 0) {
               result.addError(
                   "V-017",
                   planPath + ".window",
-                  "Plan window must be between 1s and 7d, got: " + p.getWindow());
+                  "Plan window must be between 1ms and 7d, got: " + p.getWindow());
             }
           } catch (Exception e) {
             result.addError(
@@ -359,12 +374,11 @@ public class PolicyConfigValidator {
     } else {
       try {
         windowDur = DurationParser.parse(r.getWindow());
-        long winSec = windowDur.toSeconds();
-        if (winSec < 1 || winSec > 7 * 86400) {
+        if (windowDur.toMillis() < 1 || windowDur.compareTo(Duration.ofDays(7)) > 0) {
           result.addError(
               "V-006",
               rulePath + ".window",
-              "window must be between 1s and 7d, got: " + r.getWindow());
+              "window must be between 1ms and 7d, got: " + r.getWindow());
         }
       } catch (Exception e) {
         result.addError("V-005", rulePath + ".window", "Failed to parse window: " + r.getWindow());
@@ -479,6 +493,13 @@ public class PolicyConfigValidator {
             "unknown policy" + hint);
       }
     }
+
+    if (hasLimit) {
+      validateRateLimitAnnotation(
+          clazz.getAnnotation(io.github.ezmanish.trafficcontrol.spring.annotation.RateLimit.class),
+          "@RateLimit on " + clazz.getSimpleName(),
+          result);
+    }
   }
 
   public void validateMethod(
@@ -525,6 +546,85 @@ public class PolicyConfigValidator {
                 + method.getName(),
             "unknown policy" + hint);
       }
+    }
+
+    if (hasLimit) {
+      validateRateLimitAnnotation(
+          method.getAnnotation(io.github.ezmanish.trafficcontrol.spring.annotation.RateLimit.class),
+          "@RateLimit on " + targetClass.getSimpleName() + "#" + method.getName(),
+          result);
+    }
+  }
+
+  private void validateRateLimitAnnotation(
+      io.github.ezmanish.trafficcontrol.spring.annotation.RateLimit rl,
+      String location,
+      ValidationResult result) {
+    if (rl.onFailure() != null && !rl.onFailure().isBlank()) {
+      String fm = rl.onFailure().trim().toUpperCase();
+      if (!"FAIL_OPEN".equals(fm) && !"FAIL_CLOSED".equals(fm)) {
+        result.addError(
+            "V-015", location + ".onFailure", "onFailure must be FAIL_OPEN or FAIL_CLOSED");
+      }
+    }
+
+    if (rl.keyExpression() != null && !rl.keyExpression().isBlank()) {
+      try {
+        new org.springframework.expression.spel.standard.SpelExpressionParser()
+            .parseExpression(rl.keyExpression());
+      } catch (Exception e) {
+        result.addError(
+            "V-014", location + ".keyExpression", "Invalid SpEL keyExpression: " + e.getMessage());
+      }
+    } else if (rl.key() == RateLimitKey.CUSTOM
+        && (rl.keyResolver() == null || rl.keyResolver().isBlank())) {
+      result.addError(
+          "V-014",
+          location + ".keyResolver",
+          "key 'CUSTOM' requires 'keyResolver' or 'keyExpression'");
+    } else if (rl.key() == RateLimitKey.COMPOSITE) {
+      RateLimitKey[] comps = rl.components();
+      if (comps.length < 2 || comps.length > 3) {
+        result.addError(
+            "V-029", location + ".components", "COMPOSITE requires 2 to 3 distinct components");
+      } else {
+        Set<RateLimitKey> unique = new HashSet<>(Arrays.asList(comps));
+        if (unique.size() != comps.length) {
+          result.addError(
+              "V-029", location + ".components", "COMPOSITE components must be distinct");
+        }
+        for (RateLimitKey comp : comps) {
+          if (!VALID_COMPOSITE_COMPONENTS.contains(comp)) {
+            result.addError(
+                "V-029", location + ".components", "Invalid component for COMPOSITE: " + comp);
+          }
+        }
+      }
+    }
+
+    Set<String> ruleIds = new HashSet<>();
+    if (rl.rules() != null && rl.rules().length > 0) {
+      if (rl.rules().length > 8) {
+        result.addError("V-002", location + ".rules", "Cannot define more than 8 rate rules");
+      }
+      for (int i = 0; i < rl.rules().length; i++) {
+        var lim = rl.rules()[i];
+        RuleConfig rc = new RuleConfig();
+        rc.setId(lim.id() != null && !lim.id().isBlank() ? lim.id() : "r" + (i + 1));
+        rc.setAlgorithm(lim.algorithm());
+        rc.setRequests(lim.requests());
+        rc.setWindow(lim.window());
+        rc.setBurst(lim.burst());
+        validateRule(rc, i, location + ".rules[" + i + "]", rl.algorithm(), ruleIds, result);
+      }
+    } else {
+      RuleConfig rc = new RuleConfig();
+      rc.setId("r1");
+      rc.setAlgorithm(rl.algorithm());
+      rc.setRequests(rl.requests());
+      rc.setWindow(rl.window());
+      rc.setBurst(rl.burst());
+      validateRule(rc, 0, location, rl.algorithm(), ruleIds, result);
     }
   }
 

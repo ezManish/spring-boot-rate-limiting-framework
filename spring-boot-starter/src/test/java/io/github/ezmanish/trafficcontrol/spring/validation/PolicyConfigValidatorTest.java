@@ -231,6 +231,55 @@ class PolicyConfigValidatorTest {
   }
 
   @Test
+  @DisplayName("V-006 & V-002: Sub-second ms windows and plan-only policies are valid")
+  void testMillisecondWindowsAndPlanOnlyPoliciesAllowed() {
+    PolicyConfig msPolicy = new PolicyConfig();
+    msPolicy.getRules().add(createRule("r1", 5, "500ms"));
+    properties.getPolicies().put("subsec", msPolicy);
+
+    PolicyConfig planOnly = new PolicyConfig();
+    var free = new TrafficControlProperties.PlanConfig();
+    free.setRequests(10);
+    free.setWindow("1m");
+    planOnly.getPlans().put("free", free);
+    properties.getPolicies().put("tiered", planOnly);
+
+    ValidationResult result = validator.validate(properties);
+    assertThat(result.hasErrors()).isFalse();
+  }
+
+  @Test
+  @DisplayName("V-022: Invalid store or store=redis without namespace is rejected")
+  void testStoreAndRedisNamespaceValidation() {
+    properties.setStore("inmemory");
+    ValidationResult invalidStore = validator.validate(properties);
+    assertThat(invalidStore.getErrors()).anyMatch(e -> e.code().equals("V-022"));
+
+    properties.setStore("redis");
+    properties.getRedis().setUrl("redis://localhost:6379");
+    properties.getRedis().setNamespace(null);
+    ValidationResult missingNs = validator.validate(properties);
+    assertThat(missingNs.getErrors())
+        .anyMatch(e -> e.code().equals("V-022") && e.path().contains("namespace"));
+  }
+
+  @Test
+  @DisplayName("@RateLimit annotations are validated at startup")
+  void testRateLimitAnnotationValidation() throws Exception {
+    ValidationResult badResult = new ValidationResult();
+    Method bad = SampleController.class.getMethod("invalidRateLimit");
+    validator.validateMethod(bad, SampleController.class, properties.getPolicies(), badResult);
+    assertThat(badResult.hasErrors()).isTrue();
+    assertThat(badResult.getErrors()).anyMatch(e -> e.code().equals("V-004"));
+    assertThat(badResult.getErrors()).anyMatch(e -> e.code().equals("V-005"));
+
+    ValidationResult goodResult = new ValidationResult();
+    Method good = SampleController.class.getMethod("validKeyExpression");
+    validator.validateMethod(good, SampleController.class, properties.getPolicies(), goodResult);
+    assertThat(goodResult.hasErrors()).isFalse();
+  }
+
+  @Test
   @DisplayName("V-016: Unknown on-missing-key strategy fails validation")
   void testV016_UnknownOnMissingKey() {
     PolicyConfig policy = new PolicyConfig();
@@ -258,5 +307,15 @@ class PolicyConfigValidatorTest {
     @RateLimit(requests = 10, window = "1m")
     @RateLimitPolicy("login")
     public void conflictingAnnotations() {}
+
+    @RateLimit(requests = 0, window = "invalid")
+    public void invalidRateLimit() {}
+
+    @RateLimit(
+        requests = 5,
+        window = "1m",
+        key = RateLimitKey.CUSTOM,
+        keyExpression = "#headers['x-user']")
+    public void validKeyExpression() {}
   }
 }

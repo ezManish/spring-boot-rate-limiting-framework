@@ -52,9 +52,15 @@ public class PolicyRegistry {
 
   public void setAvailablePlanResolvers(Set<String> names) {
     availablePlanResolvers = Set.copyOf(names);
-    if (!referencesValid(getSnapshot()))
-      throw new IllegalArgumentException(
+    if (!referencesValid(getSnapshot())) {
+      var res = new io.github.ezmanish.trafficcontrol.spring.validation.ValidationResult();
+      res.addError(
+          "V-020",
+          "trafficcontrol.policies",
           "Invalid policy reference, unavailable plan resolver, or missing AdaptiveSignalProvider");
+      throw new io.github.ezmanish.trafficcontrol.spring.validation.InvalidConfigurationException(
+          res);
+    }
   }
 
   private final Set<String> referencedPolicies = ConcurrentHashMap.newKeySet();
@@ -173,11 +179,11 @@ public class PolicyRegistry {
       CompiledPolicy cp =
           methodCache.computeIfAbsent(
               method,
-              m -> {
-                String name = "method:" + m.toGenericString();
-                return PolicyCompiler.compileFromAnnotation(
-                    name, m.getAnnotation(RateLimit.class), globalFailMode);
-              });
+              m ->
+                  PolicyCompiler.compileFromAnnotation(
+                      formatHandlerPolicyName(m),
+                      m.getAnnotation(RateLimit.class),
+                      globalFailMode));
       return Optional.of(cp);
     }
 
@@ -199,11 +205,9 @@ public class PolicyRegistry {
       CompiledPolicy cp =
           classCache.computeIfAbsent(
               beanType,
-              c -> {
-                String name = "class:" + c.getName();
-                return PolicyCompiler.compileFromAnnotation(
-                    name, c.getAnnotation(RateLimit.class), globalFailMode);
-              });
+              c ->
+                  PolicyCompiler.compileFromAnnotation(
+                      c.getName(), c.getAnnotation(RateLimit.class), globalFailMode));
       return Optional.of(cp);
     }
 
@@ -226,6 +230,20 @@ public class PolicyRegistry {
 
   public Set<String> getPolicyNames() {
     return Collections.unmodifiableSet(snapshotRef.get().namedPolicies().keySet());
+  }
+
+  private static String formatHandlerPolicyName(Method m) {
+    StringBuilder sb =
+        new StringBuilder(m.getDeclaringClass().getName())
+            .append('#')
+            .append(m.getName())
+            .append('(');
+    Class<?>[] params = m.getParameterTypes();
+    for (int i = 0; i < params.length; i++) {
+      if (i > 0) sb.append(',');
+      sb.append(params[i].getSimpleName());
+    }
+    return sb.append(')').toString();
   }
 
   private Optional<String> matchPathRule(

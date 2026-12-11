@@ -155,11 +155,29 @@ public class RedisRateLimitStore implements RateLimitStore {
 
   @Override
   public boolean renew(String clientKey, String policyName, String permitId, long ttlMillis) {
-    String key = namespace + ":" + RedisKeyFormatter.formatConcurrencyKey(clientKey, policyName);
-    return Long.valueOf(1)
-        .equals(
-            scriptManager.evalLeaseExtend(
-                commands, new String[] {key}, new String[] {permitId, Long.toString(ttlMillis)}));
+    if (!circuitBreaker.allowRequest()) {
+      return false;
+    }
+    try {
+      String key = namespace + ":" + RedisKeyFormatter.formatConcurrencyKey(clientKey, policyName);
+      boolean extended =
+          Long.valueOf(1)
+              .equals(
+                  scriptManager.evalLeaseExtend(
+                      commands,
+                      new String[] {key},
+                      new String[] {permitId, Long.toString(ttlMillis)}));
+      circuitBreaker.recordSuccess();
+      return extended;
+    } catch (Throwable t) {
+      circuitBreaker.recordFailure();
+      log.warn(
+          "Failed to renew concurrency permit in Redis (key={}, permit={}): {}",
+          clientKey,
+          permitId,
+          t.getMessage());
+      return false;
+    }
   }
 
   @Override

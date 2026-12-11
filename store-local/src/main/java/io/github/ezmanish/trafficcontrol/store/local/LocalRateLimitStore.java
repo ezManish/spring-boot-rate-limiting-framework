@@ -134,11 +134,21 @@ public class LocalRateLimitStore implements RateLimitStore {
     lock.lock();
     try {
       long nowMs = clock.nowMillis();
+      boolean hasConc = concurrency != null && concurrency.max() > 0;
+
+      // Fast path for the common single-rule case without concurrency tracking
+      if (!hasConc && rules.size() == 1) {
+        return evaluateSingleRule(clientKey, policyName, rules.get(0), cost, nowMs);
+      }
 
       // 1. Check Concurrency Rule if configured
-      String concKey = clientKey + ":" + policyName + ":conc";
-      Map<String, Long> active = concurrencyPermits.getIfPresent(concKey);
-      if (active != null) active.values().removeIf(expiry -> expiry <= nowMs);
+      String concKey = null;
+      Map<String, Long> active = null;
+      if (hasConc) {
+        concKey = clientKey + ":" + policyName + ":conc";
+        active = concurrencyPermits.getIfPresent(concKey);
+        if (active != null) active.values().removeIf(expiry -> expiry <= nowMs);
+      }
 
       // 2. Evaluate all rate rules tentatively
       List<EvaluationResult> results = new ArrayList<>(rules.size());
@@ -162,12 +172,12 @@ public class LocalRateLimitStore implements RateLimitStore {
 
       // 3. Commit only if all rules passed
       if (allAllowed) {
-        if (concurrency != null && active != null && active.size() >= concurrency.max()) {
+        if (hasConc && active != null && active.size() >= concurrency.max()) {
           long earliest = Collections.min(active.values());
           return new StoreResult(
               false, 0, 2, 0, concurrency.max(), earliest, earliest - nowMs, null);
         }
-        if (concurrency != null && active == null) {
+        if (hasConc && active == null) {
           if (!leaseKeys.tryAcquire()) {
             concurrencyPermits.cleanUp();
             if (!leaseKeys.tryAcquire())
@@ -177,23 +187,12 @@ public class LocalRateLimitStore implements RateLimitStore {
         }
         // Commit states to cache
         for (int i = 0; i < rules.size(); i++) {
-          EvaluationResult eval = results.get(i);
-          if (eval.newState() != null) {
-            long ttl =
-                Math.max(
-                    idleTtlMs,
-                    Math.max(
-                        eval.resetAtMs() - nowMs,
-                        Math.multiplyExact(2, rules.get(i).window().toMillis())));
-            stateCache.put(
-                stateKeys.get(i),
-                new StateEntry(eval.newState(), TimeUnit.MILLISECONDS.toNanos(ttl)));
-          }
+          persistRuleState(stateKeys.get(i), rules.get(i), results.get(i), nowMs);
         }
 
         // Acquire concurrency permit
         String permitId = null;
-        if (concurrency != null && concurrency.max() > 0) {
+        if (hasConc) {
           permitId = eventId != null ? eventId : java.util.UUID.randomUUID().toString();
           active.put(permitId, nowMs + concurrency.leaseTtl().toMillis());
           concurrencyPermits.put(concKey, active);
@@ -296,8 +295,33 @@ public class LocalRateLimitStore implements RateLimitStore {
     concurrencyPermits.invalidateAll();
   }
 
+  private StoreResult evaluateSingleRule(
+      String clientKey, String policyName, RateRule rule, long cost, long nowMs) {
+    String stateKey = clientKey + ":" + policyName + ":" + rule.id();
+    StateEntry entry = stateCache.getIfPresent(stateKey);
+    AlgorithmState currentState = entry == null ? null : entry.state();
+    EvaluationResult eval =
+        algorithmRegistry.get(rule.algorithm()).evaluate(nowMs, rule, cost, currentState);
+    if (eval.allowed()) {
+      persistRuleState(stateKey, rule, eval, nowMs);
+      return StoreResult.allow(1, eval.remaining(), eval.limit(), eval.resetAtMs(), null);
+    }
+    return StoreResult.denyRate(
+        1, eval.remaining(), eval.limit(), eval.resetAtMs(), eval.retryAfterMs());
+  }
+
+  private void persistRuleState(String stateKey, RateRule rule, EvaluationResult eval, long nowMs) {
+    if (eval.newState() != null) {
+      long ttl =
+          Math.max(
+              idleTtlMs,
+              Math.max(eval.resetAtMs() - nowMs, Math.multiplyExact(2, rule.window().toMillis())));
+      stateCache.put(stateKey, new StateEntry(eval.newState(), TimeUnit.MILLISECONDS.toNanos(ttl)));
+    }
+  }
+
   private ReentrantLock lockFor(String clientKey, String policyName) {
-    int hash = (clientKey + ":" + policyName).hashCode();
+    int hash = 31 * clientKey.hashCode() + policyName.hashCode();
     int stripe = (hash & 0x7FFFFFFF) % STRIPE_COUNT;
     return locks[stripe];
   }

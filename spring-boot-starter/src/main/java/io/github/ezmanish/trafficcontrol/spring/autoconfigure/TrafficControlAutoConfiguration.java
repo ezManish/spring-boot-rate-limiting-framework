@@ -67,8 +67,34 @@ public class TrafficControlAutoConfiguration {
       name = "store",
       havingValue = "local",
       matchIfMissing = true)
-  public RateLimitStore localRateLimitStore(Clock clock, RateLimitAlgorithmRegistry registry) {
-    return new LocalRateLimitStore(100_000, java.time.Duration.ofMinutes(10), registry, clock);
+  public RateLimitStore localRateLimitStore(
+      TrafficControlProperties properties, Clock clock, RateLimitAlgorithmRegistry registry) {
+    var local = properties.getLocal();
+    long maxKeys = local != null && local.getMaxKeys() > 0 ? local.getMaxKeys() : 100_000;
+    java.time.Duration idleTtl =
+        local != null && local.getIdleTtl() != null
+            ? local.getIdleTtl()
+            : java.time.Duration.ofMinutes(10);
+    return new LocalRateLimitStore(maxKeys, idleTtl, registry, clock);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  public io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignalProvider
+      trafficControlDefaultAdaptiveSignalProvider() {
+    java.lang.management.OperatingSystemMXBean osBean =
+        java.lang.management.ManagementFactory.getOperatingSystemMXBean();
+    return policyName -> {
+      double cpu = 0.0;
+      if (osBean instanceof com.sun.management.OperatingSystemMXBean sunOs) {
+        double load = sunOs.getProcessCpuLoad();
+        if (load >= 0.0) {
+          cpu = Math.min(1.0, load);
+        }
+      }
+      return new io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignals(
+          cpu, 0.0, 0.0, 0.0);
+    };
   }
 
   @Configuration(proxyBeanMethods = false)
@@ -89,7 +115,7 @@ public class TrafficControlAutoConfiguration {
         havingValue = "false",
         matchIfMissing = true)
     static class Standalone {
-      @Bean
+      @Bean(destroyMethod = "shutdown")
       @ConditionalOnMissingBean
       public io.lettuce.core.RedisClient trafficControlRedisClient(
           TrafficControlProperties properties) {
@@ -100,18 +126,68 @@ public class TrafficControlAutoConfiguration {
         return io.lettuce.core.RedisClient.create(redisUrl);
       }
 
-      @Bean
-      @ConditionalOnMissingBean
-      public io.lettuce.core.api.StatefulRedisConnection<String, String>
-          trafficControlRedisConnection(io.lettuce.core.RedisClient client) {
-        return client.connect();
+      @Bean(destroyMethod = "close")
+      ResilientStandaloneConnection trafficControlResilientStandaloneConnection(
+          io.lettuce.core.RedisClient client) {
+        return new ResilientStandaloneConnection(client);
       }
 
       @Bean
       Transport standaloneTransport(
-          io.lettuce.core.RedisClient client,
-          io.lettuce.core.api.StatefulRedisConnection<String, String> connection) {
-        return new Transport(connection.sync(), client::connectPubSub);
+          io.lettuce.core.RedisClient client, ResilientStandaloneConnection holder) {
+        return new Transport(holder.commandsProxy(), client::connectPubSub);
+      }
+    }
+
+    static final class ResilientStandaloneConnection implements AutoCloseable {
+      private final io.lettuce.core.RedisClient client;
+      private volatile io.lettuce.core.api.StatefulRedisConnection<String, String> connection;
+
+      ResilientStandaloneConnection(io.lettuce.core.RedisClient client) {
+        this.client = client;
+        try {
+          this.connection = client.connect();
+        } catch (Exception e) {
+          log.warn(
+              "Initial Redis connection failed (will retry lazily on demand): {}", e.getMessage());
+        }
+      }
+
+      private io.lettuce.core.api.sync.RedisCommands<String, String> ensureCommands() {
+        var conn = this.connection;
+        if (conn == null || !conn.isOpen()) {
+          synchronized (this) {
+            conn = this.connection;
+            if (conn == null || !conn.isOpen()) {
+              conn = client.connect();
+              this.connection = conn;
+            }
+          }
+        }
+        return conn.sync();
+      }
+
+      @SuppressWarnings("unchecked")
+      io.lettuce.core.cluster.api.sync.RedisClusterCommands<String, String> commandsProxy() {
+        return (io.lettuce.core.cluster.api.sync.RedisClusterCommands<String, String>)
+            java.lang.reflect.Proxy.newProxyInstance(
+                ResilientStandaloneConnection.class.getClassLoader(),
+                new Class<?>[] {io.lettuce.core.cluster.api.sync.RedisClusterCommands.class},
+                (proxy, method, args) -> {
+                  try {
+                    return method.invoke(ensureCommands(), args);
+                  } catch (java.lang.reflect.InvocationTargetException e) {
+                    throw e.getCause();
+                  }
+                });
+      }
+
+      @Override
+      public void close() {
+        var conn = this.connection;
+        if (conn != null) {
+          conn.close();
+        }
       }
     }
 
@@ -159,8 +235,14 @@ public class TrafficControlAutoConfiguration {
     @ConditionalOnClass(name = "io.github.ezmanish.trafficcontrol.store.redis.RedisRateLimitStore")
     public RateLimitStore redisRateLimitStore(
         TrafficControlProperties properties, Transport transport) {
+      var cbCfg = properties.getRedis().getCircuitBreaker();
+      var breaker =
+          cbCfg != null
+              ? new io.github.ezmanish.trafficcontrol.store.redis.CircuitBreaker(
+                  cbCfg.getFailureThreshold(), cbCfg.getOpenDuration())
+              : null;
       return new io.github.ezmanish.trafficcontrol.store.redis.RedisRateLimitStore(
-          transport.commands(), null, null, properties.getRedis().requireNamespace());
+          transport.commands(), null, breaker, properties.getRedis().requireNamespace());
     }
 
     @Bean
@@ -212,6 +294,48 @@ public class TrafficControlAutoConfiguration {
               : java.time.Duration.ofSeconds(30);
       return new io.github.ezmanish.trafficcontrol.spring.web.policy.update.PolicyPollScheduler(
           subscriber, interval);
+    }
+  }
+
+  @Configuration(proxyBeanMethods = false)
+  @org.springframework.context.annotation.Conditional(UnsupportedStoreCondition.class)
+  static class MissingStoreConfiguration {
+    @Bean
+    @ConditionalOnMissingBean(RateLimitStore.class)
+    public RateLimitStore missingStoreDiagnostics(TrafficControlProperties properties) {
+      var result = new ValidationResult();
+      String store = properties.getStore();
+      if ("redis".equalsIgnoreCase(store)) {
+        result.addError(
+            "V-022",
+            "trafficcontrol.store",
+            "'store: redis' requires 'io.github.ezmanish:trafficcontrol-store-redis' on the classpath");
+      } else {
+        result.addError(
+            "V-022",
+            "trafficcontrol.store",
+            "store must be 'local' or 'redis', got: '" + store + "'");
+      }
+      throw new InvalidConfigurationException(result);
+    }
+  }
+
+  static final class UnsupportedStoreCondition
+      implements org.springframework.context.annotation.Condition {
+    @Override
+    public boolean matches(
+        org.springframework.context.annotation.ConditionContext context,
+        org.springframework.core.type.AnnotatedTypeMetadata metadata) {
+      String store = context.getEnvironment().getProperty("trafficcontrol.store", "local");
+      if ("local".equalsIgnoreCase(store)) {
+        return false;
+      }
+      if ("redis".equalsIgnoreCase(store)) {
+        return !org.springframework.util.ClassUtils.isPresent(
+            "io.github.ezmanish.trafficcontrol.store.redis.RedisRateLimitStore",
+            context.getClassLoader());
+      }
+      return true;
     }
   }
 

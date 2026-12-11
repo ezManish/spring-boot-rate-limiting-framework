@@ -193,4 +193,58 @@ class CompositeKeyResolverServiceTest {
     assertThat(key1).isEqualTo(key2);
     assertThat(key1).contains(KeyHashUtil.hash("GET:/api/items/{id}"));
   }
+
+  @Test
+  @DisplayName("SpEL keyExpression resolves dynamic header keys and respects onMissingKey")
+  void testKeyExpressionResolution() {
+    RateLimitContext alice =
+        RateLimitContext.builder()
+            .clientIp("192.0.2.10")
+            .headers(Map.of("x-user", "alice"))
+            .build();
+    RateLimitContext bob =
+        RateLimitContext.builder().clientIp("192.0.2.10").headers(Map.of("x-user", "bob")).build();
+    RateLimitContext missing = RateLimitContext.builder().clientIp("192.0.2.10").build();
+
+    Optional<String> k1 =
+        resolver.resolveKey(
+            alice,
+            RateLimitKey.CUSTOM,
+            List.of(),
+            "X-API-Key",
+            "sub",
+            "CLAIM",
+            "tenant_id",
+            null,
+            OnMissingKeyStrategy.FALLBACK_IP,
+            "#headers['x-user']");
+    Optional<String> k2 =
+        resolver.resolveKey(
+            bob,
+            RateLimitKey.CUSTOM,
+            List.of(),
+            "X-API-Key",
+            "sub",
+            "CLAIM",
+            "tenant_id",
+            null,
+            OnMissingKeyStrategy.FALLBACK_IP,
+            "#headers['x-user']");
+    Optional<String> kFallback =
+        resolver.resolveKey(
+            missing,
+            RateLimitKey.CUSTOM,
+            List.of(),
+            "X-API-Key",
+            "sub",
+            "CLAIM",
+            "tenant_id",
+            null,
+            OnMissingKeyStrategy.FALLBACK_IP,
+            "#headers['x-user']");
+
+    assertThat(k1).contains(KeyHashUtil.hash("alice"));
+    assertThat(k2).contains(KeyHashUtil.hash("bob"));
+    assertThat(kFallback).contains(KeyHashUtil.hash("192.0.2.10"));
+  }
 }

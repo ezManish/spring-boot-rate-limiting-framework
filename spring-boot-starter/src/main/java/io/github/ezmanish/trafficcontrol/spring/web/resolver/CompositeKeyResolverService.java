@@ -7,6 +7,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.expression.Expression;
+import org.springframework.expression.ExpressionParser;
+import org.springframework.expression.spel.standard.SpelExpressionParser;
+import org.springframework.expression.spel.support.SimpleEvaluationContext;
 
 /**
  * Resolves client identity keys based on configured RateLimitKey strategy and on-missing-key
@@ -14,7 +19,10 @@ import java.util.Optional;
  */
 public class CompositeKeyResolverService {
 
+  private static final ExpressionParser SPEL_PARSER = new SpelExpressionParser();
+
   private final Map<String, RateLimitKeyResolver> customResolvers;
+  private final Map<String, Expression> expressionCache = new ConcurrentHashMap<>();
 
   public CompositeKeyResolverService(Map<String, RateLimitKeyResolver> customResolvers) {
     this.customResolvers = customResolvers != null ? customResolvers : Map.of();
@@ -34,17 +42,43 @@ public class CompositeKeyResolverService {
       String tenantName,
       String customResolverBean,
       OnMissingKeyStrategy onMissingKey) {
+    return resolveKey(
+        ctx,
+        keyType,
+        components,
+        apiKeyHeader,
+        claimName,
+        tenantSource,
+        tenantName,
+        customResolverBean,
+        onMissingKey,
+        null);
+  }
+
+  public Optional<String> resolveKey(
+      RateLimitContext ctx,
+      RateLimitKey keyType,
+      List<RateLimitKey> components,
+      String apiKeyHeader,
+      String claimName,
+      String tenantSource,
+      String tenantName,
+      String customResolverBean,
+      OnMissingKeyStrategy onMissingKey,
+      String keyExpression) {
 
     Optional<String> resolved =
-        doResolve(
-            ctx,
-            keyType,
-            components,
-            apiKeyHeader != null ? apiKeyHeader : "X-API-Key",
-            claimName != null ? claimName : "sub",
-            tenantSource != null ? tenantSource : "CLAIM",
-            tenantName != null ? tenantName : "tenant_id",
-            customResolverBean);
+        (keyExpression != null && !keyExpression.isBlank())
+            ? evaluateExpression(ctx, keyExpression)
+            : doResolve(
+                ctx,
+                keyType,
+                components,
+                apiKeyHeader != null ? apiKeyHeader : "X-API-Key",
+                claimName != null ? claimName : "sub",
+                tenantSource != null ? tenantSource : "CLAIM",
+                tenantName != null ? tenantName : "tenant_id",
+                customResolverBean);
 
     if (resolved.isPresent() && !resolved.get().isBlank()) {
       return Optional.of(KeyHashUtil.hash(resolved.get()));
@@ -134,5 +168,25 @@ public class CompositeKeyResolverService {
     }
 
     return Optional.empty();
+  }
+
+  private Optional<String> evaluateExpression(RateLimitContext ctx, String keyExpression) {
+    Expression expr = expressionCache.computeIfAbsent(keyExpression, SPEL_PARSER::parseExpression);
+    Map<String, Object> root =
+        Map.of(
+            "principal", ctx.principal() != null ? ctx.principal() : "",
+            "clientIp", ctx.clientIp() != null ? ctx.clientIp() : "",
+            "routeTemplate", ctx.routeTemplate() != null ? ctx.routeTemplate() : "",
+            "httpMethod", ctx.httpMethod() != null ? ctx.httpMethod() : "",
+            "headers", ctx.headers(),
+            "claims", ctx.claims());
+    SimpleEvaluationContext evalCtx = SimpleEvaluationContext.forReadOnlyDataBinding().build();
+    root.forEach(evalCtx::setVariable);
+    Object val = expr.getValue(evalCtx, root);
+    if (val == null) {
+      return Optional.empty();
+    }
+    String s = val.toString();
+    return s.isBlank() ? Optional.empty() : Optional.of(s);
   }
 }

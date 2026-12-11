@@ -20,6 +20,7 @@ public class TrafficControlProperties {
   private int failClosedStatus = 429;
   private List<String> trustedProxies = new ArrayList<>();
   private HeadersConfig headers = new HeadersConfig();
+  private LocalConfig local = new LocalConfig();
   private RedisConfig redis = new RedisConfig();
   private AdminConfig admin = new AdminConfig();
   private Map<String, PolicyConfig> policies = new LinkedHashMap<>();
@@ -72,6 +73,14 @@ public class TrafficControlProperties {
 
   public void setHeaders(HeadersConfig headers) {
     this.headers = headers;
+  }
+
+  public LocalConfig getLocal() {
+    return local;
+  }
+
+  public void setLocal(LocalConfig local) {
+    this.local = local;
   }
 
   public RedisConfig getRedis() {
@@ -135,8 +144,51 @@ public class TrafficControlProperties {
     }
   }
 
+  public static class LocalConfig {
+    private long maxKeys = 100_000;
+    private java.time.Duration idleTtl = java.time.Duration.ofMinutes(10);
+
+    public long getMaxKeys() {
+      return maxKeys;
+    }
+
+    public void setMaxKeys(long maxKeys) {
+      this.maxKeys = maxKeys;
+    }
+
+    public java.time.Duration getIdleTtl() {
+      return idleTtl;
+    }
+
+    public void setIdleTtl(java.time.Duration idleTtl) {
+      this.idleTtl = idleTtl;
+    }
+  }
+
+  public static class CircuitBreakerConfig {
+    private int failureThreshold = 5;
+    private java.time.Duration openDuration = java.time.Duration.ofSeconds(5);
+
+    public int getFailureThreshold() {
+      return failureThreshold;
+    }
+
+    public void setFailureThreshold(int failureThreshold) {
+      this.failureThreshold = failureThreshold;
+    }
+
+    public java.time.Duration getOpenDuration() {
+      return openDuration;
+    }
+
+    public void setOpenDuration(java.time.Duration openDuration) {
+      this.openDuration = openDuration;
+    }
+  }
+
   public static class RedisConfig {
     private boolean cluster;
+    private CircuitBreakerConfig circuitBreaker = new CircuitBreakerConfig();
 
     public boolean isCluster() {
       return cluster;
@@ -144,6 +196,14 @@ public class TrafficControlProperties {
 
     public void setCluster(boolean cluster) {
       this.cluster = cluster;
+    }
+
+    public CircuitBreakerConfig getCircuitBreaker() {
+      return circuitBreaker;
+    }
+
+    public void setCircuitBreaker(CircuitBreakerConfig circuitBreaker) {
+      this.circuitBreaker = circuitBreaker;
     }
 
     private String namespace;
@@ -157,9 +217,15 @@ public class TrafficControlProperties {
     }
 
     public String requireNamespace() {
-      if (namespace == null || !namespace.matches("[a-zA-Z0-9_.-]{1,80}"))
-        throw new IllegalArgumentException(
+      if (namespace == null || !namespace.matches("[a-zA-Z0-9_.-]{1,80}")) {
+        var res = new io.github.ezmanish.trafficcontrol.spring.validation.ValidationResult();
+        res.addError(
+            "V-022",
+            "trafficcontrol.redis.namespace",
             "trafficcontrol.redis.namespace must identify the deployment using 1-80 letters, digits, dots, dashes or underscores");
+        throw new io.github.ezmanish.trafficcontrol.spring.validation.InvalidConfigurationException(
+            res);
+      }
       return namespace;
     }
 

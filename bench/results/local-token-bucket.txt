@@ -1,3 +1,4 @@
+﻿Command output:
 # JMH version: 1.37
 # VM version: JDK 21.0.11, OpenJDK 64-Bit Server VM, 21.0.11+10-LTS
 # VM invoker: C:\Program Files\Eclipse Adoptium\jdk-21.0.11.10-hotspot\bin\java.exe
@@ -12,50 +13,50 @@
 
 # Run progress: 0.00% complete, ETA 00:00:16
 # Fork: 1 of 1
-# Warmup Iteration   1: 43.583 ops/us
-Iteration   1: 49.807 ops/us
-                 gc.alloc.rate:      3039.337 MB/sec
+# Warmup Iteration   1: 42.605 ops/us
+Iteration   1: 49.068 ops/us
+                 gc.alloc.rate:      2993.759 MB/sec
+                 gc.alloc.rate.norm: 64.000 B/op
+                 gc.count:           40.000 counts
+                 gc.time:            19.000 ms
+
+Iteration   2: 49.806 ops/us
+                 gc.alloc.rate:      3039.136 MB/sec
                  gc.alloc.rate.norm: 64.000 B/op
                  gc.count:           41.000 counts
-                 gc.time:            18.000 ms
+                 gc.time:            16.000 ms
 
-Iteration   2: 48.841 ops/us
-                 gc.alloc.rate:      2980.427 MB/sec
+Iteration   3: 50.066 ops/us
+                 gc.alloc.rate:      3055.072 MB/sec
                  gc.alloc.rate.norm: 64.000 B/op
-                 gc.count:           40.000 counts
-                 gc.time:            17.000 ms
-
-Iteration   3: 48.999 ops/us
-                 gc.alloc.rate:      2989.789 MB/sec
-                 gc.alloc.rate.norm: 64.000 B/op
-                 gc.count:           40.000 counts
+                 gc.count:           41.000 counts
                  gc.time:            17.000 ms
 
 
 
 Result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.bucket4jLocal":
-  49.215 ±(99.9%) 9.452 ops/us [Average]
-  (min, avg, max) = (48.841, 49.215, 49.807), stdev = 0.518
-  CI (99.9%): [39.763, 58.668] (assumes normal distribution)
+  49.647 Â±(99.9%) 9.446 ops/us [Average]
+  (min, avg, max) = (49.068, 49.647, 50.066), stdev = 0.518
+  CI (99.9%): [40.201, 59.093] (assumes normal distribution)
 
 Secondary result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.bucket4jLocal:gc.alloc.rate":
-  3003.184 ±(99.9%) 577.537 MB/sec [Average]
-  (min, avg, max) = (2980.427, 3003.184, 3039.337), stdev = 31.657
-  CI (99.9%): [2425.648, 3580.721] (assumes normal distribution)
+  3029.322 Â±(99.9%) 580.379 MB/sec [Average]
+  (min, avg, max) = (2993.759, 3029.322, 3055.072), stdev = 31.813
+  CI (99.9%): [2448.943, 3609.701] (assumes normal distribution)
 
 Secondary result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.bucket4jLocal:gc.alloc.rate.norm":
-  64.000 ±(99.9%) 0.001 B/op [Average]
+  64.000 Â±(99.9%) 0.001 B/op [Average]
   (min, avg, max) = (64.000, 64.000, 64.000), stdev = 0.001
   CI (99.9%): [64.000, 64.000] (assumes normal distribution)
 
 Secondary result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.bucket4jLocal:gc.count":
-  121.000 ±(99.9%) 0.001 counts [Sum]
-  (min, avg, max) = (40.000, 40.333, 41.000), stdev = 0.577
-  CI (99.9%): [121.000, 121.000] (assumes normal distribution)
+  122.000 Â±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (40.000, 40.667, 41.000), stdev = 0.577
+  CI (99.9%): [122.000, 122.000] (assumes normal distribution)
 
 Secondary result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.bucket4jLocal:gc.time":
-  52.000 ±(99.9%) 0.001 ms [Sum]
-  (min, avg, max) = (17.000, 17.333, 18.000), stdev = 0.577
+  52.000 Â±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (16.000, 17.333, 19.000), stdev = 1.528
   CI (99.9%): [52.000, 52.000] (assumes normal distribution)
 
 
@@ -73,50 +74,50 @@ Secondary result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.b
 
 # Run progress: 25.00% complete, ETA 00:00:13
 # Fork: 1 of 1
-# Warmup Iteration   1: 0.867 ops/us
-Iteration   1: 1.116 ops/us
-                 gc.alloc.rate:      893.625 MB/sec
-                 gc.alloc.rate.norm: 840.029 B/op
+# Warmup Iteration   1: 2.657 ops/us
+Iteration   1: 3.227 ops/us
+                 gc.alloc.rate:      836.982 MB/sec
+                 gc.alloc.rate.norm: 272.003 B/op
+                 gc.count:           12.000 counts
+                 gc.time:            5.000 ms
+
+Iteration   2: 3.243 ops/us
+                 gc.alloc.rate:      840.982 MB/sec
+                 gc.alloc.rate.norm: 272.003 B/op
+                 gc.count:           11.000 counts
+                 gc.time:            5.000 ms
+
+Iteration   3: 3.459 ops/us
+                 gc.alloc.rate:      949.529 MB/sec
+                 gc.alloc.rate.norm: 287.908 B/op
                  gc.count:           13.000 counts
-                 gc.time:            7.000 ms
-
-Iteration   2: 0.988 ops/us
-                 gc.alloc.rate:      791.044 MB/sec
-                 gc.alloc.rate.norm: 840.007 B/op
-                 gc.count:           10.000 counts
-                 gc.time:            4.000 ms
-
-Iteration   3: 0.762 ops/us
-                 gc.alloc.rate:      610.189 MB/sec
-                 gc.alloc.rate.norm: 840.010 B/op
-                 gc.count:           8.000 counts
-                 gc.time:            4.000 ms
+                 gc.time:            5.000 ms
 
 
 
 Result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.trafficControlLocal":
-  0.955 ±(99.9%) 3.268 ops/us [Average]
-  (min, avg, max) = (0.762, 0.955, 1.116), stdev = 0.179
-  CI (99.9%): [≈ 0, 4.224] (assumes normal distribution)
+  3.310 Â±(99.9%) 2.363 ops/us [Average]
+  (min, avg, max) = (3.227, 3.310, 3.459), stdev = 0.130
+  CI (99.9%): [0.946, 5.673] (assumes normal distribution)
 
 Secondary result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.trafficControlLocal:gc.alloc.rate":
-  764.953 ±(99.9%) 2618.118 MB/sec [Average]
-  (min, avg, max) = (610.189, 764.953, 893.625), stdev = 143.508
-  CI (99.9%): [≈ 0, 3383.071] (assumes normal distribution)
+  875.831 Â±(99.9%) 1164.966 MB/sec [Average]
+  (min, avg, max) = (836.982, 875.831, 949.529), stdev = 63.856
+  CI (99.9%): [â‰ˆ 0, 2040.797] (assumes normal distribution)
 
 Secondary result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.trafficControlLocal:gc.alloc.rate.norm":
-  840.015 ±(99.9%) 0.216 B/op [Average]
-  (min, avg, max) = (840.007, 840.015, 840.029), stdev = 0.012
-  CI (99.9%): [839.799, 840.231] (assumes normal distribution)
+  277.305 Â±(99.9%) 167.524 B/op [Average]
+  (min, avg, max) = (272.003, 277.305, 287.908), stdev = 9.183
+  CI (99.9%): [109.781, 444.829] (assumes normal distribution)
 
 Secondary result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.trafficControlLocal:gc.count":
-  31.000 ±(99.9%) 0.001 counts [Sum]
-  (min, avg, max) = (8.000, 10.333, 13.000), stdev = 2.517
-  CI (99.9%): [31.000, 31.000] (assumes normal distribution)
+  36.000 Â±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (11.000, 12.000, 13.000), stdev = 1.000
+  CI (99.9%): [36.000, 36.000] (assumes normal distribution)
 
 Secondary result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.trafficControlLocal:gc.time":
-  15.000 ±(99.9%) 0.001 ms [Sum]
-  (min, avg, max) = (4.000, 5.000, 7.000), stdev = 1.732
+  15.000 Â±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (5.000, 5.000, 5.000), stdev = 0.001
   CI (99.9%): [15.000, 15.000] (assumes normal distribution)
 
 
@@ -134,58 +135,58 @@ Secondary result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.t
 
 # Run progress: 50.00% complete, ETA 00:00:09
 # Fork: 1 of 1
-# Warmup Iteration   1: 0.090 ±(99.9%) 0.056 us/op
-Iteration   1: 0.056 ±(99.9%) 0.011 us/op
-                 gc.alloc.rate:      2791.237 MB/sec
+# Warmup Iteration   1: 0.080 Â±(99.9%) 0.042 us/op
+Iteration   1: 0.081 Â±(99.9%) 0.098 us/op
+                 gc.alloc.rate:      2763.452 MB/sec
                  gc.alloc.rate.norm: 64.005 B/op
-                 gc.count:           37.000 counts
-                 gc.time:            16.000 ms
-                 p0.00:              ≈ 0 us/op
-                 p0.50:              ≈ 0 us/op
+                 gc.count:           38.000 counts
+                 gc.time:            18.000 ms
+                 p0.00:              â‰ˆ 0 us/op
+                 p0.50:              â‰ˆ 0 us/op
                  p0.90:              0.100 us/op
                  p0.95:              0.100 us/op
                  p0.99:              0.100 us/op
-                 p0.999:             1.951 us/op
-                 p0.9999:            31.657 us/op
-                 p1.00:              41.152 us/op
+                 p0.999:             0.554 us/op
+                 p0.9999:            50.923 us/op
+                 p1.00:              664.576 us/op
 
-Iteration   2: 0.075 ±(99.9%) 0.078 us/op
-                 gc.alloc.rate:      2705.862 MB/sec
-                 gc.alloc.rate.norm: 64.005 B/op
-                 gc.count:           37.000 counts
-                 gc.time:            14.000 ms
-                 p0.00:              ≈ 0 us/op
-                 p0.50:              ≈ 0 us/op
-                 p0.90:              0.100 us/op
-                 p0.95:              0.100 us/op
-                 p0.99:              0.100 us/op
-                 p0.999:             0.600 us/op
-                 p0.9999:            28.455 us/op
-                 p1.00:              511.488 us/op
-
-Iteration   3: 0.050 ±(99.9%) 0.004 us/op
-                 gc.alloc.rate:      2683.712 MB/sec
+Iteration   2: 0.051 Â±(99.9%) 0.005 us/op
+                 gc.alloc.rate:      2632.695 MB/sec
                  gc.alloc.rate.norm: 64.003 B/op
-                 gc.count:           36.000 counts
-                 gc.time:            13.000 ms
-                 p0.00:              ≈ 0 us/op
-                 p0.50:              ≈ 0 us/op
+                 gc.count:           35.000 counts
+                 gc.time:            15.000 ms
+                 p0.00:              â‰ˆ 0 us/op
+                 p0.50:              â‰ˆ 0 us/op
                  p0.90:              0.100 us/op
                  p0.95:              0.100 us/op
                  p0.99:              0.100 us/op
-                 p0.999:             0.932 us/op
-                 p0.9999:            7.480 us/op
-                 p1.00:              12.688 us/op
+                 p0.999:             0.400 us/op
+                 p0.9999:            13.223 us/op
+                 p1.00:              14.288 us/op
+
+Iteration   3: 0.053 Â±(99.9%) 0.003 us/op
+                 gc.alloc.rate:      2317.728 MB/sec
+                 gc.alloc.rate.norm: 64.005 B/op
+                 gc.count:           31.000 counts
+                 gc.time:            17.000 ms
+                 p0.00:              â‰ˆ 0 us/op
+                 p0.50:              â‰ˆ 0 us/op
+                 p0.90:              0.100 us/op
+                 p0.95:              0.100 us/op
+                 p0.99:              0.100 us/op
+                 p0.999:             0.400 us/op
+                 p0.9999:            7.818 us/op
+                 p1.00:              21.376 us/op
 
 
 
 Result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.bucket4jLocal":
-  N = 66141
-  mean =      0.060 ±(99.9%) 0.026 us/op
+  N = 81266
+  mean =      0.060 Â±(99.9%) 0.027 us/op
 
   Histogram, us/op:
-    [  0.000,  50.000) = 66140 
-    [ 50.000, 100.000) = 0 
+    [  0.000,  50.000) = 81264 
+    [ 50.000, 100.000) = 1 
     [100.000, 150.000) = 0 
     [150.000, 200.000) = 0 
     [200.000, 250.000) = 0 
@@ -194,39 +195,41 @@ Result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.bucket4jLoc
     [350.000, 400.000) = 0 
     [400.000, 450.000) = 0 
     [450.000, 500.000) = 0 
-    [500.000, 550.000) = 1 
+    [500.000, 550.000) = 0 
+    [550.000, 600.000) = 0 
+    [600.000, 650.000) = 0 
 
   Percentiles, us/op:
-      p(0.0000) =        ≈ 0 us/op
-     p(50.0000) =        ≈ 0 us/op
+      p(0.0000) =        â‰ˆ 0 us/op
+     p(50.0000) =        â‰ˆ 0 us/op
      p(90.0000) =      0.100 us/op
      p(95.0000) =      0.100 us/op
      p(99.0000) =      0.100 us/op
-     p(99.9000) =      0.900 us/op
-     p(99.9900) =     18.166 us/op
-     p(99.9990) =    511.488 us/op
-     p(99.9999) =    511.488 us/op
-    p(100.0000) =    511.488 us/op
+     p(99.9000) =      0.400 us/op
+     p(99.9900) =     12.470 us/op
+     p(99.9990) =    664.576 us/op
+     p(99.9999) =    664.576 us/op
+    p(100.0000) =    664.576 us/op
 
 Secondary result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.bucket4jLocal:gc.alloc.rate":
-  2726.937 ±(99.9%) 1035.809 MB/sec [Average]
-  (min, avg, max) = (2683.712, 2726.937, 2791.237), stdev = 56.776
-  CI (99.9%): [1691.129, 3762.746] (assumes normal distribution)
+  2571.292 Â±(99.9%) 4179.974 MB/sec [Average]
+  (min, avg, max) = (2317.728, 2571.292, 2763.452), stdev = 229.118
+  CI (99.9%): [â‰ˆ 0, 6751.266] (assumes normal distribution)
 
 Secondary result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.bucket4jLocal:gc.alloc.rate.norm":
-  64.004 ±(99.9%) 0.013 B/op [Average]
+  64.004 Â±(99.9%) 0.022 B/op [Average]
   (min, avg, max) = (64.003, 64.004, 64.005), stdev = 0.001
-  CI (99.9%): [63.992, 64.017] (assumes normal distribution)
+  CI (99.9%): [63.982, 64.027] (assumes normal distribution)
 
 Secondary result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.bucket4jLocal:gc.count":
-  110.000 ±(99.9%) 0.001 counts [Sum]
-  (min, avg, max) = (36.000, 36.667, 37.000), stdev = 0.577
-  CI (99.9%): [110.000, 110.000] (assumes normal distribution)
+  104.000 Â±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (31.000, 34.667, 38.000), stdev = 3.512
+  CI (99.9%): [104.000, 104.000] (assumes normal distribution)
 
 Secondary result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.bucket4jLocal:gc.time":
-  43.000 ±(99.9%) 0.001 ms [Sum]
-  (min, avg, max) = (13.000, 14.333, 16.000), stdev = 1.528
-  CI (99.9%): [43.000, 43.000] (assumes normal distribution)
+  50.000 Â±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (15.000, 16.667, 18.000), stdev = 1.528
+  CI (99.9%): [50.000, 50.000] (assumes normal distribution)
 
 
 # JMH version: 1.37
@@ -243,103 +246,99 @@ Secondary result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.b
 
 # Run progress: 75.00% complete, ETA 00:00:04
 # Fork: 1 of 1
-# Warmup Iteration   1: 3.683 ±(99.9%) 3.398 us/op
-Iteration   1: 0.942 ±(99.9%) 0.072 us/op
-                 gc.alloc.rate:      896.917 MB/sec
-                 gc.alloc.rate.norm: 840.240 B/op
-                 gc.count:           12.000 counts
+# Warmup Iteration   1: 1.354 Â±(99.9%) 1.222 us/op
+Iteration   1: 0.386 Â±(99.9%) 0.035 us/op
+                 gc.alloc.rate:      799.429 MB/sec
+                 gc.alloc.rate.norm: 272.087 B/op
+                 gc.count:           10.000 counts
                  gc.time:            6.000 ms
-                 p0.00:              0.600 us/op
-                 p0.50:              0.700 us/op
-                 p0.90:              1.100 us/op
-                 p0.95:              2.700 us/op
-                 p0.99:              2.900 us/op
-                 p0.999:             7.465 us/op
-                 p0.9999:            45.421 us/op
-                 p1.00:              754.688 us/op
+                 p0.00:              0.200 us/op
+                 p0.50:              0.300 us/op
+                 p0.90:              0.500 us/op
+                 p0.95:              0.800 us/op
+                 p0.99:              2.400 us/op
+                 p0.999:             7.560 us/op
+                 p0.9999:            76.083 us/op
+                 p1.00:              210.944 us/op
 
-Iteration   2: 1.065 ±(99.9%) 0.060 us/op
-                 gc.alloc.rate:      785.465 MB/sec
-                 gc.alloc.rate.norm: 840.217 B/op
+Iteration   2: 0.376 Â±(99.9%) 0.077 us/op
+                 gc.alloc.rate:      818.778 MB/sec
+                 gc.alloc.rate.norm: 272.067 B/op
                  gc.count:           11.000 counts
-                 gc.time:            5.000 ms
-                 p0.00:              0.600 us/op
-                 p0.50:              0.800 us/op
-                 p0.90:              1.500 us/op
-                 p0.95:              2.800 us/op
-                 p0.99:              3.400 us/op
-                 p0.999:             7.273 us/op
-                 p0.9999:            27.908 us/op
-                 p1.00:              546.816 us/op
-
-Iteration   3: 1.380 ±(99.9%) 0.019 us/op
-                 gc.alloc.rate:      598.105 MB/sec
-                 gc.alloc.rate.norm: 840.284 B/op
-                 gc.count:           8.000 counts
                  gc.time:            4.000 ms
-                 p0.00:              0.600 us/op
-                 p0.50:              1.200 us/op
-                 p0.90:              1.600 us/op
-                 p0.95:              3.200 us/op
-                 p0.99:              3.900 us/op
-                 p0.999:             10.873 us/op
-                 p0.9999:            31.629 us/op
-                 p1.00:              33.792 us/op
+                 p0.00:              0.200 us/op
+                 p0.50:              0.300 us/op
+                 p0.90:              0.400 us/op
+                 p0.95:              0.800 us/op
+                 p0.99:              2.400 us/op
+                 p0.999:             5.403 us/op
+                 p0.9999:            16.698 us/op
+                 p1.00:              581.632 us/op
+
+Iteration   3: 0.368 Â±(99.9%) 0.068 us/op
+                 gc.alloc.rate:      908.725 MB/sec
+                 gc.alloc.rate.norm: 286.287 B/op
+                 gc.count:           13.000 counts
+                 gc.time:            6.000 ms
+                 p0.00:              0.200 us/op
+                 p0.50:              0.300 us/op
+                 p0.90:              0.400 us/op
+                 p0.95:              0.600 us/op
+                 p0.99:              2.300 us/op
+                 p0.999:             6.055 us/op
+                 p0.9999:            89.788 us/op
+                 p1.00:              510.464 us/op
 
 
 
 Result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.trafficControlLocal":
-  N = 89695
-  mean =      1.099 ±(99.9%) 0.035 us/op
+  N = 75726
+  mean =      0.376 Â±(99.9%) 0.037 us/op
 
   Histogram, us/op:
-    [  0.000,  50.000) = 89691 
-    [ 50.000, 100.000) = 2 
-    [100.000, 150.000) = 0 
+    [  0.000,  50.000) = 75716 
+    [ 50.000, 100.000) = 6 
+    [100.000, 150.000) = 1 
     [150.000, 200.000) = 0 
-    [200.000, 250.000) = 0 
+    [200.000, 250.000) = 1 
     [250.000, 300.000) = 0 
     [300.000, 350.000) = 0 
     [350.000, 400.000) = 0 
     [400.000, 450.000) = 0 
     [450.000, 500.000) = 0 
     [500.000, 550.000) = 1 
-    [550.000, 600.000) = 0 
-    [600.000, 650.000) = 0 
-    [650.000, 700.000) = 0 
-    [700.000, 750.000) = 0 
 
   Percentiles, us/op:
-      p(0.0000) =      0.600 us/op
-     p(50.0000) =      0.800 us/op
-     p(90.0000) =      1.500 us/op
-     p(95.0000) =      2.800 us/op
-     p(99.0000) =      3.400 us/op
-     p(99.9000) =      8.322 us/op
-     p(99.9900) =     30.502 us/op
-     p(99.9990) =    754.688 us/op
-     p(99.9999) =    754.688 us/op
-    p(100.0000) =    754.688 us/op
+      p(0.0000) =      0.200 us/op
+     p(50.0000) =      0.300 us/op
+     p(90.0000) =      0.400 us/op
+     p(95.0000) =      0.800 us/op
+     p(99.0000) =      2.400 us/op
+     p(99.9000) =      6.096 us/op
+     p(99.9900) =     56.707 us/op
+     p(99.9990) =    581.632 us/op
+     p(99.9999) =    581.632 us/op
+    p(100.0000) =    581.632 us/op
 
 Secondary result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.trafficControlLocal:gc.alloc.rate":
-  760.162 ±(99.9%) 2754.883 MB/sec [Average]
-  (min, avg, max) = (598.105, 760.162, 896.917), stdev = 151.004
-  CI (99.9%): [≈ 0, 3515.045] (assumes normal distribution)
+  842.311 Â±(99.9%) 1064.052 MB/sec [Average]
+  (min, avg, max) = (799.429, 842.311, 908.725), stdev = 58.324
+  CI (99.9%): [â‰ˆ 0, 1906.363] (assumes normal distribution)
 
 Secondary result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.trafficControlLocal:gc.alloc.rate.norm":
-  840.247 ±(99.9%) 0.624 B/op [Average]
-  (min, avg, max) = (840.217, 840.247, 840.284), stdev = 0.034
-  CI (99.9%): [839.623, 840.871] (assumes normal distribution)
+  276.814 Â±(99.9%) 149.677 B/op [Average]
+  (min, avg, max) = (272.067, 276.814, 286.287), stdev = 8.204
+  CI (99.9%): [127.137, 426.491] (assumes normal distribution)
 
 Secondary result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.trafficControlLocal:gc.count":
-  31.000 ±(99.9%) 0.001 counts [Sum]
-  (min, avg, max) = (8.000, 10.333, 12.000), stdev = 2.082
-  CI (99.9%): [31.000, 31.000] (assumes normal distribution)
+  34.000 Â±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (10.000, 11.333, 13.000), stdev = 1.528
+  CI (99.9%): [34.000, 34.000] (assumes normal distribution)
 
 Secondary result "io.github.ezmanish.trafficcontrol.bench.TokenBucketBenchmark.trafficControlLocal:gc.time":
-  15.000 ±(99.9%) 0.001 ms [Sum]
-  (min, avg, max) = (4.000, 5.000, 6.000), stdev = 1.000
-  CI (99.9%): [15.000, 15.000] (assumes normal distribution)
+  16.000 Â±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (4.000, 5.333, 6.000), stdev = 1.155
+  CI (99.9%): [16.000, 16.000] (assumes normal distribution)
 
 
 # Run complete. Total time: 00:00:18
@@ -357,41 +356,39 @@ different JVMs are already problematic, the performance difference caused by dif
 modes can be very significant. Please make sure you use the consistent Blackhole mode for comparisons.
 
 Benchmark                                                      Mode    Cnt     Score      Error   Units
-TokenBucketBenchmark.bucket4jLocal                            thrpt      3    49.215 ±    9.452  ops/us
-TokenBucketBenchmark.bucket4jLocal:gc.alloc.rate              thrpt      3  3003.184 ±  577.537  MB/sec
-TokenBucketBenchmark.bucket4jLocal:gc.alloc.rate.norm         thrpt      3    64.000 ±    0.001    B/op
-TokenBucketBenchmark.bucket4jLocal:gc.count                   thrpt      3   121.000             counts
+TokenBucketBenchmark.bucket4jLocal                            thrpt      3    49.647 Â±    9.446  ops/us
+TokenBucketBenchmark.bucket4jLocal:gc.alloc.rate              thrpt      3  3029.322 Â±  580.379  MB/sec
+TokenBucketBenchmark.bucket4jLocal:gc.alloc.rate.norm         thrpt      3    64.000 Â±    0.001    B/op
+TokenBucketBenchmark.bucket4jLocal:gc.count                   thrpt      3   122.000             counts
 TokenBucketBenchmark.bucket4jLocal:gc.time                    thrpt      3    52.000                 ms
-TokenBucketBenchmark.trafficControlLocal                      thrpt      3     0.955 ±    3.268  ops/us
-TokenBucketBenchmark.trafficControlLocal:gc.alloc.rate        thrpt      3   764.953 ± 2618.118  MB/sec
-TokenBucketBenchmark.trafficControlLocal:gc.alloc.rate.norm   thrpt      3   840.015 ±    0.216    B/op
-TokenBucketBenchmark.trafficControlLocal:gc.count             thrpt      3    31.000             counts
+TokenBucketBenchmark.trafficControlLocal                      thrpt      3     3.310 Â±    2.363  ops/us
+TokenBucketBenchmark.trafficControlLocal:gc.alloc.rate        thrpt      3   875.831 Â± 1164.966  MB/sec
+TokenBucketBenchmark.trafficControlLocal:gc.alloc.rate.norm   thrpt      3   277.305 Â±  167.524    B/op
+TokenBucketBenchmark.trafficControlLocal:gc.count             thrpt      3    36.000             counts
 TokenBucketBenchmark.trafficControlLocal:gc.time              thrpt      3    15.000                 ms
-TokenBucketBenchmark.bucket4jLocal                           sample  66141     0.060 ±    0.026   us/op
-TokenBucketBenchmark.bucket4jLocal:gc.alloc.rate             sample      3  2726.937 ± 1035.809  MB/sec
-TokenBucketBenchmark.bucket4jLocal:gc.alloc.rate.norm        sample      3    64.004 ±    0.013    B/op
-TokenBucketBenchmark.bucket4jLocal:gc.count                  sample      3   110.000             counts
-TokenBucketBenchmark.bucket4jLocal:gc.time                   sample      3    43.000                 ms
-TokenBucketBenchmark.bucket4jLocal:p0.00                     sample              ≈ 0              us/op
-TokenBucketBenchmark.bucket4jLocal:p0.50                     sample              ≈ 0              us/op
+TokenBucketBenchmark.bucket4jLocal                           sample  81266     0.060 Â±    0.027   us/op
+TokenBucketBenchmark.bucket4jLocal:gc.alloc.rate             sample      3  2571.292 Â± 4179.974  MB/sec
+TokenBucketBenchmark.bucket4jLocal:gc.alloc.rate.norm        sample      3    64.004 Â±    0.022    B/op
+TokenBucketBenchmark.bucket4jLocal:gc.count                  sample      3   104.000             counts
+TokenBucketBenchmark.bucket4jLocal:gc.time                   sample      3    50.000                 ms
+TokenBucketBenchmark.bucket4jLocal:p0.00                     sample              â‰ˆ 0              us/op
+TokenBucketBenchmark.bucket4jLocal:p0.50                     sample              â‰ˆ 0              us/op
 TokenBucketBenchmark.bucket4jLocal:p0.90                     sample            0.100              us/op
 TokenBucketBenchmark.bucket4jLocal:p0.95                     sample            0.100              us/op
 TokenBucketBenchmark.bucket4jLocal:p0.99                     sample            0.100              us/op
-TokenBucketBenchmark.bucket4jLocal:p0.999                    sample            0.900              us/op
-TokenBucketBenchmark.bucket4jLocal:p0.9999                   sample           18.166              us/op
-TokenBucketBenchmark.bucket4jLocal:p1.00                     sample          511.488              us/op
-TokenBucketBenchmark.trafficControlLocal                     sample  89695     1.099 ±    0.035   us/op
-TokenBucketBenchmark.trafficControlLocal:gc.alloc.rate       sample      3   760.162 ± 2754.883  MB/sec
-TokenBucketBenchmark.trafficControlLocal:gc.alloc.rate.norm  sample      3   840.247 ±    0.624    B/op
-TokenBucketBenchmark.trafficControlLocal:gc.count            sample      3    31.000             counts
-TokenBucketBenchmark.trafficControlLocal:gc.time             sample      3    15.000                 ms
-TokenBucketBenchmark.trafficControlLocal:p0.00               sample            0.600              us/op
-TokenBucketBenchmark.trafficControlLocal:p0.50               sample            0.800              us/op
-TokenBucketBenchmark.trafficControlLocal:p0.90               sample            1.500              us/op
-TokenBucketBenchmark.trafficControlLocal:p0.95               sample            2.800              us/op
-TokenBucketBenchmark.trafficControlLocal:p0.99               sample            3.400              us/op
-TokenBucketBenchmark.trafficControlLocal:p0.999              sample            8.322              us/op
-TokenBucketBenchmark.trafficControlLocal:p0.9999             sample           30.502              us/op
-TokenBucketBenchmark.trafficControlLocal:p1.00               sample          754.688              us/op
-
-Benchmark result is saved to bench/target/local-audit-jmh.json
+TokenBucketBenchmark.bucket4jLocal:p0.999                    sample            0.400              us/op
+TokenBucketBenchmark.bucket4jLocal:p0.9999                   sample           12.470              us/op
+TokenBucketBenchmark.bucket4jLocal:p1.00                     sample          664.576              us/op
+TokenBucketBenchmark.trafficControlLocal                     sample  75726     0.376 Â±    0.037   us/op
+TokenBucketBenchmark.trafficControlLocal:gc.alloc.rate       sample      3   842.311 Â± 1064.052  MB/sec
+TokenBucketBenchmark.trafficControlLocal:gc.alloc.rate.norm  sample      3   276.814 Â±  149.677    B/op
+TokenBucketBenchmark.trafficControlLocal:gc.count            sample      3    34.000             counts
+TokenBucketBenchmark.trafficControlLocal:gc.time             sample      3    16.000                 ms
+TokenBucketBenchmark.trafficControlLocal:p0.00               sample            0.200              us/op
+TokenBucketBenchmark.trafficControlLocal:p0.50               sample            0.300              us/op
+TokenBucketBenchmark.trafficControlLocal:p0.90               sample            0.400              us/op
+TokenBucketBenchmark.trafficControlLocal:p0.95               sample            0.800              us/op
+TokenBucketBenchmark.trafficControlLocal:p0.99               sample            2.400              us/op
+TokenBucketBenchmark.trafficControlLocal:p0.999              sample            6.096              us/op
+TokenBucketBenchmark.trafficControlLocal:p0.9999             sample           56.707              us/op
+TokenBucketBenchmark.trafficControlLocal:p1.00               sample          581.632              us/op

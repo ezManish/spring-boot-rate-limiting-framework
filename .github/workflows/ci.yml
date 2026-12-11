@@ -24,8 +24,24 @@ jobs:
           java-version: '21'
           cache: 'maven'
 
+      - name: Configure Maven Central mirror (avoid GitHub Actions 429 rate limits)
+        run: |
+          mkdir -p ~/.m2
+          cat << 'EOF' > ~/.m2/settings.xml
+          <settings>
+            <mirrors>
+              <mirror>
+                <id>google-maven-central</id>
+                <name>GCS Maven Central Mirror</name>
+                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          EOF
+
       - name: Build and run Unit Tests
-        run: mvn -B verify spotless:check -DskipITs
+        run: mvn -B -Dmaven.artifact.threads=2 verify spotless:check -DskipITs
 
   integration:
     name: Integration Tests (Redis ${{ matrix.redis }})
@@ -48,8 +64,24 @@ jobs:
           java-version: '21'
           cache: 'maven'
 
+      - name: Configure Maven Central mirror (avoid GitHub Actions 429 rate limits)
+        run: |
+          mkdir -p ~/.m2
+          cat << 'EOF' > ~/.m2/settings.xml
+          <settings>
+            <mirrors>
+              <mirror>
+                <id>google-maven-central</id>
+                <name>GCS Maven Central Mirror</name>
+                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          EOF
+
       - name: Run Integration Tests with Testcontainers
-        run: mvn -B verify -Pintegration
+        run: mvn -B -Dmaven.artifact.threads=2 verify -Pintegration
 
   cluster:
     name: Cluster routing and failover
@@ -61,6 +93,21 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - name: Configure Maven Central mirror (avoid GitHub Actions 429 rate limits)
+        run: |
+          mkdir -p ~/.m2
+          cat << 'EOF' > ~/.m2/settings.xml
+          <settings>
+            <mirrors>
+              <mirror>
+                <id>google-maven-central</id>
+                <name>GCS Maven Central Mirror</name>
+                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          EOF
       - name: Start a disposable three-primary cluster with replicas
         run: |
           for port in {7000..7005}; do

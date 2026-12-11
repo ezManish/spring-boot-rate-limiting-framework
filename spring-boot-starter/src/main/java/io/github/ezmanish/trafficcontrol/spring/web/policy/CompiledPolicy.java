@@ -18,4 +18,31 @@ public record CompiledPolicy(
     String tenantName,
     String keyResolverBean,
     String planResolverBean,
-    OnMissingKeyStrategy onMissingKey) {}
+    OnMissingKeyStrategy onMissingKey,
+    String keyExpression) {
+
+  public CompiledPolicy(
+      Policy policy,
+      RateLimitKey keyType,
+      List<RateLimitKey> components,
+      String apiKeyHeader,
+      String claimName,
+      String tenantSource,
+      String tenantName,
+      String keyResolverBean,
+      String planResolverBean,
+      OnMissingKeyStrategy onMissingKey) {
+    this(
+        policy,
+        keyType,
+        components,
+        apiKeyHeader,
+        claimName,
+        tenantSource,
+        tenantName,
+        keyResolverBean,
+        planResolverBean,
+        onMissingKey,
+        null);
+  }
+}

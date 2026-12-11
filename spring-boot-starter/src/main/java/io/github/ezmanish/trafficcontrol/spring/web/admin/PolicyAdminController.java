@@ -378,21 +378,61 @@ public class PolicyAdminController {
 
   private synchronized ResponseEntity<?> commit(
       PolicySnapshot previous, PolicySnapshot next, PolicyAuditEntry entry) {
-    if (!policyRegistry.referencesValid(next))
-      return ResponseEntity.status(HttpStatus.CONFLICT).build();
-    if (policyRegistry.getSnapshot().version() != previous.version())
-      return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED).build();
+    if (!policyRegistry.referencesValid(next)) {
+      return ResponseEntity.status(HttpStatus.CONFLICT)
+          .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+          .body(
+              createProblem(
+                  "urn:trafficcontrol:problem:invalid-references",
+                  "Conflict",
+                  409,
+                  "Policy references an unavailable plan resolver, missing adaptive signal provider, or active route"));
+    }
+    if (policyRegistry.getSnapshot().version() != previous.version()) {
+      return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED)
+          .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+          .body(
+              createProblem(
+                  "urn:trafficcontrol:problem:version-mismatch",
+                  "Precondition Failed",
+                  412,
+                  "If-Match version mismatch. Current version: "
+                      + policyRegistry.getSnapshot().version()));
+    }
     if (broadcaster.isPresent()) {
       try {
-        if (!broadcaster.get().commit(previous, next, entry, serializeQuietly(next.rawConfigs())))
-          return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED).build();
+        if (!broadcaster.get().commit(previous, next, entry, serializeQuietly(next.rawConfigs()))) {
+          return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED)
+              .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+              .body(
+                  createProblem(
+                      "urn:trafficcontrol:problem:version-mismatch",
+                      "Precondition Failed",
+                      412,
+                      "Distributed revision commit conflicted with another writer"));
+        }
       } catch (RuntimeException unavailable) {
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+            .body(
+                createProblem(
+                    "urn:trafficcontrol:problem:store-unavailable",
+                    "Service Unavailable",
+                    503,
+                    "Unable to persist policy revision to Redis: " + unavailable.getMessage()));
       }
     }
     boolean applied = policyRegistry.updateSnapshot(next);
-    if (!applied && broadcaster.isEmpty())
-      return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED).build();
+    if (!applied && broadcaster.isEmpty()) {
+      return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED)
+          .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+          .body(
+              createProblem(
+                  "urn:trafficcontrol:problem:version-mismatch",
+                  "Precondition Failed",
+                  412,
+                  "If-Match version mismatch"));
+    }
     auditLog.retainSnapshot(next);
     auditLog.record(entry);
     return null;

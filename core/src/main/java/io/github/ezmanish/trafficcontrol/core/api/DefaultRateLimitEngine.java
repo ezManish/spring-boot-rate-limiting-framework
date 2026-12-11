@@ -73,7 +73,7 @@ public class DefaultRateLimitEngine implements RateLimitEngine {
 
     long start = System.nanoTime();
     List<RateRule> effectiveRules = adapt(policy, resolveRules(ctx, policy));
-    String eventId = UUID.randomUUID().toString();
+    String eventId = needsEventId(policy, effectiveRules) ? UUID.randomUUID().toString() : "";
 
     Decision decision;
     try {
@@ -113,6 +113,18 @@ public class DefaultRateLimitEngine implements RateLimitEngine {
     }
 
     return decision;
+  }
+
+  private static boolean needsEventId(Policy policy, List<RateRule> rules) {
+    if (policy.concurrency() != null && policy.concurrency().max() > 0) {
+      return true;
+    }
+    for (int i = 0, size = rules.size(); i < size; i++) {
+      if (rules.get(i).algorithm() == Algorithm.SLIDING_WINDOW_LOG) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private List<RateRule> adapt(Policy policy, List<RateRule> rules) {

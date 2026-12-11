@@ -2,15 +2,15 @@
 
 Goal: protect an endpoint in under 5 minutes (AC-19).
 
-1. Build the checkout with `mvn install` using JDK 21. In a Spring Boot MVC application with `spring-boot-starter-web`, add the dependency
+1. In a Spring Boot MVC application with `spring-boot-starter-web`, add the dependency from Maven Central:
 ```xml
 <dependency>
   <groupId>io.github.ezmanish</groupId>
   <artifactId>trafficcontrol-spring-boot-starter</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.1.0-beta.2</version>
 </dependency>
 ```
-2. For Redis, also add `io.github.ezmanish:trafficcontrol-store-redis:0.1.0-SNAPSHOT`. Start a standalone server (skip this step for local mode)
+2. For Redis, also add `io.github.ezmanish:trafficcontrol-store-redis:0.1.0-beta.2`. Start a standalone server (skip this step for local mode)
 ```bash
 docker run -d --name redis -p 6379:6379 redis:7
 ```
@@ -20,7 +20,7 @@ trafficcontrol:
   store: redis            # or: local
   redis: { url: redis://localhost:6379, namespace: example-api }
   policies:
-    login: { key: IP, fail-mode: FAIL_CLOSED, rules: [{ requests: 5, window: 1m }] }
+    login: { key: IP, fail-mode: FAIL_CLOSED, rules: [{ id: r1, requests: 5, window: 1m }] }
 ```
 4. **Annotate an endpoint**
 ```java

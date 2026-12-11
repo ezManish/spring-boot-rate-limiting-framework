@@ -7,7 +7,6 @@ import io.github.ezmanish.trafficcontrol.spring.autoconfigure.TrafficControlProp
 import io.github.ezmanish.trafficcontrol.spring.autoconfigure.TrafficControlProperties.PlanConfig;
 import io.github.ezmanish.trafficcontrol.spring.autoconfigure.TrafficControlProperties.PolicyConfig;
 import io.github.ezmanish.trafficcontrol.spring.autoconfigure.TrafficControlProperties.RuleConfig;
-import io.github.ezmanish.trafficcontrol.spring.web.resolver.OnMissingKeyStrategy;
 import java.time.Duration;
 import java.util.*;
 
@@ -115,7 +114,7 @@ public class PolicyCompiler {
     } else {
       long requests = rateLimit.requests();
       Duration window = DurationParser.parse(rateLimit.window());
-      long burst = requests;
+      long burst = rateLimit.burst() > 0 ? rateLimit.burst() : requests;
       rateRules.add(new RateRule("r1", rateLimit.algorithm(), requests, window, burst));
     }
 
@@ -133,16 +132,26 @@ public class PolicyCompiler {
             Map.of(),
             AdaptiveConfig.disabled());
 
+    String keyResolverBean =
+        rateLimit.keyResolver() != null && !rateLimit.keyResolver().isBlank()
+            ? rateLimit.keyResolver().trim()
+            : null;
+    String keyExpression =
+        rateLimit.keyExpression() != null && !rateLimit.keyExpression().isBlank()
+            ? rateLimit.keyExpression().trim()
+            : null;
+
     return new CompiledPolicy(
         policy,
         rateLimit.key(),
         components,
-        "X-API-Key",
-        "sub",
+        rateLimit.apiKeyHeader(),
+        rateLimit.claim(),
         "CLAIM",
         "tenant_id",
+        keyResolverBean,
         null,
-        null,
-        OnMissingKeyStrategy.FALLBACK_IP);
+        rateLimit.onMissingKey(),
+        keyExpression);
   }
 }

@@ -137,7 +137,8 @@ public class RateLimitInterceptor implements AsyncHandlerInterceptor, AutoClosea
               compiled.tenantSource(),
               compiled.tenantName(),
               compiled.keyResolverBean(),
-              compiled.onMissingKey());
+              compiled.onMissingKey(),
+              compiled.keyExpression());
     } catch (MissingIdentityException e) {
       // on-missing-key: REJECT -> 429 identity-required
       problemWriter.writeProblem(
