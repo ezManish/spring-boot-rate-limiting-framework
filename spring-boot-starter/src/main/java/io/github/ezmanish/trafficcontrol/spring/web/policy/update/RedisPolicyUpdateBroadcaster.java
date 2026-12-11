@@ -36,7 +36,12 @@ public class RedisPolicyUpdateBroadcaster implements PolicyUpdateBroadcaster, Po
   public RedisPolicyUpdateBroadcaster(
       RedisClusterCommands<String, String> commands, ObjectMapper mapper, String namespace) {
     this.commands = commands;
-    this.mapper = (mapper == null ? new ObjectMapper() : mapper.copy()).findAndRegisterModules();
+    this.mapper =
+        (mapper == null ? new ObjectMapper() : mapper.copy())
+            .findAndRegisterModules()
+            .registerModule(
+                io.github.ezmanish.trafficcontrol.spring.autoconfigure
+                    .TrafficControlAutoConfiguration.algorithmJacksonModule());
     this.key = key(namespace);
   }
 

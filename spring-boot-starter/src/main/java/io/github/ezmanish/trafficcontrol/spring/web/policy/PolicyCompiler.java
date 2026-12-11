@@ -60,7 +60,12 @@ public class PolicyCompiler {
     AdaptiveConfig adaptiveConfig = AdaptiveConfig.disabled();
     if (config.getAdaptive() != null && config.getAdaptive().isEnabled()) {
       Duration targetP95 = DurationParser.parse(config.getAdaptive().getTargetP95());
-      adaptiveConfig = new AdaptiveConfig(true, config.getAdaptive().getMinMultiplier(), targetP95);
+      adaptiveConfig =
+          new AdaptiveConfig(
+              true,
+              config.getAdaptive().getMinMultiplier(),
+              targetP95,
+              config.getAdaptive().isFreeze());
     }
 
     RateLimitKey key = config.getKey() != null ? config.getKey() : RateLimitKey.USER;

@@ -1,4 +1,4 @@
-# Standalone Alpha-Test Runner for TrafficControl 0.1.0-beta.4 (from Maven Central)
+# Standalone Alpha-Test Runner for TrafficControl 0.1.0-beta.5 (from Maven Central)
 # Usage: .\run-alpha-test.ps1
 
 $ErrorActionPreference = "Stop"

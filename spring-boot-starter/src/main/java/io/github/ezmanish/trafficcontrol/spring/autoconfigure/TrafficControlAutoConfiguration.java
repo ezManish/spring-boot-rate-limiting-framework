@@ -136,22 +136,21 @@ public class TrafficControlAutoConfiguration {
   }
 
   @Bean
-  @ConditionalOnMissingBean
-  public io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignalProvider
-      trafficControlDefaultAdaptiveSignalProvider() {
-    java.lang.management.OperatingSystemMXBean osBean =
-        java.lang.management.ManagementFactory.getOperatingSystemMXBean();
-    return policyName -> {
-      double cpu = 0.0;
-      if (osBean instanceof com.sun.management.OperatingSystemMXBean sunOs) {
-        double load = sunOs.getProcessCpuLoad();
-        if (load >= 0.0) {
-          cpu = Math.min(1.0, load);
-        }
+  @ConditionalOnMissingBean(
+      io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignalProvider.class)
+  public io.github.ezmanish.trafficcontrol.spring.web.interceptor.HttpAdaptiveTelemetry
+      trafficControlDefaultAdaptiveSignalProvider(org.springframework.core.env.Environment env) {
+    int maxThreads = 200;
+    try {
+      String prop = env.getProperty("server.tomcat.threads.max");
+      if (prop != null && !prop.isBlank()) {
+        maxThreads = Math.max(1, Integer.parseInt(prop.trim()));
       }
-      return new io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignals(
-          cpu, 0.0, 0.0, 0.0);
-    };
+    } catch (Exception ignored) {
+      // Keep default 200 if unparseable
+    }
+    return new io.github.ezmanish.trafficcontrol.spring.web.interceptor.HttpAdaptiveTelemetry(
+        maxThreads);
   }
 
   @Configuration(proxyBeanMethods = false)
@@ -607,22 +606,37 @@ public class TrafficControlAutoConfiguration {
         trafficControlDecisionLoggerListener() {
       return new io.github.ezmanish.trafficcontrol.metrics.DecisionLoggerListener();
     }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public io.github.ezmanish.trafficcontrol.metrics.MetricsAdaptiveListener
+        trafficControlAdaptiveMetricsListener(
+            io.github.ezmanish.trafficcontrol.metrics.TrafficControlMetrics metrics) {
+      return new io.github.ezmanish.trafficcontrol.metrics.MetricsAdaptiveListener(metrics);
+    }
   }
 
   @Bean
   @ConditionalOnMissingBean
   public RateLimitEngine trafficControlRateLimitEngine(
+      TrafficControlProperties properties,
       RateLimitStore store,
       Clock clock,
       Optional<FailureStrategy> failureStrategy,
       List<DecisionListener> listeners,
-      Optional<io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignalProvider> signals) {
+      Optional<io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignalProvider> signals,
+      List<io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveEventListener>
+          adaptiveListeners) {
+    boolean globalAdaptive =
+        properties.getAdaptive() == null || properties.getAdaptive().isEnabled();
     return new DefaultRateLimitEngine(
         store,
         clock,
         failureStrategy.orElse(FailureStrategy.defaultStrategy()),
         listeners,
-        signals.orElse(null));
+        signals.orElse(null),
+        globalAdaptive,
+        adaptiveListeners);
   }
 
   @Bean
@@ -652,8 +666,8 @@ public class TrafficControlAutoConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  public RateLimitHeaderWriter trafficControlRateLimitHeaderWriter() {
-    return new RateLimitHeaderWriter();
+  public RateLimitHeaderWriter trafficControlRateLimitHeaderWriter(Clock clock) {
+    return new RateLimitHeaderWriter(clock);
   }
 
   @Bean
@@ -681,7 +695,9 @@ public class TrafficControlAutoConfiguration {
       CompositeKeyResolverService keyResolverService,
       RateLimitHeaderWriter headerWriter,
       ProblemDetailsResponseWriter problemWriter,
-      Optional<Map<String, PlanResolver>> planResolvers) {
+      Optional<Map<String, PlanResolver>> planResolvers,
+      ObjectProvider<io.github.ezmanish.trafficcontrol.spring.web.interceptor.HttpAdaptiveTelemetry>
+          adaptiveTelemetry) {
     return new RateLimitInterceptor(
         properties,
         policyRegistry,
@@ -691,7 +707,8 @@ public class TrafficControlAutoConfiguration {
         keyResolverService,
         headerWriter,
         problemWriter,
-        planResolvers.orElse(Map.of()));
+        planResolvers.orElse(Map.of()),
+        adaptiveTelemetry.getIfAvailable());
   }
 
   @Bean

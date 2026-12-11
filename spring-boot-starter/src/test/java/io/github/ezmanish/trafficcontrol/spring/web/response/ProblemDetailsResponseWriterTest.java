@@ -101,4 +101,20 @@ class ProblemDetailsResponseWriterTest {
     assertThat(json.get("rule").asText()).isEqualTo("rule-abc");
     assertThat(json.get("instance").asText()).isEqualTo("urn:uuid:req-test-999");
   }
+
+  @Test
+  @DisplayName("503 store-unavailable sets Service Unavailable title")
+  void testServiceUnavailableTitleMatches503() throws Exception {
+    ProblemDetailsResponseWriter writer =
+        new ProblemDetailsResponseWriter(mapper, new ProblemConfig());
+    MockHttpServletRequest request = new MockHttpServletRequest();
+    MockHttpServletResponse response = new MockHttpServletResponse();
+
+    writer.writeProblem(request, response, "store-unavailable", 503, 10L, "login", null);
+
+    JsonNode json = mapper.readTree(response.getContentAsString());
+    assertThat(response.getStatus()).isEqualTo(503);
+    assertThat(json.get("status").asInt()).isEqualTo(503);
+    assertThat(json.get("title").asText()).isEqualTo("Service Unavailable");
+  }
 }

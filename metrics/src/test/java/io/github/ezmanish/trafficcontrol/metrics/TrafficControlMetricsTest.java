@@ -121,4 +121,53 @@ class TrafficControlMetricsTest {
       }
     }
   }
+
+  @Test
+  @DisplayName("Adaptive factor/signal gauges, transition counters, and signal errors are recorded")
+  void testAdaptiveMetricsAndSignalErrors() {
+    var adaptiveListener = new MetricsAdaptiveListener(metrics);
+    adaptiveListener.onSample(
+        "checkout",
+        new io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignals(0.9, 0.5, 250.0, 0.02),
+        0.70);
+    adaptiveListener.onMultiplierChange("checkout", 1.0, 0.70, "p95_ms");
+    adaptiveListener.onMultiplierChange("checkout", 0.70, 0.75, "healthy");
+    adaptiveListener.onSignalError("checkout", "missing");
+
+    assertThat(
+            meterRegistry
+                .find("trafficcontrol.adaptive.factor")
+                .tag("policy", "checkout")
+                .gauge()
+                .value())
+        .isEqualTo(0.70);
+    assertThat(
+            meterRegistry
+                .find("trafficcontrol.adaptive.signal")
+                .tag("name", "p95_ms")
+                .gauge()
+                .value())
+        .isEqualTo(250.0);
+    assertThat(
+            meterRegistry
+                .find("trafficcontrol.adaptive.decreases")
+                .tag("policy", "checkout")
+                .counter()
+                .count())
+        .isEqualTo(1.0);
+    assertThat(
+            meterRegistry
+                .find("trafficcontrol.adaptive.increases")
+                .tag("policy", "checkout")
+                .counter()
+                .count())
+        .isEqualTo(1.0);
+    assertThat(
+            meterRegistry
+                .find("trafficcontrol.adaptive.signal_errors")
+                .tag("signal", "missing")
+                .counter()
+                .count())
+        .isEqualTo(1.0);
+  }
 }

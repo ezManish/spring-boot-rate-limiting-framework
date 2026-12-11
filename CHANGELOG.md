@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0-beta.5] - 2026-12-12
+
+### Added
+- Built-in default HTTP adaptive telemetry (`HttpAdaptiveTelemetry` recording EWMA process CPU load, EWMA inflight concurrency ratio, interval `p95_ms`, and `err5xx` ignoring sparse `< 20`-request windows per `docs/21_ADAPTIVE_SPECIFICATION.md`), automatically wired in Spring Boot Web starters when no custom `AdaptiveSignalProvider` is supplied.
+- Global adaptive kill switch (`trafficcontrol.adaptive.enabled`, default `true`) and per-policy adaptive freeze flag (`policies.<name>.adaptive.freeze`, default `false`).
+- Adaptive Micrometer observability gauges/counters and transition listener (`AdaptiveEventListener`, `MetricsAdaptiveListener`) emitting `trafficcontrol.adaptive.factor`, `trafficcontrol.adaptive.signal`, `trafficcontrol.adaptive.decreases`, `trafficcontrol.adaptive.increases`, `trafficcontrol.adaptive.signal_errors`, and multiplier-change INFO logs.
+- `RedisLatencyBenchmark` and archived JMH + live `redis:7` (`7.4.12`) benchmark outputs under `bench/results/` (`ENVIRONMENT.md`, `local-token-bucket.txt`, `algorithm-sweep.txt`, `multi-rule.txt`, `redis-store-latency.txt`) along with updated results in `docs/24_EVALUATION_REPORT.md` and `report.md`.
+- Expanded six-node `RedisClusterVerification` coverage for all 5 algorithms, empty/braced keys (`""`, `"{bad}{client}"`), multi-rule atomic rollback across primaries, concurrency lease `renew`/`release`/TTL expiry, `NOSCRIPT` reload, and two-instance Admin API + Cluster Pub/Sub synchronization, plus cluster container cleanup in `.github/workflows/ci.yml`.
+
+### Fixed
+- Hashed empty client keys cleanly in `RedisKeyFormatter.safeHashTag` so Redis Cluster never emits empty `{}` hash tags causing `CROSSSLOT` errors.
+- Aligned Redis Lua `tc_decide.lua` `cost > burst` fast-deny semantics for `TOKEN_BUCKET` and `GCRA` (`allowed = 0`, `remaining = 0`, full retry/reset metadata, zero state mutation) with in-process core/local implementations.
+- Fixed validation gaps in `PolicyConfigValidator`: `V-012` timeout warning comparing `concurrency.lease-ttl` against `spring.mvc.async.request-timeout` and `server.tomcat.connection-timeout`, `Duration.compareTo` precision on `V-011`/`V-013`, plan `burst`/GCRA validation (`V-017`), normalized composite component checking (`V-028`), Redis URL validation (`V-022`), strict YAML keys for `adaptive.*`, and deterministic Ant specificity `V-019` overlap detection.
+- Escaped JSON control/quote characters in `DecisionLoggerListener`, skipped non-`REQUEST` dispatches (`DispatcherType.ERROR`/`FORWARD`/`INCLUDE`) in `RateLimitInterceptor` to avoid double-charging on error forwards, injected `Clock` into `RateLimitHeaderWriter` for accurate `RateLimit-Reset` deltas, emitted `HttpStatus.resolve(status)` titles (e.g., `503 Service Unavailable`) in `ProblemDetailsResponseWriter`, and registered `algorithmJacksonModule()` in `RedisPolicyUpdateBroadcaster`.
+
 ## [0.1.0-beta.4] - 2026-12-12
 
 ### Added

@@ -28,6 +28,7 @@ public class TrafficControlProperties {
   private Map<String, PolicyConfig> policies = new LinkedHashMap<>();
   private List<PathRuleConfig> rules = new ArrayList<>();
   private ProblemConfig problem = new ProblemConfig();
+  private AdaptiveGlobalConfig adaptive = new AdaptiveGlobalConfig();
 
   public boolean isEnabled() {
     return enabled;
@@ -139,6 +140,26 @@ public class TrafficControlProperties {
 
   public void setProblem(ProblemConfig problem) {
     this.problem = problem;
+  }
+
+  public AdaptiveGlobalConfig getAdaptive() {
+    return adaptive;
+  }
+
+  public void setAdaptive(AdaptiveGlobalConfig adaptive) {
+    this.adaptive = adaptive;
+  }
+
+  public static class AdaptiveGlobalConfig {
+    private boolean enabled = true;
+
+    public boolean isEnabled() {
+      return enabled;
+    }
+
+    public void setEnabled(boolean enabled) {
+      this.enabled = enabled;
+    }
   }
 
   public static class HeadersConfig {
@@ -613,6 +634,7 @@ public class TrafficControlProperties {
     private boolean enabled = false;
     private double minMultiplier = 0.25;
     private String targetP95 = "200ms";
+    private boolean freeze = false;
 
     public boolean isEnabled() {
       return enabled;
@@ -636,6 +658,14 @@ public class TrafficControlProperties {
 
     public void setTargetP95(String targetP95) {
       this.targetP95 = targetP95;
+    }
+
+    public boolean isFreeze() {
+      return freeze;
+    }
+
+    public void setFreeze(boolean freeze) {
+      this.freeze = freeze;
     }
   }
 

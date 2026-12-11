@@ -1,0 +1,1181 @@
+# JMH version: 1.37
+# VM version: JDK 21.0.13.1, OpenJDK 64-Bit Server VM, 21.0.13.1+2
+# VM invoker: /usr/lib/jvm/java-21-openjdk/bin/java
+# VM options: -Xms256m -Xmx256m
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 2 iterations, 500 ms each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Throughput, ops/time
+# Benchmark: io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.fixedWindow
+
+# Run progress: 0.00% complete, ETA 00:01:00
+# Fork: 1 of 1
+# Warmup Iteration   1: 3.248 ops/us
+# Warmup Iteration   2: 4.007 ops/us
+Iteration   1: 3.982 ops/us
+                 gc.alloc.rate:      1093.459 MB/sec
+                 gc.alloc.rate.norm: 288.002 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            4.000 ms
+
+Iteration   2: 4.045 ops/us
+                 gc.alloc.rate:      1110.807 MB/sec
+                 gc.alloc.rate.norm: 288.002 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            4.000 ms
+
+Iteration   3: 4.038 ops/us
+                 gc.alloc.rate:      1108.817 MB/sec
+                 gc.alloc.rate.norm: 288.002 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            3.000 ms
+
+Iteration   4: 4.049 ops/us
+                 gc.alloc.rate:      1111.952 MB/sec
+                 gc.alloc.rate.norm: 288.002 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            3.000 ms
+
+Iteration   5: 4.034 ops/us
+                 gc.alloc.rate:      1107.670 MB/sec
+                 gc.alloc.rate.norm: 288.002 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            2.000 ms
+
+
+
+Result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.fixedWindow":
+  4.030 ±(99.9%) 0.105 ops/us [Average]
+  (min, avg, max) = (3.982, 4.030, 4.049), stdev = 0.027
+  CI (99.9%): [3.924, 4.135] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.fixedWindow:gc.alloc.rate":
+  1106.541 ±(99.9%) 28.884 MB/sec [Average]
+  (min, avg, max) = (1093.459, 1106.541, 1111.952), stdev = 7.501
+  CI (99.9%): [1077.657, 1135.425] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.fixedWindow:gc.alloc.rate.norm":
+  288.002 ±(99.9%) 0.001 B/op [Average]
+  (min, avg, max) = (288.002, 288.002, 288.002), stdev = 0.001
+  CI (99.9%): [288.002, 288.002] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.fixedWindow:gc.count":
+  36.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (7.000, 7.200, 8.000), stdev = 0.447
+  CI (99.9%): [36.000, 36.000] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.fixedWindow:gc.time":
+  16.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (2.000, 3.200, 4.000), stdev = 0.837
+  CI (99.9%): [16.000, 16.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.13.1, OpenJDK 64-Bit Server VM, 21.0.13.1+2
+# VM invoker: /usr/lib/jvm/java-21-openjdk/bin/java
+# VM options: -Xms256m -Xmx256m
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 2 iterations, 500 ms each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Throughput, ops/time
+# Benchmark: io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.gcra
+
+# Run progress: 10.00% complete, ETA 00:00:56
+# Fork: 1 of 1
+# Warmup Iteration   1: 3.192 ops/us
+# Warmup Iteration   2: 3.938 ops/us
+Iteration   1: 3.982 ops/us
+                 gc.alloc.rate:      1123.772 MB/sec
+                 gc.alloc.rate.norm: 296.003 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            5.000 ms
+
+Iteration   2: 3.990 ops/us
+                 gc.alloc.rate:      1126.292 MB/sec
+                 gc.alloc.rate.norm: 296.003 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            4.000 ms
+
+Iteration   3: 3.984 ops/us
+                 gc.alloc.rate:      1124.425 MB/sec
+                 gc.alloc.rate.norm: 296.003 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            2.000 ms
+
+Iteration   4: 3.980 ops/us
+                 gc.alloc.rate:      1123.339 MB/sec
+                 gc.alloc.rate.norm: 296.003 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            3.000 ms
+
+Iteration   5: 3.976 ops/us
+                 gc.alloc.rate:      1122.025 MB/sec
+                 gc.alloc.rate.norm: 296.003 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            3.000 ms
+
+
+
+Result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.gcra":
+  3.982 ±(99.9%) 0.021 ops/us [Average]
+  (min, avg, max) = (3.976, 3.982, 3.990), stdev = 0.005
+  CI (99.9%): [3.961, 4.003] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.gcra:gc.alloc.rate":
+  1123.971 ±(99.9%) 6.034 MB/sec [Average]
+  (min, avg, max) = (1122.025, 1123.971, 1126.292), stdev = 1.567
+  CI (99.9%): [1117.936, 1130.005] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.gcra:gc.alloc.rate.norm":
+  296.003 ±(99.9%) 0.001 B/op [Average]
+  (min, avg, max) = (296.003, 296.003, 296.003), stdev = 0.001
+  CI (99.9%): [296.002, 296.004] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.gcra:gc.count":
+  37.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (7.000, 7.400, 8.000), stdev = 0.548
+  CI (99.9%): [37.000, 37.000] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.gcra:gc.time":
+  17.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (2.000, 3.400, 5.000), stdev = 1.140
+  CI (99.9%): [17.000, 17.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.13.1, OpenJDK 64-Bit Server VM, 21.0.13.1+2
+# VM invoker: /usr/lib/jvm/java-21-openjdk/bin/java
+# VM options: -Xms256m -Xmx256m
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 2 iterations, 500 ms each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Throughput, ops/time
+# Benchmark: io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowCounter
+
+# Run progress: 20.00% complete, ETA 00:00:50
+# Fork: 1 of 1
+# Warmup Iteration   1: 3.222 ops/us
+# Warmup Iteration   2: 4.020 ops/us
+Iteration   1: 4.078 ops/us
+                 gc.alloc.rate:      1119.802 MB/sec
+                 gc.alloc.rate.norm: 288.002 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            5.000 ms
+
+Iteration   2: 4.069 ops/us
+                 gc.alloc.rate:      1117.490 MB/sec
+                 gc.alloc.rate.norm: 288.002 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            4.000 ms
+
+Iteration   3: 4.075 ops/us
+                 gc.alloc.rate:      1118.936 MB/sec
+                 gc.alloc.rate.norm: 288.002 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            3.000 ms
+
+Iteration   4: 4.008 ops/us
+                 gc.alloc.rate:      1100.573 MB/sec
+                 gc.alloc.rate.norm: 288.002 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            3.000 ms
+
+Iteration   5: 3.949 ops/us
+                 gc.alloc.rate:      1084.331 MB/sec
+                 gc.alloc.rate.norm: 288.002 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            3.000 ms
+
+
+
+Result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowCounter":
+  4.036 ±(99.9%) 0.217 ops/us [Average]
+  (min, avg, max) = (3.949, 4.036, 4.078), stdev = 0.056
+  CI (99.9%): [3.818, 4.253] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowCounter:gc.alloc.rate":
+  1108.226 ±(99.9%) 59.781 MB/sec [Average]
+  (min, avg, max) = (1084.331, 1108.226, 1119.802), stdev = 15.525
+  CI (99.9%): [1048.446, 1168.007] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowCounter:gc.alloc.rate.norm":
+  288.002 ±(99.9%) 0.001 B/op [Average]
+  (min, avg, max) = (288.002, 288.002, 288.002), stdev = 0.001
+  CI (99.9%): [288.002, 288.002] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowCounter:gc.count":
+  36.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (7.000, 7.200, 8.000), stdev = 0.447
+  CI (99.9%): [36.000, 36.000] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowCounter:gc.time":
+  18.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (3.000, 3.600, 5.000), stdev = 0.894
+  CI (99.9%): [18.000, 18.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.13.1, OpenJDK 64-Bit Server VM, 21.0.13.1+2
+# VM invoker: /usr/lib/jvm/java-21-openjdk/bin/java
+# VM options: -Xms256m -Xmx256m
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 2 iterations, 500 ms each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Throughput, ops/time
+# Benchmark: io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowLog
+
+# Run progress: 30.00% complete, ETA 00:00:43
+# Fork: 1 of 1
+# Warmup Iteration   1: 0.021 ops/us
+# Warmup Iteration   2: 0.019 ops/us
+Iteration   1: 0.020 ops/us
+                 gc.alloc.rate:      4847.958 MB/sec
+                 gc.alloc.rate.norm: 249504.341 B/op
+                 gc.count:           33.000 counts
+                 gc.time:            16.000 ms
+
+Iteration   2: 0.020 ops/us
+                 gc.alloc.rate:      4860.950 MB/sec
+                 gc.alloc.rate.norm: 249504.391 B/op
+                 gc.count:           32.000 counts
+                 gc.time:            15.000 ms
+
+Iteration   3: 0.020 ops/us
+                 gc.alloc.rate:      4858.448 MB/sec
+                 gc.alloc.rate.norm: 249504.340 B/op
+                 gc.count:           32.000 counts
+                 gc.time:            14.000 ms
+
+Iteration   4: 0.021 ops/us
+                 gc.alloc.rate:      4887.333 MB/sec
+                 gc.alloc.rate.norm: 249504.341 B/op
+                 gc.count:           32.000 counts
+                 gc.time:            13.000 ms
+
+Iteration   5: 0.020 ops/us
+                 gc.alloc.rate:      4868.711 MB/sec
+                 gc.alloc.rate.norm: 249504.442 B/op
+                 gc.count:           33.000 counts
+                 gc.time:            14.000 ms
+
+
+
+Result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowLog":
+  0.020 ±(99.9%) 0.001 ops/us [Average]
+  (min, avg, max) = (0.020, 0.020, 0.021), stdev = 0.001
+  CI (99.9%): [0.020, 0.021] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowLog:gc.alloc.rate":
+  4864.680 ±(99.9%) 56.519 MB/sec [Average]
+  (min, avg, max) = (4847.958, 4864.680, 4887.333), stdev = 14.678
+  CI (99.9%): [4808.161, 4921.199] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowLog:gc.alloc.rate.norm":
+  249504.371 ±(99.9%) 0.173 B/op [Average]
+  (min, avg, max) = (249504.340, 249504.371, 249504.442), stdev = 0.045
+  CI (99.9%): [249504.198, 249504.544] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowLog:gc.count":
+  162.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (32.000, 32.400, 33.000), stdev = 0.548
+  CI (99.9%): [162.000, 162.000] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowLog:gc.time":
+  72.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (13.000, 14.400, 16.000), stdev = 1.140
+  CI (99.9%): [72.000, 72.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.13.1, OpenJDK 64-Bit Server VM, 21.0.13.1+2
+# VM invoker: /usr/lib/jvm/java-21-openjdk/bin/java
+# VM options: -Xms256m -Xmx256m
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 2 iterations, 500 ms each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Throughput, ops/time
+# Benchmark: io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.tokenBucket
+
+# Run progress: 40.00% complete, ETA 00:00:37
+# Fork: 1 of 1
+# Warmup Iteration   1: 3.180 ops/us
+# Warmup Iteration   2: 3.955 ops/us
+Iteration   1: 3.990 ops/us
+                 gc.alloc.rate:      1095.611 MB/sec
+                 gc.alloc.rate.norm: 288.003 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            3.000 ms
+
+Iteration   2: 3.988 ops/us
+                 gc.alloc.rate:      1095.028 MB/sec
+                 gc.alloc.rate.norm: 288.003 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            3.000 ms
+
+Iteration   3: 3.986 ops/us
+                 gc.alloc.rate:      1094.461 MB/sec
+                 gc.alloc.rate.norm: 288.003 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            3.000 ms
+
+Iteration   4: 4.000 ops/us
+                 gc.alloc.rate:      1098.393 MB/sec
+                 gc.alloc.rate.norm: 288.004 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            2.000 ms
+
+Iteration   5: 3.991 ops/us
+                 gc.alloc.rate:      1095.817 MB/sec
+                 gc.alloc.rate.norm: 288.003 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            3.000 ms
+
+
+
+Result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.tokenBucket":
+  3.991 ±(99.9%) 0.021 ops/us [Average]
+  (min, avg, max) = (3.986, 3.991, 4.000), stdev = 0.006
+  CI (99.9%): [3.969, 4.012] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.tokenBucket:gc.alloc.rate":
+  1095.862 ±(99.9%) 5.818 MB/sec [Average]
+  (min, avg, max) = (1094.461, 1095.862, 1098.393), stdev = 1.511
+  CI (99.9%): [1090.044, 1101.680] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.tokenBucket:gc.alloc.rate.norm":
+  288.003 ±(99.9%) 0.001 B/op [Average]
+  (min, avg, max) = (288.003, 288.003, 288.004), stdev = 0.001
+  CI (99.9%): [288.002, 288.004] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.tokenBucket:gc.count":
+  36.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (7.000, 7.200, 8.000), stdev = 0.447
+  CI (99.9%): [36.000, 36.000] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.tokenBucket:gc.time":
+  14.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (2.000, 2.800, 3.000), stdev = 0.447
+  CI (99.9%): [14.000, 14.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.13.1, OpenJDK 64-Bit Server VM, 21.0.13.1+2
+# VM invoker: /usr/lib/jvm/java-21-openjdk/bin/java
+# VM options: -Xms256m -Xmx256m
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 2 iterations, 500 ms each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Sampling time
+# Benchmark: io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.fixedWindow
+
+# Run progress: 50.00% complete, ETA 00:00:31
+# Fork: 1 of 1
+# Warmup Iteration   1: 2.585 ±(99.9%) 1.482 us/op
+# Warmup Iteration   2: 0.293 ±(99.9%) 0.010 us/op
+Iteration   1: 0.280 ±(99.9%) 0.005 us/op
+                 gc.alloc.rate:      1098.794 MB/sec
+                 gc.alloc.rate.norm: 288.040 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            4.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.231 us/op
+                 p0.90:              0.271 us/op
+                 p0.95:              0.331 us/op
+                 p0.99:              1.232 us/op
+                 p0.999:             4.531 us/op
+                 p0.9999:            6.705 us/op
+                 p1.00:              23.584 us/op
+
+Iteration   2: 0.282 ±(99.9%) 0.007 us/op
+                 gc.alloc.rate:      1094.234 MB/sec
+                 gc.alloc.rate.norm: 288.055 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            5.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.240 us/op
+                 p0.90:              0.271 us/op
+                 p0.95:              0.331 us/op
+                 p0.99:              1.232 us/op
+                 p0.999:             3.856 us/op
+                 p0.9999:            17.754 us/op
+                 p1.00:              40.640 us/op
+
+Iteration   3: 0.282 ±(99.9%) 0.006 us/op
+                 gc.alloc.rate:      1097.305 MB/sec
+                 gc.alloc.rate.norm: 288.048 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            3.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.231 us/op
+                 p0.90:              0.261 us/op
+                 p0.95:              0.331 us/op
+                 p0.99:              1.242 us/op
+                 p0.999:             4.175 us/op
+                 p0.9999:            8.152 us/op
+                 p1.00:              33.600 us/op
+
+Iteration   4: 0.302 ±(99.9%) 0.046 us/op
+                 gc.alloc.rate:      1089.963 MB/sec
+                 gc.alloc.rate.norm: 288.056 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            4.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.231 us/op
+                 p0.90:              0.301 us/op
+                 p0.95:              0.351 us/op
+                 p0.99:              1.252 us/op
+                 p0.999:             4.601 us/op
+                 p0.9999:            16.988 us/op
+                 p1.00:              436.736 us/op
+
+Iteration   5: 0.296 ±(99.9%) 0.061 us/op
+                 gc.alloc.rate:      1102.568 MB/sec
+                 gc.alloc.rate.norm: 288.040 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            3.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.231 us/op
+                 p0.90:              0.261 us/op
+                 p0.95:              0.331 us/op
+                 p0.99:              1.212 us/op
+                 p0.999:             3.993 us/op
+                 p0.9999:            7.959 us/op
+                 p1.00:              578.560 us/op
+
+
+
+Result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.fixedWindow":
+  N = 156643
+  mean =      0.288 ±(99.9%) 0.015 us/op
+
+  Histogram, us/op:
+    [  0.000,  50.000) = 156641 
+    [ 50.000, 100.000) = 0 
+    [100.000, 150.000) = 0 
+    [150.000, 200.000) = 0 
+    [200.000, 250.000) = 0 
+    [250.000, 300.000) = 0 
+    [300.000, 350.000) = 0 
+    [350.000, 400.000) = 0 
+    [400.000, 450.000) = 1 
+    [450.000, 500.000) = 0 
+    [500.000, 550.000) = 0 
+
+  Percentiles, us/op:
+      p(0.0000) =      0.220 us/op
+     p(50.0000) =      0.231 us/op
+     p(90.0000) =      0.281 us/op
+     p(95.0000) =      0.331 us/op
+     p(99.0000) =      1.232 us/op
+     p(99.9000) =      4.139 us/op
+     p(99.9900) =      8.069 us/op
+     p(99.9990) =    498.225 us/op
+     p(99.9999) =    578.560 us/op
+    p(100.0000) =    578.560 us/op
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.fixedWindow:gc.alloc.rate":
+  1096.573 ±(99.9%) 18.324 MB/sec [Average]
+  (min, avg, max) = (1089.963, 1096.573, 1102.568), stdev = 4.759
+  CI (99.9%): [1078.249, 1114.896] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.fixedWindow:gc.alloc.rate.norm":
+  288.048 ±(99.9%) 0.030 B/op [Average]
+  (min, avg, max) = (288.040, 288.048, 288.056), stdev = 0.008
+  CI (99.9%): [288.018, 288.077] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.fixedWindow:gc.count":
+  36.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (7.000, 7.200, 8.000), stdev = 0.447
+  CI (99.9%): [36.000, 36.000] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.fixedWindow:gc.time":
+  19.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (3.000, 3.800, 5.000), stdev = 0.837
+  CI (99.9%): [19.000, 19.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.13.1, OpenJDK 64-Bit Server VM, 21.0.13.1+2
+# VM invoker: /usr/lib/jvm/java-21-openjdk/bin/java
+# VM options: -Xms256m -Xmx256m
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 2 iterations, 500 ms each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Sampling time
+# Benchmark: io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.gcra
+
+# Run progress: 60.00% complete, ETA 00:00:25
+# Fork: 1 of 1
+# Warmup Iteration   1: 2.218 ±(99.9%) 1.308 us/op
+# Warmup Iteration   2: 0.348 ±(99.9%) 0.180 us/op
+Iteration   1: 0.280 ±(99.9%) 0.008 us/op
+                 gc.alloc.rate:      1122.497 MB/sec
+                 gc.alloc.rate.norm: 296.049 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            5.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.240 us/op
+                 p0.90:              0.260 us/op
+                 p0.95:              0.331 us/op
+                 p0.99:              1.222 us/op
+                 p0.999:             3.955 us/op
+                 p0.9999:            9.192 us/op
+                 p1.00:              59.392 us/op
+
+Iteration   2: 0.308 ±(99.9%) 0.079 us/op
+                 gc.alloc.rate:      1106.958 MB/sec
+                 gc.alloc.rate.norm: 296.050 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            5.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.240 us/op
+                 p0.90:              0.300 us/op
+                 p0.95:              0.340 us/op
+                 p0.99:              1.212 us/op
+                 p0.999:             4.748 us/op
+                 p0.9999:            9.799 us/op
+                 p1.00:              734.208 us/op
+
+Iteration   3: 0.306 ±(99.9%) 0.083 us/op
+                 gc.alloc.rate:      1117.663 MB/sec
+                 gc.alloc.rate.norm: 296.049 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            4.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.240 us/op
+                 p0.90:              0.290 us/op
+                 p0.95:              0.331 us/op
+                 p0.99:              1.222 us/op
+                 p0.999:             3.924 us/op
+                 p0.9999:            6.233 us/op
+                 p1.00:              783.360 us/op
+
+Iteration   4: 0.276 ±(99.9%) 0.004 us/op
+                 gc.alloc.rate:      1118.300 MB/sec
+                 gc.alloc.rate.norm: 296.035 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            2.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.240 us/op
+                 p0.90:              0.271 us/op
+                 p0.95:              0.331 us/op
+                 p0.99:              1.222 us/op
+                 p0.999:             3.332 us/op
+                 p0.9999:            5.133 us/op
+                 p1.00:              6.592 us/op
+
+Iteration   5: 0.286 ±(99.9%) 0.007 us/op
+                 gc.alloc.rate:      1124.646 MB/sec
+                 gc.alloc.rate.norm: 296.049 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            3.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.240 us/op
+                 p0.90:              0.271 us/op
+                 p0.95:              0.340 us/op
+                 p0.99:              1.242 us/op
+                 p0.999:             4.456 us/op
+                 p0.9999:            15.417 us/op
+                 p1.00:              30.848 us/op
+
+
+
+Result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.gcra":
+  N = 155335
+  mean =      0.291 ±(99.9%) 0.023 us/op
+
+  Histogram, us/op:
+    [  0.000,  50.000) = 155331 
+    [ 50.000, 100.000) = 2 
+    [100.000, 150.000) = 0 
+    [150.000, 200.000) = 0 
+    [200.000, 250.000) = 0 
+    [250.000, 300.000) = 0 
+    [300.000, 350.000) = 0 
+    [350.000, 400.000) = 0 
+    [400.000, 450.000) = 0 
+    [450.000, 500.000) = 0 
+    [500.000, 550.000) = 0 
+    [550.000, 600.000) = 0 
+    [600.000, 650.000) = 0 
+    [650.000, 700.000) = 0 
+    [700.000, 750.000) = 1 
+
+  Percentiles, us/op:
+      p(0.0000) =      0.220 us/op
+     p(50.0000) =      0.240 us/op
+     p(90.0000) =      0.281 us/op
+     p(95.0000) =      0.331 us/op
+     p(99.0000) =      1.222 us/op
+     p(99.9000) =      4.013 us/op
+     p(99.9900) =      7.699 us/op
+     p(99.9990) =    756.161 us/op
+     p(99.9999) =    783.360 us/op
+    p(100.0000) =    783.360 us/op
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.gcra:gc.alloc.rate":
+  1118.013 ±(99.9%) 26.296 MB/sec [Average]
+  (min, avg, max) = (1106.958, 1118.013, 1124.646), stdev = 6.829
+  CI (99.9%): [1091.717, 1144.308] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.gcra:gc.alloc.rate.norm":
+  296.046 ±(99.9%) 0.025 B/op [Average]
+  (min, avg, max) = (296.035, 296.046, 296.050), stdev = 0.006
+  CI (99.9%): [296.022, 296.071] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.gcra:gc.count":
+  37.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (7.000, 7.400, 8.000), stdev = 0.548
+  CI (99.9%): [37.000, 37.000] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.gcra:gc.time":
+  19.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (2.000, 3.800, 5.000), stdev = 1.304
+  CI (99.9%): [19.000, 19.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.13.1, OpenJDK 64-Bit Server VM, 21.0.13.1+2
+# VM invoker: /usr/lib/jvm/java-21-openjdk/bin/java
+# VM options: -Xms256m -Xmx256m
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 2 iterations, 500 ms each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Sampling time
+# Benchmark: io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowCounter
+
+# Run progress: 70.00% complete, ETA 00:00:18
+# Fork: 1 of 1
+# Warmup Iteration   1: 2.337 ±(99.9%) 1.398 us/op
+# Warmup Iteration   2: 0.295 ±(99.9%) 0.009 us/op
+Iteration   1: 0.286 ±(99.9%) 0.005 us/op
+                 gc.alloc.rate:      1078.305 MB/sec
+                 gc.alloc.rate.norm: 288.041 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            4.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.240 us/op
+                 p0.90:              0.311 us/op
+                 p0.95:              0.360 us/op
+                 p0.99:              1.232 us/op
+                 p0.999:             3.910 us/op
+                 p0.9999:            6.618 us/op
+                 p1.00:              9.712 us/op
+
+Iteration   2: 0.313 ±(99.9%) 0.081 us/op
+                 gc.alloc.rate:      1074.351 MB/sec
+                 gc.alloc.rate.norm: 288.049 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            4.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.240 us/op
+                 p0.90:              0.320 us/op
+                 p0.95:              0.361 us/op
+                 p0.99:              1.222 us/op
+                 p0.999:             4.236 us/op
+                 p0.9999:            9.973 us/op
+                 p1.00:              750.592 us/op
+
+Iteration   3: 0.283 ±(99.9%) 0.005 us/op
+                 gc.alloc.rate:      1073.350 MB/sec
+                 gc.alloc.rate.norm: 288.049 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            3.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.240 us/op
+                 p0.90:              0.321 us/op
+                 p0.95:              0.351 us/op
+                 p0.99:              1.212 us/op
+                 p0.999:             3.943 us/op
+                 p0.9999:            5.998 us/op
+                 p1.00:              17.056 us/op
+
+Iteration   4: 0.284 ±(99.9%) 0.005 us/op
+                 gc.alloc.rate:      1084.249 MB/sec
+                 gc.alloc.rate.norm: 288.041 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            3.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.240 us/op
+                 p0.90:              0.320 us/op
+                 p0.95:              0.360 us/op
+                 p0.99:              1.222 us/op
+                 p0.999:             3.868 us/op
+                 p0.9999:            6.254 us/op
+                 p1.00:              18.208 us/op
+
+Iteration   5: 0.298 ±(99.9%) 0.046 us/op
+                 gc.alloc.rate:      1079.859 MB/sec
+                 gc.alloc.rate.norm: 288.041 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            3.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.240 us/op
+                 p0.90:              0.330 us/op
+                 p0.95:              0.361 us/op
+                 p0.99:              1.232 us/op
+                 p0.999:             3.978 us/op
+                 p0.9999:            6.861 us/op
+                 p1.00:              427.008 us/op
+
+
+
+Result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowCounter":
+  N = 153912
+  mean =      0.293 ±(99.9%) 0.019 us/op
+
+  Histogram, us/op:
+    [  0.000,  50.000) = 153910 
+    [ 50.000, 100.000) = 0 
+    [100.000, 150.000) = 0 
+    [150.000, 200.000) = 0 
+    [200.000, 250.000) = 0 
+    [250.000, 300.000) = 0 
+    [300.000, 350.000) = 0 
+    [350.000, 400.000) = 0 
+    [400.000, 450.000) = 1 
+    [450.000, 500.000) = 0 
+    [500.000, 550.000) = 0 
+    [550.000, 600.000) = 0 
+    [600.000, 650.000) = 0 
+    [650.000, 700.000) = 0 
+    [700.000, 750.000) = 0 
+
+  Percentiles, us/op:
+      p(0.0000) =      0.220 us/op
+     p(50.0000) =      0.240 us/op
+     p(90.0000) =      0.320 us/op
+     p(95.0000) =      0.360 us/op
+     p(99.0000) =      1.222 us/op
+     p(99.9000) =      3.937 us/op
+     p(99.9900) =      6.639 us/op
+     p(99.9990) =    576.138 us/op
+     p(99.9999) =    750.592 us/op
+    p(100.0000) =    750.592 us/op
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowCounter:gc.alloc.rate":
+  1078.023 ±(99.9%) 16.954 MB/sec [Average]
+  (min, avg, max) = (1073.350, 1078.023, 1084.249), stdev = 4.403
+  CI (99.9%): [1061.068, 1094.977] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowCounter:gc.alloc.rate.norm":
+  288.044 ±(99.9%) 0.017 B/op [Average]
+  (min, avg, max) = (288.041, 288.044, 288.049), stdev = 0.004
+  CI (99.9%): [288.027, 288.061] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowCounter:gc.count":
+  35.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (7.000, 7.000, 7.000), stdev = 0.001
+  CI (99.9%): [35.000, 35.000] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowCounter:gc.time":
+  17.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (3.000, 3.400, 4.000), stdev = 0.548
+  CI (99.9%): [17.000, 17.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.13.1, OpenJDK 64-Bit Server VM, 21.0.13.1+2
+# VM invoker: /usr/lib/jvm/java-21-openjdk/bin/java
+# VM options: -Xms256m -Xmx256m
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 2 iterations, 500 ms each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Sampling time
+# Benchmark: io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowLog
+
+# Run progress: 80.00% complete, ETA 00:00:12
+# Fork: 1 of 1
+# Warmup Iteration   1: 52.240 ±(99.9%) 5.352 us/op
+# Warmup Iteration   2: 59.023 ±(99.9%) 1.825 us/op
+Iteration   1: 52.571 ±(99.9%) 0.650 us/op
+                 gc.alloc.rate:      4508.688 MB/sec
+                 gc.alloc.rate.norm: 249514.577 B/op
+                 gc.count:           30.000 counts
+                 gc.time:            13.000 ms
+                 p0.00:              46.208 us/op
+                 p0.50:              50.688 us/op
+                 p0.90:              54.336 us/op
+                 p0.95:              57.846 us/op
+                 p0.99:              69.632 us/op
+                 p0.999:             535.552 us/op
+                 p0.9999:            965.768 us/op
+                 p1.00:              1073.152 us/op
+
+Iteration   2: 52.444 ±(99.9%) 0.704 us/op
+                 gc.alloc.rate:      4525.876 MB/sec
+                 gc.alloc.rate.norm: 249514.529 B/op
+                 gc.count:           30.000 counts
+                 gc.time:            13.000 ms
+                 p0.00:              46.208 us/op
+                 p0.50:              50.560 us/op
+                 p0.90:              54.080 us/op
+                 p0.95:              56.320 us/op
+                 p0.99:              68.096 us/op
+                 p0.999:             782.336 us/op
+                 p0.9999:            1042.229 us/op
+                 p1.00:              1107.968 us/op
+
+Iteration   3: 52.571 ±(99.9%) 0.606 us/op
+                 gc.alloc.rate:      4515.703 MB/sec
+                 gc.alloc.rate.norm: 249513.073 B/op
+                 gc.count:           30.000 counts
+                 gc.time:            16.000 ms
+                 p0.00:              45.888 us/op
+                 p0.50:              50.496 us/op
+                 p0.90:              55.424 us/op
+                 p0.95:              58.752 us/op
+                 p0.99:              71.040 us/op
+                 p0.999:             542.679 us/op
+                 p0.9999:            924.351 us/op
+                 p1.00:              949.248 us/op
+
+Iteration   4: 52.073 ±(99.9%) 0.521 us/op
+                 gc.alloc.rate:      4559.045 MB/sec
+                 gc.alloc.rate.norm: 249512.965 B/op
+                 gc.count:           30.000 counts
+                 gc.time:            15.000 ms
+                 p0.00:              46.080 us/op
+                 p0.50:              50.432 us/op
+                 p0.90:              53.952 us/op
+                 p0.95:              56.960 us/op
+                 p0.99:              69.888 us/op
+                 p0.999:             497.805 us/op
+                 p0.9999:            837.284 us/op
+                 p1.00:              844.800 us/op
+
+Iteration   5: 52.512 ±(99.9%) 0.573 us/op
+                 gc.alloc.rate:      4521.182 MB/sec
+                 gc.alloc.rate.norm: 249513.153 B/op
+                 gc.count:           30.000 counts
+                 gc.time:            14.000 ms
+                 p0.00:              46.208 us/op
+                 p0.50:              50.624 us/op
+                 p0.90:              54.720 us/op
+                 p0.95:              57.920 us/op
+                 p0.99:              70.272 us/op
+                 p0.999:             531.384 us/op
+                 p0.9999:            861.877 us/op
+                 p1.00:              943.104 us/op
+
+
+
+Result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowLog":
+  N = 95194
+  mean =     52.433 ±(99.9%) 0.274 us/op
+
+  Histogram, us/op:
+    [   0.000,  125.000) = 95004 
+    [ 125.000,  250.000) = 31 
+    [ 250.000,  375.000) = 7 
+    [ 375.000,  500.000) = 38 
+    [ 500.000,  625.000) = 34 
+    [ 625.000,  750.000) = 24 
+    [ 750.000,  875.000) = 39 
+    [ 875.000, 1000.000) = 14 
+    [1000.000, 1125.000) = 3 
+    [1125.000, 1250.000) = 0 
+    [1250.000, 1375.000) = 0 
+    [1375.000, 1500.000) = 0 
+    [1500.000, 1625.000) = 0 
+    [1625.000, 1750.000) = 0 
+    [1750.000, 1875.000) = 0 
+
+  Percentiles, us/op:
+      p(0.0000) =     45.888 us/op
+     p(50.0000) =     50.560 us/op
+     p(90.0000) =     54.528 us/op
+     p(95.0000) =     57.472 us/op
+     p(99.0000) =     69.760 us/op
+     p(99.9000) =    536.376 us/op
+     p(99.9900) =    925.164 us/op
+     p(99.9990) =   1107.968 us/op
+     p(99.9999) =   1107.968 us/op
+    p(100.0000) =   1107.968 us/op
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowLog:gc.alloc.rate":
+  4526.099 ±(99.9%) 75.085 MB/sec [Average]
+  (min, avg, max) = (4508.688, 4526.099, 4559.045), stdev = 19.499
+  CI (99.9%): [4451.014, 4601.184] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowLog:gc.alloc.rate.norm":
+  249513.659 ±(99.9%) 3.153 B/op [Average]
+  (min, avg, max) = (249512.965, 249513.659, 249514.577), stdev = 0.819
+  CI (99.9%): [249510.507, 249516.812] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowLog:gc.count":
+  150.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (30.000, 30.000, 30.000), stdev = 0.001
+  CI (99.9%): [150.000, 150.000] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.slidingWindowLog:gc.time":
+  71.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (13.000, 14.200, 16.000), stdev = 1.304
+  CI (99.9%): [71.000, 71.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.13.1, OpenJDK 64-Bit Server VM, 21.0.13.1+2
+# VM invoker: /usr/lib/jvm/java-21-openjdk/bin/java
+# VM options: -Xms256m -Xmx256m
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 2 iterations, 500 ms each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Sampling time
+# Benchmark: io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.tokenBucket
+
+# Run progress: 90.00% complete, ETA 00:00:06
+# Fork: 1 of 1
+# Warmup Iteration   1: 2.697 ±(99.9%) 1.538 us/op
+# Warmup Iteration   2: 0.294 ±(99.9%) 0.009 us/op
+Iteration   1: 0.313 ±(99.9%) 0.075 us/op
+                 gc.alloc.rate:      1073.306 MB/sec
+                 gc.alloc.rate.norm: 288.058 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            4.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.241 us/op
+                 p0.90:              0.280 us/op
+                 p0.95:              0.331 us/op
+                 p0.99:              1.232 us/op
+                 p0.999:             4.016 us/op
+                 p0.9999:            9.956 us/op
+                 p1.00:              701.440 us/op
+
+Iteration   2: 0.283 ±(99.9%) 0.004 us/op
+                 gc.alloc.rate:      1072.246 MB/sec
+                 gc.alloc.rate.norm: 288.043 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            4.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.241 us/op
+                 p0.90:              0.271 us/op
+                 p0.95:              0.331 us/op
+                 p0.99:              1.212 us/op
+                 p0.999:             3.817 us/op
+                 p0.9999:            6.387 us/op
+                 p1.00:              9.504 us/op
+
+Iteration   3: 0.292 ±(99.9%) 0.006 us/op
+                 gc.alloc.rate:      1070.073 MB/sec
+                 gc.alloc.rate.norm: 288.051 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            3.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.241 us/op
+                 p0.90:              0.270 us/op
+                 p0.95:              0.331 us/op
+                 p0.99:              1.222 us/op
+                 p0.999:             4.337 us/op
+                 p0.9999:            11.378 us/op
+                 p1.00:              17.888 us/op
+
+Iteration   4: 0.286 ±(99.9%) 0.005 us/op
+                 gc.alloc.rate:      1075.287 MB/sec
+                 gc.alloc.rate.norm: 288.043 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            2.000 ms
+                 p0.00:              0.221 us/op
+                 p0.50:              0.241 us/op
+                 p0.90:              0.261 us/op
+                 p0.95:              0.331 us/op
+                 p0.99:              1.212 us/op
+                 p0.999:             3.907 us/op
+                 p0.9999:            6.142 us/op
+                 p1.00:              12.544 us/op
+
+Iteration   5: 0.285 ±(99.9%) 0.005 us/op
+                 gc.alloc.rate:      1077.385 MB/sec
+                 gc.alloc.rate.norm: 288.050 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            3.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.241 us/op
+                 p0.90:              0.270 us/op
+                 p0.95:              0.331 us/op
+                 p0.99:              1.222 us/op
+                 p0.999:             3.790 us/op
+                 p0.9999:            7.747 us/op
+                 p1.00:              26.912 us/op
+
+
+
+Result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.tokenBucket":
+  N = 153441
+  mean =      0.292 ±(99.9%) 0.015 us/op
+
+  Histogram, us/op:
+    [  0.000,  50.000) = 153440 
+    [ 50.000, 100.000) = 0 
+    [100.000, 150.000) = 0 
+    [150.000, 200.000) = 0 
+    [200.000, 250.000) = 0 
+    [250.000, 300.000) = 0 
+    [300.000, 350.000) = 0 
+    [350.000, 400.000) = 0 
+    [400.000, 450.000) = 0 
+    [450.000, 500.000) = 0 
+    [500.000, 550.000) = 0 
+    [550.000, 600.000) = 0 
+    [600.000, 650.000) = 0 
+    [650.000, 700.000) = 0 
+    [700.000, 750.000) = 1 
+
+  Percentiles, us/op:
+      p(0.0000) =      0.220 us/op
+     p(50.0000) =      0.241 us/op
+     p(90.0000) =      0.270 us/op
+     p(95.0000) =      0.331 us/op
+     p(99.0000) =      1.212 us/op
+     p(99.9000) =      3.916 us/op
+     p(99.9900) =      7.833 us/op
+     p(99.9990) =    340.959 us/op
+     p(99.9999) =    701.440 us/op
+    p(100.0000) =    701.440 us/op
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.tokenBucket:gc.alloc.rate":
+  1073.659 ±(99.9%) 10.808 MB/sec [Average]
+  (min, avg, max) = (1070.073, 1073.659, 1077.385), stdev = 2.807
+  CI (99.9%): [1062.852, 1084.467] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.tokenBucket:gc.alloc.rate.norm":
+  288.049 ±(99.9%) 0.024 B/op [Average]
+  (min, avg, max) = (288.043, 288.049, 288.058), stdev = 0.006
+  CI (99.9%): [288.025, 288.073] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.tokenBucket:gc.count":
+  35.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (7.000, 7.000, 7.000), stdev = 0.001
+  CI (99.9%): [35.000, 35.000] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.AlgorithmSweepBenchmark.tokenBucket:gc.time":
+  16.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (2.000, 3.200, 4.000), stdev = 0.837
+  CI (99.9%): [16.000, 16.000] (assumes normal distribution)
+
+
+# Run complete. Total time: 00:01:02
+
+REMEMBER: The numbers below are just data. To gain reusable insights, you need to follow up on
+why the numbers are the way they are. Use profilers (see -prof, -lprof), design factorial
+experiments, perform baseline and negative tests that provide experimental control, make sure
+the benchmarking environment is safe on JVM/OS/HW level, ask for reviews from the domain experts.
+Do not assume the numbers tell you what you want them to tell.
+
+NOTE: Current JVM experimentally supports Compiler Blackholes, and they are in use. Please exercise
+extra caution when trusting the results, look into the generated code to check the benchmark still
+works, and factor in a small probability of new VM bugs. Additionally, while comparisons between
+different JVMs are already problematic, the performance difference caused by different Blackhole
+modes can be very significant. Please make sure you use the consistent Blackhole mode for comparisons.
+
+Benchmark                                                          Mode     Cnt       Score    Error   Units
+AlgorithmSweepBenchmark.fixedWindow                               thrpt       5       4.030 ±  0.105  ops/us
+AlgorithmSweepBenchmark.fixedWindow:gc.alloc.rate                 thrpt       5    1106.541 ± 28.884  MB/sec
+AlgorithmSweepBenchmark.fixedWindow:gc.alloc.rate.norm            thrpt       5     288.002 ±  0.001    B/op
+AlgorithmSweepBenchmark.fixedWindow:gc.count                      thrpt       5      36.000           counts
+AlgorithmSweepBenchmark.fixedWindow:gc.time                       thrpt       5      16.000               ms
+AlgorithmSweepBenchmark.gcra                                      thrpt       5       3.982 ±  0.021  ops/us
+AlgorithmSweepBenchmark.gcra:gc.alloc.rate                        thrpt       5    1123.971 ±  6.034  MB/sec
+AlgorithmSweepBenchmark.gcra:gc.alloc.rate.norm                   thrpt       5     296.003 ±  0.001    B/op
+AlgorithmSweepBenchmark.gcra:gc.count                             thrpt       5      37.000           counts
+AlgorithmSweepBenchmark.gcra:gc.time                              thrpt       5      17.000               ms
+AlgorithmSweepBenchmark.slidingWindowCounter                      thrpt       5       4.036 ±  0.217  ops/us
+AlgorithmSweepBenchmark.slidingWindowCounter:gc.alloc.rate        thrpt       5    1108.226 ± 59.781  MB/sec
+AlgorithmSweepBenchmark.slidingWindowCounter:gc.alloc.rate.norm   thrpt       5     288.002 ±  0.001    B/op
+AlgorithmSweepBenchmark.slidingWindowCounter:gc.count             thrpt       5      36.000           counts
+AlgorithmSweepBenchmark.slidingWindowCounter:gc.time              thrpt       5      18.000               ms
+AlgorithmSweepBenchmark.slidingWindowLog                          thrpt       5       0.020 ±  0.001  ops/us
+AlgorithmSweepBenchmark.slidingWindowLog:gc.alloc.rate            thrpt       5    4864.680 ± 56.519  MB/sec
+AlgorithmSweepBenchmark.slidingWindowLog:gc.alloc.rate.norm       thrpt       5  249504.371 ±  0.173    B/op
+AlgorithmSweepBenchmark.slidingWindowLog:gc.count                 thrpt       5     162.000           counts
+AlgorithmSweepBenchmark.slidingWindowLog:gc.time                  thrpt       5      72.000               ms
+AlgorithmSweepBenchmark.tokenBucket                               thrpt       5       3.991 ±  0.021  ops/us
+AlgorithmSweepBenchmark.tokenBucket:gc.alloc.rate                 thrpt       5    1095.862 ±  5.818  MB/sec
+AlgorithmSweepBenchmark.tokenBucket:gc.alloc.rate.norm            thrpt       5     288.003 ±  0.001    B/op
+AlgorithmSweepBenchmark.tokenBucket:gc.count                      thrpt       5      36.000           counts
+AlgorithmSweepBenchmark.tokenBucket:gc.time                       thrpt       5      14.000               ms
+AlgorithmSweepBenchmark.fixedWindow                              sample  156643       0.288 ±  0.015   us/op
+AlgorithmSweepBenchmark.fixedWindow:gc.alloc.rate                sample       5    1096.573 ± 18.324  MB/sec
+AlgorithmSweepBenchmark.fixedWindow:gc.alloc.rate.norm           sample       5     288.048 ±  0.030    B/op
+AlgorithmSweepBenchmark.fixedWindow:gc.count                     sample       5      36.000           counts
+AlgorithmSweepBenchmark.fixedWindow:gc.time                      sample       5      19.000               ms
+AlgorithmSweepBenchmark.fixedWindow:p0.00                        sample               0.220            us/op
+AlgorithmSweepBenchmark.fixedWindow:p0.50                        sample               0.231            us/op
+AlgorithmSweepBenchmark.fixedWindow:p0.90                        sample               0.281            us/op
+AlgorithmSweepBenchmark.fixedWindow:p0.95                        sample               0.331            us/op
+AlgorithmSweepBenchmark.fixedWindow:p0.99                        sample               1.232            us/op
+AlgorithmSweepBenchmark.fixedWindow:p0.999                       sample               4.139            us/op
+AlgorithmSweepBenchmark.fixedWindow:p0.9999                      sample               8.069            us/op
+AlgorithmSweepBenchmark.fixedWindow:p1.00                        sample             578.560            us/op
+AlgorithmSweepBenchmark.gcra                                     sample  155335       0.291 ±  0.023   us/op
+AlgorithmSweepBenchmark.gcra:gc.alloc.rate                       sample       5    1118.013 ± 26.296  MB/sec
+AlgorithmSweepBenchmark.gcra:gc.alloc.rate.norm                  sample       5     296.046 ±  0.025    B/op
+AlgorithmSweepBenchmark.gcra:gc.count                            sample       5      37.000           counts
+AlgorithmSweepBenchmark.gcra:gc.time                             sample       5      19.000               ms
+AlgorithmSweepBenchmark.gcra:p0.00                               sample               0.220            us/op
+AlgorithmSweepBenchmark.gcra:p0.50                               sample               0.240            us/op
+AlgorithmSweepBenchmark.gcra:p0.90                               sample               0.281            us/op
+AlgorithmSweepBenchmark.gcra:p0.95                               sample               0.331            us/op
+AlgorithmSweepBenchmark.gcra:p0.99                               sample               1.222            us/op
+AlgorithmSweepBenchmark.gcra:p0.999                              sample               4.013            us/op
+AlgorithmSweepBenchmark.gcra:p0.9999                             sample               7.699            us/op
+AlgorithmSweepBenchmark.gcra:p1.00                               sample             783.360            us/op
+AlgorithmSweepBenchmark.slidingWindowCounter                     sample  153912       0.293 ±  0.019   us/op
+AlgorithmSweepBenchmark.slidingWindowCounter:gc.alloc.rate       sample       5    1078.023 ± 16.954  MB/sec
+AlgorithmSweepBenchmark.slidingWindowCounter:gc.alloc.rate.norm  sample       5     288.044 ±  0.017    B/op
+AlgorithmSweepBenchmark.slidingWindowCounter:gc.count            sample       5      35.000           counts
+AlgorithmSweepBenchmark.slidingWindowCounter:gc.time             sample       5      17.000               ms
+AlgorithmSweepBenchmark.slidingWindowCounter:p0.00               sample               0.220            us/op
+AlgorithmSweepBenchmark.slidingWindowCounter:p0.50               sample               0.240            us/op
+AlgorithmSweepBenchmark.slidingWindowCounter:p0.90               sample               0.320            us/op
+AlgorithmSweepBenchmark.slidingWindowCounter:p0.95               sample               0.360            us/op
+AlgorithmSweepBenchmark.slidingWindowCounter:p0.99               sample               1.222            us/op
+AlgorithmSweepBenchmark.slidingWindowCounter:p0.999              sample               3.937            us/op
+AlgorithmSweepBenchmark.slidingWindowCounter:p0.9999             sample               6.639            us/op
+AlgorithmSweepBenchmark.slidingWindowCounter:p1.00               sample             750.592            us/op
+AlgorithmSweepBenchmark.slidingWindowLog                         sample   95194      52.433 ±  0.274   us/op
+AlgorithmSweepBenchmark.slidingWindowLog:gc.alloc.rate           sample       5    4526.099 ± 75.085  MB/sec
+AlgorithmSweepBenchmark.slidingWindowLog:gc.alloc.rate.norm      sample       5  249513.659 ±  3.153    B/op
+AlgorithmSweepBenchmark.slidingWindowLog:gc.count                sample       5     150.000           counts
+AlgorithmSweepBenchmark.slidingWindowLog:gc.time                 sample       5      71.000               ms
+AlgorithmSweepBenchmark.slidingWindowLog:p0.00                   sample              45.888            us/op
+AlgorithmSweepBenchmark.slidingWindowLog:p0.50                   sample              50.560            us/op
+AlgorithmSweepBenchmark.slidingWindowLog:p0.90                   sample              54.528            us/op
+AlgorithmSweepBenchmark.slidingWindowLog:p0.95                   sample              57.472            us/op
+AlgorithmSweepBenchmark.slidingWindowLog:p0.99                   sample              69.760            us/op
+AlgorithmSweepBenchmark.slidingWindowLog:p0.999                  sample             536.376            us/op
+AlgorithmSweepBenchmark.slidingWindowLog:p0.9999                 sample             925.164            us/op
+AlgorithmSweepBenchmark.slidingWindowLog:p1.00                   sample            1107.968            us/op
+AlgorithmSweepBenchmark.tokenBucket                              sample  153441       0.292 ±  0.015   us/op
+AlgorithmSweepBenchmark.tokenBucket:gc.alloc.rate                sample       5    1073.659 ± 10.808  MB/sec
+AlgorithmSweepBenchmark.tokenBucket:gc.alloc.rate.norm           sample       5     288.049 ±  0.024    B/op
+AlgorithmSweepBenchmark.tokenBucket:gc.count                     sample       5      35.000           counts
+AlgorithmSweepBenchmark.tokenBucket:gc.time                      sample       5      16.000               ms
+AlgorithmSweepBenchmark.tokenBucket:p0.00                        sample               0.220            us/op
+AlgorithmSweepBenchmark.tokenBucket:p0.50                        sample               0.241            us/op
+AlgorithmSweepBenchmark.tokenBucket:p0.90                        sample               0.270            us/op
+AlgorithmSweepBenchmark.tokenBucket:p0.95                        sample               0.331            us/op
+AlgorithmSweepBenchmark.tokenBucket:p0.99                        sample               1.212            us/op
+AlgorithmSweepBenchmark.tokenBucket:p0.999                       sample               3.916            us/op
+AlgorithmSweepBenchmark.tokenBucket:p0.9999                      sample               7.833            us/op
+AlgorithmSweepBenchmark.tokenBucket:p1.00                        sample             701.440            us/op

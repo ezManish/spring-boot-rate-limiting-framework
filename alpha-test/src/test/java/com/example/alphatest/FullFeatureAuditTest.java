@@ -17,9 +17,13 @@ import io.github.ezmanish.trafficcontrol.spring.annotation.Limit;
 import io.github.ezmanish.trafficcontrol.spring.annotation.RateLimit;
 import io.github.ezmanish.trafficcontrol.spring.annotation.RateLimitPolicy;
 import io.github.ezmanish.trafficcontrol.spring.autoconfigure.TrafficControlAutoConfiguration;
+import io.github.ezmanish.trafficcontrol.spring.autoconfigure.TrafficControlProperties;
 import io.github.ezmanish.trafficcontrol.spring.validation.InvalidConfigurationException;
+import io.github.ezmanish.trafficcontrol.spring.validation.PolicyConfigValidator;
 import io.github.ezmanish.trafficcontrol.spring.web.policy.PolicyRegistry;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import jakarta.servlet.DispatcherType;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -54,6 +58,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -872,7 +877,7 @@ class FullFeatureAuditTest {
               var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(ctx).build();
               var res = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/p/plain")).andReturn().getResponse();
               assertThat(res.getStatus()).isEqualTo(503);
-              assertThat(res.getContentAsString()).contains("store-unavailable");
+              assertThat(res.getContentAsString()).contains("store-unavailable", "Service Unavailable");
             });
 
     if ("redis".equalsIgnoreCase(System.getenv("TRAFFICCONTROL_STORE"))) {
@@ -886,6 +891,189 @@ class FullFeatureAuditTest {
       assertThat(r3.allowed()).isTrue();
       rateLimitStore.release("lease-audit", "lease-pol", r3.permitId());
     }
+  }
+
+  @Test
+  @Order(8)
+  void test08_ValidationWarningsAdaptiveFreezeKillSwitchHttpTelemetryAndErrorDispatch() {
+    // 1. V-012 warning: concurrency lease-ttl below servlet request-timeout
+    var env = new MockEnvironment().withProperty("spring.mvc.async.request-timeout", "5s");
+    var validator = new PolicyConfigValidator();
+    var propsV12 = new TrafficControlProperties();
+    var pConc = new TrafficControlProperties.PolicyConfig();
+    var cc = new TrafficControlProperties.ConcurrencyConfig();
+    cc.setMax(4);
+    cc.setLeaseTtl("2s");
+    pConc.setConcurrency(cc);
+    propsV12.setPolicies(Map.of("wait-pol", pConc));
+    var resV12 = validator.validate(propsV12, false, env);
+    assertThat(resV12.hasErrors()).isFalse();
+    assertThat(resV12.getWarnings()).anyMatch(w -> w.code().equals("V-012"));
+
+    // 2. V-019 warning: equal-specificity overlapping patterns
+    var propsV19 = new TrafficControlProperties();
+    var pBasic = new TrafficControlProperties.PolicyConfig();
+    var rBasic = new TrafficControlProperties.RuleConfig();
+    rBasic.setRequests(5);
+    rBasic.setWindow("1m");
+    pBasic.setRules(List.of(rBasic));
+    propsV19.setPolicies(Map.of("p1", pBasic));
+    var pr1 = new TrafficControlProperties.PathRuleConfig();
+    pr1.setPath("/api/*/items");
+    pr1.setMethod("GET");
+    pr1.setPolicy("p1");
+    var pr2 = new TrafficControlProperties.PathRuleConfig();
+    pr2.setPath("/api/v1/*");
+    pr2.setMethod("GET");
+    pr2.setPolicy("p1");
+    propsV19.setRules(List.of(pr1, pr2));
+    var resV19 = validator.validate(propsV19);
+    assertThat(resV19.hasErrors()).isFalse();
+    assertThat(resV19.getWarnings()).anyMatch(w -> w.code().equals("V-019"));
+
+    // 3. Global adaptive kill switch (trafficcontrol.adaptive.enabled=false) & freeze=true
+    for (String flag :
+        List.of(
+            "trafficcontrol.adaptive.enabled=false",
+            "trafficcontrol.policies.adaptive-pol.adaptive.freeze=true")) {
+      new WebApplicationContextRunner()
+          .withConfiguration(
+              AutoConfigurations.of(
+                  ServletWebServerFactoryAutoConfiguration.class,
+                  DispatcherServletAutoConfiguration.class,
+                  WebMvcAutoConfiguration.class,
+                  TrafficControlAutoConfiguration.class))
+          .withUserConfiguration(AdaptiveAndProblemController.class)
+          .withPropertyValues(
+              "trafficcontrol.store=local",
+              "trafficcontrol.policies.adaptive-pol.key=GLOBAL",
+              "trafficcontrol.policies.adaptive-pol.adaptive.enabled=true",
+              "trafficcontrol.policies.adaptive-pol.adaptive.min-multiplier=0.5",
+              "trafficcontrol.policies.adaptive-pol.adaptive.target-p95=100ms",
+              "trafficcontrol.policies.adaptive-pol.rules[0].id=ad-r1",
+              "trafficcontrol.policies.adaptive-pol.rules[0].requests=10",
+              "trafficcontrol.policies.adaptive-pol.rules[0].window=1m",
+              flag)
+          .run(
+              ctx -> {
+                assertThat(ctx).hasNotFailed();
+                var mvc =
+                    org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(
+                            ctx)
+                        .build();
+                var clock = ctx.getBean(MutableAuditClock.class);
+                mvc.perform(
+                    org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                        "/p/adapt"));
+                clock.advance(5_000);
+                mvc.perform(
+                    org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                        "/p/adapt"));
+                clock.advance(5_000);
+                var r3 =
+                    mvc.perform(
+                            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                                "/p/adapt"))
+                        .andReturn()
+                        .getResponse();
+                assertThat(r3.getHeader("X-RateLimit-Limit")).isEqualTo("10");
+              });
+    }
+
+    // 4. Default HttpAdaptiveTelemetry + Micrometer adaptive gauges/counters + ERROR dispatch skip
+    new WebApplicationContextRunner()
+        .withConfiguration(
+            AutoConfigurations.of(
+                ServletWebServerFactoryAutoConfiguration.class,
+                DispatcherServletAutoConfiguration.class,
+                WebMvcAutoConfiguration.class,
+                TrafficControlAutoConfiguration.class))
+        .withBean(SimpleMeterRegistry.class)
+        .withUserConfiguration(DefaultTelemetryAndErrorDispatchController.class)
+        .withPropertyValues(
+            "trafficcontrol.store=local",
+            "trafficcontrol.policies.slow-pol.key=GLOBAL",
+            "trafficcontrol.policies.slow-pol.adaptive.enabled=true",
+            "trafficcontrol.policies.slow-pol.adaptive.min-multiplier=0.5",
+            "trafficcontrol.policies.slow-pol.adaptive.target-p95=5ms",
+            "trafficcontrol.policies.slow-pol.rules[0].id=slow-r1",
+            "trafficcontrol.policies.slow-pol.rules[0].requests=10",
+            "trafficcontrol.policies.slow-pol.rules[0].window=1m")
+        .run(
+            ctx -> {
+              assertThat(ctx).hasNotFailed();
+              var mvc =
+                  org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(ctx)
+                      .build();
+              var clock = ctx.getBean(MutableAuditClock.class);
+              var registry = ctx.getBean(MeterRegistry.class);
+
+              mvc.perform(
+                  org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                      "/p/slow"));
+              clock.advance(5_000);
+              mvc.perform(
+                  org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                      "/p/slow"));
+              clock.advance(5_000);
+              var scaled =
+                  mvc.perform(
+                          org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                              "/p/slow"))
+                      .andReturn()
+                      .getResponse();
+              assertThat(scaled.getHeader("X-RateLimit-Limit")).isEqualTo("7");
+              assertThat(
+                      registry
+                          .find("trafficcontrol.adaptive.factor")
+                          .tag("policy", "slow-pol")
+                          .gauge())
+                  .isNotNull()
+                  .satisfies(g -> assertThat(g.value()).isEqualTo(0.7));
+              assertThat(
+                      registry
+                          .find("trafficcontrol.adaptive.decreases")
+                          .tag("policy", "slow-pol")
+                          .counter())
+                  .isNotNull()
+                  .satisfies(c -> assertThat(c.count()).isGreaterThanOrEqualTo(1.0));
+              assertThat(
+                      registry
+                          .find("trafficcontrol.adaptive.signal")
+                          .tag("name", "p95_ms")
+                          .gauge())
+                  .isNotNull()
+                  .satisfies(g -> assertThat(g.value()).isGreaterThanOrEqualTo(20.0));
+
+              // ERROR dispatch must bypass rate limiting (no double-charging after quota is spent)
+              var first =
+                  mvc.perform(
+                          org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                              "/p/err-once"))
+                      .andReturn()
+                      .getResponse();
+              assertThat(first.getStatus()).isEqualTo(200);
+              var errorDispatch =
+                  mvc.perform(
+                          org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                                  "/p/err-once")
+                              .with(
+                                  req -> {
+                                    req.setDispatcherType(DispatcherType.ERROR);
+                                    return req;
+                                  }))
+                      .andReturn()
+                      .getResponse();
+              assertThat(errorDispatch.getStatus()).isEqualTo(200);
+              assertThat(errorDispatch.getHeader("X-RateLimit-Limit")).isNull();
+              var nextReq =
+                  mvc.perform(
+                          org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                              "/p/err-once"))
+                      .andReturn()
+                      .getResponse();
+              assertThat(nextReq.getStatus()).isEqualTo(429);
+            });
   }
 
   private void assertValidationFails(String code, String... props) {
@@ -930,6 +1118,27 @@ class FullFeatureAuditTest {
     @GetMapping("/p/adapt")
     @RateLimitPolicy("adaptive-pol")
     public String adapt() {
+      return "ok";
+    }
+  }
+
+  @RestController
+  static class DefaultTelemetryAndErrorDispatchController {
+    @Bean
+    MutableAuditClock mutableAuditClock() {
+      return new MutableAuditClock();
+    }
+
+    @GetMapping("/p/slow")
+    @RateLimitPolicy("slow-pol")
+    public String slow() throws InterruptedException {
+      Thread.sleep(25);
+      return "slow";
+    }
+
+    @GetMapping("/p/err-once")
+    @RateLimit(requests = 1, window = "1m", key = RateLimitKey.GLOBAL)
+    public String errOnce() {
       return "ok";
     }
   }

@@ -80,4 +80,20 @@ class AlgorithmConformanceTest {
     assertThat(refilled.allowed()).isTrue();
     assertThat(refilled.remaining()).isEqualTo(limit - 1);
   }
+
+  @ParameterizedTest
+  @MethodSource("algorithms")
+  @DisplayName("Request cost exceeding rule capacity denies cleanly without mutating state")
+  void testCostExceedingCapacityDenies(RateLimitAlgorithm algorithm) {
+    Duration window = Duration.ofSeconds(5);
+    RateRule rule = new RateRule("r1", algorithm.algorithm(), 4, window, 4);
+    EvaluationResult denied = algorithm.evaluate(1000L, rule, 10, null);
+    assertThat(denied.allowed()).isFalse();
+    assertThat(denied.remaining()).isBetween(0L, 4L);
+    assertThat(denied.retryAfterMs()).isGreaterThan(0L);
+    // A normal cost=1 request afterward still sees full unused capacity
+    EvaluationResult nextSmall = algorithm.evaluate(1000L, rule, 1, denied.newState());
+    assertThat(nextSmall.allowed()).isTrue();
+    assertThat(nextSmall.remaining()).isEqualTo(3L);
+  }
 }

@@ -1,0 +1,707 @@
+# JMH version: 1.37
+# VM version: JDK 21.0.13.1, OpenJDK 64-Bit Server VM, 21.0.13.1+2
+# VM invoker: /usr/lib/jvm/java-21-openjdk/bin/java
+# VM options: -Xms256m -Xmx256m
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 2 iterations, 500 ms each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Throughput, ops/time
+# Benchmark: io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.dualRules
+
+# Run progress: 0.00% complete, ETA 00:00:36
+# Fork: 1 of 1
+# Warmup Iteration   1: 1.835 ops/us
+# Warmup Iteration   2: 2.685 ops/us
+Iteration   1: 2.692 ops/us
+                 gc.alloc.rate:      1376.436 MB/sec
+                 gc.alloc.rate.norm: 536.211 B/op
+                 gc.count:           9.000 counts
+                 gc.time:            6.000 ms
+
+Iteration   2: 2.696 ops/us
+                 gc.alloc.rate:      1378.190 MB/sec
+                 gc.alloc.rate.norm: 536.211 B/op
+                 gc.count:           9.000 counts
+                 gc.time:            4.000 ms
+
+Iteration   3: 2.697 ops/us
+                 gc.alloc.rate:      1378.778 MB/sec
+                 gc.alloc.rate.norm: 536.210 B/op
+                 gc.count:           9.000 counts
+                 gc.time:            4.000 ms
+
+Iteration   4: 2.698 ops/us
+                 gc.alloc.rate:      1379.656 MB/sec
+                 gc.alloc.rate.norm: 536.210 B/op
+                 gc.count:           9.000 counts
+                 gc.time:            3.000 ms
+
+Iteration   5: 2.712 ops/us
+                 gc.alloc.rate:      1386.490 MB/sec
+                 gc.alloc.rate.norm: 536.209 B/op
+                 gc.count:           9.000 counts
+                 gc.time:            3.000 ms
+
+
+
+Result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.dualRules":
+  2.699 ±(99.9%) 0.030 ops/us [Average]
+  (min, avg, max) = (2.692, 2.699, 2.712), stdev = 0.008
+  CI (99.9%): [2.669, 2.729] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.dualRules:gc.alloc.rate":
+  1379.910 ±(99.9%) 14.873 MB/sec [Average]
+  (min, avg, max) = (1376.436, 1379.910, 1386.490), stdev = 3.863
+  CI (99.9%): [1365.037, 1394.783] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.dualRules:gc.alloc.rate.norm":
+  536.210 ±(99.9%) 0.002 B/op [Average]
+  (min, avg, max) = (536.209, 536.210, 536.211), stdev = 0.001
+  CI (99.9%): [536.208, 536.213] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.dualRules:gc.count":
+  45.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (9.000, 9.000, 9.000), stdev = 0.001
+  CI (99.9%): [45.000, 45.000] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.dualRules:gc.time":
+  20.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (3.000, 4.000, 6.000), stdev = 1.225
+  CI (99.9%): [20.000, 20.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.13.1, OpenJDK 64-Bit Server VM, 21.0.13.1+2
+# VM invoker: /usr/lib/jvm/java-21-openjdk/bin/java
+# VM options: -Xms256m -Xmx256m
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 2 iterations, 500 ms each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Throughput, ops/time
+# Benchmark: io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.quadRules
+
+# Run progress: 16.67% complete, ETA 00:00:31
+# Fork: 1 of 1
+# Warmup Iteration   1: 0.966 ops/us
+# Warmup Iteration   2: 1.474 ops/us
+Iteration   1: 1.471 ops/us
+                 gc.alloc.rate:      1201.545 MB/sec
+                 gc.alloc.rate.norm: 856.712 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            4.000 ms
+
+Iteration   2: 1.486 ops/us
+                 gc.alloc.rate:      1214.234 MB/sec
+                 gc.alloc.rate.norm: 856.706 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            5.000 ms
+
+Iteration   3: 1.483 ops/us
+                 gc.alloc.rate:      1211.124 MB/sec
+                 gc.alloc.rate.norm: 856.707 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            3.000 ms
+
+Iteration   4: 1.485 ops/us
+                 gc.alloc.rate:      1213.412 MB/sec
+                 gc.alloc.rate.norm: 856.705 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            3.000 ms
+
+Iteration   5: 1.480 ops/us
+                 gc.alloc.rate:      1208.692 MB/sec
+                 gc.alloc.rate.norm: 856.709 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            3.000 ms
+
+
+
+Result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.quadRules":
+  1.481 ±(99.9%) 0.024 ops/us [Average]
+  (min, avg, max) = (1.471, 1.481, 1.486), stdev = 0.006
+  CI (99.9%): [1.457, 1.505] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.quadRules:gc.alloc.rate":
+  1209.801 ±(99.9%) 19.619 MB/sec [Average]
+  (min, avg, max) = (1201.545, 1209.801, 1214.234), stdev = 5.095
+  CI (99.9%): [1190.182, 1229.420] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.quadRules:gc.alloc.rate.norm":
+  856.708 ±(99.9%) 0.011 B/op [Average]
+  (min, avg, max) = (856.705, 856.708, 856.712), stdev = 0.003
+  CI (99.9%): [856.697, 856.719] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.quadRules:gc.count":
+  40.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (8.000, 8.000, 8.000), stdev = 0.001
+  CI (99.9%): [40.000, 40.000] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.quadRules:gc.time":
+  18.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (3.000, 3.600, 5.000), stdev = 0.894
+  CI (99.9%): [18.000, 18.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.13.1, OpenJDK 64-Bit Server VM, 21.0.13.1+2
+# VM invoker: /usr/lib/jvm/java-21-openjdk/bin/java
+# VM options: -Xms256m -Xmx256m
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 2 iterations, 500 ms each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Throughput, ops/time
+# Benchmark: io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.singleRule
+
+# Run progress: 33.33% complete, ETA 00:00:25
+# Fork: 1 of 1
+# Warmup Iteration   1: 3.193 ops/us
+# Warmup Iteration   2: 3.932 ops/us
+Iteration   1: 3.949 ops/us
+                 gc.alloc.rate:      1084.761 MB/sec
+                 gc.alloc.rate.norm: 288.083 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            4.000 ms
+
+Iteration   2: 3.946 ops/us
+                 gc.alloc.rate:      1083.990 MB/sec
+                 gc.alloc.rate.norm: 288.083 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            4.000 ms
+
+Iteration   3: 3.953 ops/us
+                 gc.alloc.rate:      1085.842 MB/sec
+                 gc.alloc.rate.norm: 288.083 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            2.000 ms
+
+Iteration   4: 3.957 ops/us
+                 gc.alloc.rate:      1086.964 MB/sec
+                 gc.alloc.rate.norm: 288.083 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            2.000 ms
+
+Iteration   5: 3.960 ops/us
+                 gc.alloc.rate:      1087.724 MB/sec
+                 gc.alloc.rate.norm: 288.083 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            2.000 ms
+
+
+
+Result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.singleRule":
+  3.953 ±(99.9%) 0.022 ops/us [Average]
+  (min, avg, max) = (3.946, 3.953, 3.960), stdev = 0.006
+  CI (99.9%): [3.931, 3.975] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.singleRule:gc.alloc.rate":
+  1085.856 ±(99.9%) 5.902 MB/sec [Average]
+  (min, avg, max) = (1083.990, 1085.856, 1087.724), stdev = 1.533
+  CI (99.9%): [1079.955, 1091.758] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.singleRule:gc.alloc.rate.norm":
+  288.083 ±(99.9%) 0.001 B/op [Average]
+  (min, avg, max) = (288.083, 288.083, 288.083), stdev = 0.001
+  CI (99.9%): [288.082, 288.083] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.singleRule:gc.count":
+  35.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (7.000, 7.000, 7.000), stdev = 0.001
+  CI (99.9%): [35.000, 35.000] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.singleRule:gc.time":
+  14.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (2.000, 2.800, 4.000), stdev = 1.095
+  CI (99.9%): [14.000, 14.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.13.1, OpenJDK 64-Bit Server VM, 21.0.13.1+2
+# VM invoker: /usr/lib/jvm/java-21-openjdk/bin/java
+# VM options: -Xms256m -Xmx256m
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 2 iterations, 500 ms each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Sampling time
+# Benchmark: io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.dualRules
+
+# Run progress: 50.00% complete, ETA 00:00:18
+# Fork: 1 of 1
+# Warmup Iteration   1: 2.723 ±(99.9%) 1.235 us/op
+# Warmup Iteration   2: 0.478 ±(99.9%) 0.136 us/op
+Iteration   1: 0.497 ±(99.9%) 0.170 us/op
+                 gc.alloc.rate:      1339.377 MB/sec
+                 gc.alloc.rate.norm: 536.300 B/op
+                 gc.count:           9.000 counts
+                 gc.time:            7.000 ms
+                 p0.00:              0.310 us/op
+                 p0.50:              0.331 us/op
+                 p0.90:              0.490 us/op
+                 p0.95:              1.272 us/op
+                 p0.99:              1.654 us/op
+                 p0.999:             5.670 us/op
+                 p0.9999:            560.189 us/op
+                 p1.00:              881.664 us/op
+
+Iteration   2: 0.428 ±(99.9%) 0.009 us/op
+                 gc.alloc.rate:      1338.690 MB/sec
+                 gc.alloc.rate.norm: 536.279 B/op
+                 gc.count:           9.000 counts
+                 gc.time:            6.000 ms
+                 p0.00:              0.310 us/op
+                 p0.50:              0.331 us/op
+                 p0.90:              0.491 us/op
+                 p0.95:              1.282 us/op
+                 p0.99:              1.886 us/op
+                 p0.999:             5.487 us/op
+                 p0.9999:            7.937 us/op
+                 p1.00:              9.728 us/op
+
+Iteration   3: 0.419 ±(99.9%) 0.012 us/op
+                 gc.alloc.rate:      1348.132 MB/sec
+                 gc.alloc.rate.norm: 536.287 B/op
+                 gc.count:           9.000 counts
+                 gc.time:            3.000 ms
+                 p0.00:              0.310 us/op
+                 p0.50:              0.330 us/op
+                 p0.90:              0.471 us/op
+                 p0.95:              1.272 us/op
+                 p0.99:              1.472 us/op
+                 p0.999:             4.906 us/op
+                 p0.9999:            16.103 us/op
+                 p1.00:              50.624 us/op
+
+Iteration   4: 0.460 ±(99.9%) 0.103 us/op
+                 gc.alloc.rate:      1332.332 MB/sec
+                 gc.alloc.rate.norm: 536.302 B/op
+                 gc.count:           9.000 counts
+                 gc.time:            5.000 ms
+                 p0.00:              0.300 us/op
+                 p0.50:              0.331 us/op
+                 p0.90:              0.491 us/op
+                 p0.95:              1.282 us/op
+                 p0.99:              1.941 us/op
+                 p0.999:             5.675 us/op
+                 p0.9999:            17.070 us/op
+                 p1.00:              636.928 us/op
+
+Iteration   5: 0.446 ±(99.9%) 0.093 us/op
+                 gc.alloc.rate:      1345.485 MB/sec
+                 gc.alloc.rate.norm: 536.298 B/op
+                 gc.count:           9.000 counts
+                 gc.time:            4.000 ms
+                 p0.00:              0.310 us/op
+                 p0.50:              0.330 us/op
+                 p0.90:              0.481 us/op
+                 p0.95:              1.272 us/op
+                 p0.99:              1.422 us/op
+                 p0.999:             4.482 us/op
+                 p0.9999:            24.654 us/op
+                 p1.00:              581.632 us/op
+
+
+
+Result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.dualRules":
+  N = 103160
+  mean =      0.450 ±(99.9%) 0.044 us/op
+
+  Histogram, us/op:
+    [  0.000,  50.000) = 103155 
+    [ 50.000, 100.000) = 1 
+    [100.000, 150.000) = 0 
+    [150.000, 200.000) = 0 
+    [200.000, 250.000) = 0 
+    [250.000, 300.000) = 0 
+    [300.000, 350.000) = 0 
+    [350.000, 400.000) = 0 
+    [400.000, 450.000) = 0 
+    [450.000, 500.000) = 0 
+    [500.000, 550.000) = 0 
+    [550.000, 600.000) = 2 
+    [600.000, 650.000) = 1 
+    [650.000, 700.000) = 0 
+    [700.000, 750.000) = 0 
+    [750.000, 800.000) = 0 
+    [800.000, 850.000) = 0 
+
+  Percentiles, us/op:
+      p(0.0000) =      0.300 us/op
+     p(50.0000) =      0.331 us/op
+     p(90.0000) =      0.481 us/op
+     p(95.0000) =      1.282 us/op
+     p(99.0000) =      1.637 us/op
+     p(99.9000) =      5.316 us/op
+     p(99.9900) =     18.174 us/op
+     p(99.9990) =    873.928 us/op
+     p(99.9999) =    881.664 us/op
+    p(100.0000) =    881.664 us/op
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.dualRules:gc.alloc.rate":
+  1340.803 ±(99.9%) 23.883 MB/sec [Average]
+  (min, avg, max) = (1332.332, 1340.803, 1348.132), stdev = 6.202
+  CI (99.9%): [1316.920, 1364.686] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.dualRules:gc.alloc.rate.norm":
+  536.293 ±(99.9%) 0.039 B/op [Average]
+  (min, avg, max) = (536.279, 536.293, 536.302), stdev = 0.010
+  CI (99.9%): [536.254, 536.332] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.dualRules:gc.count":
+  45.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (9.000, 9.000, 9.000), stdev = 0.001
+  CI (99.9%): [45.000, 45.000] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.dualRules:gc.time":
+  25.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (3.000, 5.000, 7.000), stdev = 1.581
+  CI (99.9%): [25.000, 25.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.13.1, OpenJDK 64-Bit Server VM, 21.0.13.1+2
+# VM invoker: /usr/lib/jvm/java-21-openjdk/bin/java
+# VM options: -Xms256m -Xmx256m
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 2 iterations, 500 ms each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Sampling time
+# Benchmark: io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.quadRules
+
+# Run progress: 66.67% complete, ETA 00:00:12
+# Fork: 1 of 1
+# Warmup Iteration   1: 3.336 ±(99.9%) 1.292 us/op
+# Warmup Iteration   2: 0.736 ±(99.9%) 0.023 us/op
+Iteration   1: 0.709 ±(99.9%) 0.013 us/op
+                 gc.alloc.rate:      1212.077 MB/sec
+                 gc.alloc.rate.norm: 856.837 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            5.000 ms
+                 p0.00:              0.470 us/op
+                 p0.50:              0.501 us/op
+                 p0.90:              1.060 us/op
+                 p0.95:              2.164 us/op
+                 p0.99:              2.412 us/op
+                 p0.999:             6.015 us/op
+                 p0.9999:            18.527 us/op
+                 p1.00:              22.880 us/op
+
+Iteration   2: 0.713 ±(99.9%) 0.016 us/op
+                 gc.alloc.rate:      1226.667 MB/sec
+                 gc.alloc.rate.norm: 856.848 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            4.000 ms
+                 p0.00:              0.470 us/op
+                 p0.50:              0.501 us/op
+                 p0.90:              1.241 us/op
+                 p0.95:              2.144 us/op
+                 p0.99:              2.412 us/op
+                 p0.999:             7.193 us/op
+                 p0.9999:            31.049 us/op
+                 p1.00:              36.288 us/op
+
+Iteration   3: 0.724 ±(99.9%) 0.059 us/op
+                 gc.alloc.rate:      1224.837 MB/sec
+                 gc.alloc.rate.norm: 856.848 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            4.000 ms
+                 p0.00:              0.471 us/op
+                 p0.50:              0.501 us/op
+                 p0.90:              1.227 us/op
+                 p0.95:              2.144 us/op
+                 p0.99:              2.488 us/op
+                 p0.999:             6.084 us/op
+                 p0.9999:            25.643 us/op
+                 p1.00:              415.232 us/op
+
+Iteration   4: 0.704 ±(99.9%) 0.012 us/op
+                 gc.alloc.rate:      1237.226 MB/sec
+                 gc.alloc.rate.norm: 856.819 B/op
+                 gc.count:           8.000 counts
+                 gc.time:            3.000 ms
+                 p0.00:              0.470 us/op
+                 p0.50:              0.501 us/op
+                 p0.90:              1.462 us/op
+                 p0.95:              2.132 us/op
+                 p0.99:              2.344 us/op
+                 p0.999:             5.673 us/op
+                 p0.9999:            19.206 us/op
+                 p1.00:              25.696 us/op
+
+Iteration   5: 0.697 ±(99.9%) 0.011 us/op
+                 gc.alloc.rate:      1238.285 MB/sec
+                 gc.alloc.rate.norm: 856.818 B/op
+                 gc.count:           9.000 counts
+                 gc.time:            5.000 ms
+                 p0.00:              0.470 us/op
+                 p0.50:              0.501 us/op
+                 p0.90:              1.442 us/op
+                 p0.95:              2.112 us/op
+                 p0.99:              2.304 us/op
+                 p0.999:             5.730 us/op
+                 p0.9999:            8.712 us/op
+                 p1.00:              17.088 us/op
+
+
+
+Result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.quadRules":
+  N = 117880
+  mean =      0.710 ±(99.9%) 0.013 us/op
+
+  Histogram, us/op:
+    [  0.000,  50.000) = 117879 
+    [ 50.000, 100.000) = 0 
+    [100.000, 150.000) = 0 
+    [150.000, 200.000) = 0 
+    [200.000, 250.000) = 0 
+    [250.000, 300.000) = 0 
+    [300.000, 350.000) = 0 
+    [350.000, 400.000) = 0 
+    [400.000, 450.000) = 1 
+
+  Percentiles, us/op:
+      p(0.0000) =      0.470 us/op
+     p(50.0000) =      0.501 us/op
+     p(90.0000) =      1.402 us/op
+     p(95.0000) =      2.132 us/op
+     p(99.0000) =      2.372 us/op
+     p(99.9000) =      6.010 us/op
+     p(99.9900) =     20.309 us/op
+     p(99.9990) =    347.473 us/op
+     p(99.9999) =    415.232 us/op
+    p(100.0000) =    415.232 us/op
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.quadRules:gc.alloc.rate":
+  1227.818 ±(99.9%) 41.116 MB/sec [Average]
+  (min, avg, max) = (1212.077, 1227.818, 1238.285), stdev = 10.678
+  CI (99.9%): [1186.702, 1268.934] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.quadRules:gc.alloc.rate.norm":
+  856.834 ±(99.9%) 0.056 B/op [Average]
+  (min, avg, max) = (856.818, 856.834, 856.848), stdev = 0.015
+  CI (99.9%): [856.778, 856.890] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.quadRules:gc.count":
+  41.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (8.000, 8.200, 9.000), stdev = 0.447
+  CI (99.9%): [41.000, 41.000] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.quadRules:gc.time":
+  21.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (3.000, 4.200, 5.000), stdev = 0.837
+  CI (99.9%): [21.000, 21.000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.13.1, OpenJDK 64-Bit Server VM, 21.0.13.1+2
+# VM invoker: /usr/lib/jvm/java-21-openjdk/bin/java
+# VM options: -Xms256m -Xmx256m
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 2 iterations, 500 ms each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Sampling time
+# Benchmark: io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.singleRule
+
+# Run progress: 83.33% complete, ETA 00:00:06
+# Fork: 1 of 1
+# Warmup Iteration   1: 2.403 ±(99.9%) 1.480 us/op
+# Warmup Iteration   2: 0.293 ±(99.9%) 0.008 us/op
+Iteration   1: 0.289 ±(99.9%) 0.006 us/op
+                 gc.alloc.rate:      1056.144 MB/sec
+                 gc.alloc.rate.norm: 288.126 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            5.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.241 us/op
+                 p0.90:              0.301 us/op
+                 p0.95:              0.341 us/op
+                 p0.99:              1.232 us/op
+                 p0.999:             4.677 us/op
+                 p0.9999:            11.790 us/op
+                 p1.00:              15.616 us/op
+
+Iteration   2: 0.287 ±(99.9%) 0.006 us/op
+                 gc.alloc.rate:      1066.066 MB/sec
+                 gc.alloc.rate.norm: 288.132 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            4.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.241 us/op
+                 p0.90:              0.291 us/op
+                 p0.95:              0.341 us/op
+                 p0.99:              1.242 us/op
+                 p0.999:             3.940 us/op
+                 p0.9999:            11.799 us/op
+                 p1.00:              26.240 us/op
+
+Iteration   3: 0.286 ±(99.9%) 0.006 us/op
+                 gc.alloc.rate:      1070.917 MB/sec
+                 gc.alloc.rate.norm: 288.131 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            3.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.241 us/op
+                 p0.90:              0.290 us/op
+                 p0.95:              0.340 us/op
+                 p0.99:              1.242 us/op
+                 p0.999:             4.171 us/op
+                 p0.9999:            7.981 us/op
+                 p1.00:              26.720 us/op
+
+Iteration   4: 0.290 ±(99.9%) 0.005 us/op
+                 gc.alloc.rate:      1065.908 MB/sec
+                 gc.alloc.rate.norm: 288.125 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            3.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.241 us/op
+                 p0.90:              0.290 us/op
+                 p0.95:              0.341 us/op
+                 p0.99:              1.262 us/op
+                 p0.999:             3.986 us/op
+                 p0.9999:            9.498 us/op
+                 p1.00:              9.888 us/op
+
+Iteration   5: 0.302 ±(99.9%) 0.050 us/op
+                 gc.alloc.rate:      1067.527 MB/sec
+                 gc.alloc.rate.norm: 288.132 B/op
+                 gc.count:           7.000 counts
+                 gc.time:            3.000 ms
+                 p0.00:              0.220 us/op
+                 p0.50:              0.241 us/op
+                 p0.90:              0.281 us/op
+                 p0.95:              0.341 us/op
+                 p0.99:              1.242 us/op
+                 p0.999:             4.081 us/op
+                 p0.9999:            10.418 us/op
+                 p1.00:              460.800 us/op
+
+
+
+Result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.singleRule":
+  N = 152206
+  mean =      0.291 ±(99.9%) 0.010 us/op
+
+  Histogram, us/op:
+    [  0.000,  50.000) = 152205 
+    [ 50.000, 100.000) = 0 
+    [100.000, 150.000) = 0 
+    [150.000, 200.000) = 0 
+    [200.000, 250.000) = 0 
+    [250.000, 300.000) = 0 
+    [300.000, 350.000) = 0 
+    [350.000, 400.000) = 0 
+    [400.000, 450.000) = 0 
+
+  Percentiles, us/op:
+      p(0.0000) =      0.220 us/op
+     p(50.0000) =      0.241 us/op
+     p(90.0000) =      0.290 us/op
+     p(95.0000) =      0.341 us/op
+     p(99.0000) =      1.242 us/op
+     p(99.9000) =      4.056 us/op
+     p(99.9900) =      9.629 us/op
+     p(99.9990) =    234.180 us/op
+     p(99.9999) =    460.800 us/op
+    p(100.0000) =    460.800 us/op
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.singleRule:gc.alloc.rate":
+  1065.312 ±(99.9%) 21.204 MB/sec [Average]
+  (min, avg, max) = (1056.144, 1065.312, 1070.917), stdev = 5.507
+  CI (99.9%): [1044.109, 1086.516] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.singleRule:gc.alloc.rate.norm":
+  288.129 ±(99.9%) 0.013 B/op [Average]
+  (min, avg, max) = (288.125, 288.129, 288.132), stdev = 0.003
+  CI (99.9%): [288.116, 288.143] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.singleRule:gc.count":
+  35.000 ±(99.9%) 0.001 counts [Sum]
+  (min, avg, max) = (7.000, 7.000, 7.000), stdev = 0.001
+  CI (99.9%): [35.000, 35.000] (assumes normal distribution)
+
+Secondary result "io.github.ezmanish.trafficcontrol.bench.MultiRuleBenchmark.singleRule:gc.time":
+  18.000 ±(99.9%) 0.001 ms [Sum]
+  (min, avg, max) = (3.000, 3.600, 5.000), stdev = 0.894
+  CI (99.9%): [18.000, 18.000] (assumes normal distribution)
+
+
+# Run complete. Total time: 00:00:37
+
+REMEMBER: The numbers below are just data. To gain reusable insights, you need to follow up on
+why the numbers are the way they are. Use profilers (see -prof, -lprof), design factorial
+experiments, perform baseline and negative tests that provide experimental control, make sure
+the benchmarking environment is safe on JVM/OS/HW level, ask for reviews from the domain experts.
+Do not assume the numbers tell you what you want them to tell.
+
+NOTE: Current JVM experimentally supports Compiler Blackholes, and they are in use. Please exercise
+extra caution when trusting the results, look into the generated code to check the benchmark still
+works, and factor in a small probability of new VM bugs. Additionally, while comparisons between
+different JVMs are already problematic, the performance difference caused by different Blackhole
+modes can be very significant. Please make sure you use the consistent Blackhole mode for comparisons.
+
+Benchmark                                           Mode     Cnt     Score    Error   Units
+MultiRuleBenchmark.dualRules                       thrpt       5     2.699 ±  0.030  ops/us
+MultiRuleBenchmark.dualRules:gc.alloc.rate         thrpt       5  1379.910 ± 14.873  MB/sec
+MultiRuleBenchmark.dualRules:gc.alloc.rate.norm    thrpt       5   536.210 ±  0.002    B/op
+MultiRuleBenchmark.dualRules:gc.count              thrpt       5    45.000           counts
+MultiRuleBenchmark.dualRules:gc.time               thrpt       5    20.000               ms
+MultiRuleBenchmark.quadRules                       thrpt       5     1.481 ±  0.024  ops/us
+MultiRuleBenchmark.quadRules:gc.alloc.rate         thrpt       5  1209.801 ± 19.619  MB/sec
+MultiRuleBenchmark.quadRules:gc.alloc.rate.norm    thrpt       5   856.708 ±  0.011    B/op
+MultiRuleBenchmark.quadRules:gc.count              thrpt       5    40.000           counts
+MultiRuleBenchmark.quadRules:gc.time               thrpt       5    18.000               ms
+MultiRuleBenchmark.singleRule                      thrpt       5     3.953 ±  0.022  ops/us
+MultiRuleBenchmark.singleRule:gc.alloc.rate        thrpt       5  1085.856 ±  5.902  MB/sec
+MultiRuleBenchmark.singleRule:gc.alloc.rate.norm   thrpt       5   288.083 ±  0.001    B/op
+MultiRuleBenchmark.singleRule:gc.count             thrpt       5    35.000           counts
+MultiRuleBenchmark.singleRule:gc.time              thrpt       5    14.000               ms
+MultiRuleBenchmark.dualRules                      sample  103160     0.450 ±  0.044   us/op
+MultiRuleBenchmark.dualRules:gc.alloc.rate        sample       5  1340.803 ± 23.883  MB/sec
+MultiRuleBenchmark.dualRules:gc.alloc.rate.norm   sample       5   536.293 ±  0.039    B/op
+MultiRuleBenchmark.dualRules:gc.count             sample       5    45.000           counts
+MultiRuleBenchmark.dualRules:gc.time              sample       5    25.000               ms
+MultiRuleBenchmark.dualRules:p0.00                sample             0.300            us/op
+MultiRuleBenchmark.dualRules:p0.50                sample             0.331            us/op
+MultiRuleBenchmark.dualRules:p0.90                sample             0.481            us/op
+MultiRuleBenchmark.dualRules:p0.95                sample             1.282            us/op
+MultiRuleBenchmark.dualRules:p0.99                sample             1.637            us/op
+MultiRuleBenchmark.dualRules:p0.999               sample             5.316            us/op
+MultiRuleBenchmark.dualRules:p0.9999              sample            18.174            us/op
+MultiRuleBenchmark.dualRules:p1.00                sample           881.664            us/op
+MultiRuleBenchmark.quadRules                      sample  117880     0.710 ±  0.013   us/op
+MultiRuleBenchmark.quadRules:gc.alloc.rate        sample       5  1227.818 ± 41.116  MB/sec
+MultiRuleBenchmark.quadRules:gc.alloc.rate.norm   sample       5   856.834 ±  0.056    B/op
+MultiRuleBenchmark.quadRules:gc.count             sample       5    41.000           counts
+MultiRuleBenchmark.quadRules:gc.time              sample       5    21.000               ms
+MultiRuleBenchmark.quadRules:p0.00                sample             0.470            us/op
+MultiRuleBenchmark.quadRules:p0.50                sample             0.501            us/op
+MultiRuleBenchmark.quadRules:p0.90                sample             1.402            us/op
+MultiRuleBenchmark.quadRules:p0.95                sample             2.132            us/op
+MultiRuleBenchmark.quadRules:p0.99                sample             2.372            us/op
+MultiRuleBenchmark.quadRules:p0.999               sample             6.010            us/op
+MultiRuleBenchmark.quadRules:p0.9999              sample            20.309            us/op
+MultiRuleBenchmark.quadRules:p1.00                sample           415.232            us/op
+MultiRuleBenchmark.singleRule                     sample  152206     0.291 ±  0.010   us/op
+MultiRuleBenchmark.singleRule:gc.alloc.rate       sample       5  1065.312 ± 21.204  MB/sec
+MultiRuleBenchmark.singleRule:gc.alloc.rate.norm  sample       5   288.129 ±  0.013    B/op
+MultiRuleBenchmark.singleRule:gc.count            sample       5    35.000           counts
+MultiRuleBenchmark.singleRule:gc.time             sample       5    18.000               ms
+MultiRuleBenchmark.singleRule:p0.00               sample             0.220            us/op
+MultiRuleBenchmark.singleRule:p0.50               sample             0.241            us/op
+MultiRuleBenchmark.singleRule:p0.90               sample             0.290            us/op
+MultiRuleBenchmark.singleRule:p0.95               sample             0.341            us/op
+MultiRuleBenchmark.singleRule:p0.99               sample             1.242            us/op
+MultiRuleBenchmark.singleRule:p0.999              sample             4.056            us/op
+MultiRuleBenchmark.singleRule:p0.9999             sample             9.629            us/op
+MultiRuleBenchmark.singleRule:p1.00               sample           460.800            us/op

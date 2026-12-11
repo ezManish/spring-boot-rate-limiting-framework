@@ -1,11 +1,23 @@
 package io.github.ezmanish.trafficcontrol.spring.web.response;
 
 import io.github.ezmanish.trafficcontrol.core.api.Decision;
+import io.github.ezmanish.trafficcontrol.core.spi.Clock;
 import io.github.ezmanish.trafficcontrol.spring.autoconfigure.TrafficControlProperties.HeadersConfig;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.Objects;
 
 /** Emits standard rate limit headers according to the configured style (LEGACY, IETF, BOTH). */
 public class RateLimitHeaderWriter {
+
+  private final Clock clock;
+
+  public RateLimitHeaderWriter() {
+    this(Clock.system());
+  }
+
+  public RateLimitHeaderWriter(Clock clock) {
+    this.clock = Objects.requireNonNull(clock, "Clock cannot be null");
+  }
 
   public void writeHeaders(
       HttpServletResponse response, Decision decision, HeadersConfig headersConfig) {
@@ -26,7 +38,7 @@ public class RateLimitHeaderWriter {
     long remaining = Math.max(0, decision.remaining());
     long resetEpochSeconds = (decision.resetAt().toEpochMilli() + 999) / 1000;
     long resetDeltaSeconds =
-        Math.max(0, (decision.resetAt().toEpochMilli() - System.currentTimeMillis() + 999) / 1000);
+        Math.max(0, (decision.resetAt().toEpochMilli() - clock.nowMillis() + 999) / 1000);
 
     if ("LEGACY".equals(style) || "BOTH".equals(style)) {
       response.setHeader("X-RateLimit-Limit", String.valueOf(limit));

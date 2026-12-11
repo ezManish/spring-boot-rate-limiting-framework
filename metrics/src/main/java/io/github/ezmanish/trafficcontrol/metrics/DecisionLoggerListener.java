@@ -33,12 +33,42 @@ public class DecisionLoggerListener implements DecisionListener {
         String.format(
             "{\"event\":\"rate_limit\",\"policy\":\"%s\",\"outcome\":\"%s\",\"rule\":\"%s\","
                 + "\"key_hash\":\"%s\",\"remaining\":%d,\"retry_after_ms\":%d,\"degraded\":%s}",
-            policy, outcome, rule, keyHash, remaining, retryAfterMs, degraded);
+            escapeJson(policy),
+            escapeJson(outcome),
+            escapeJson(rule),
+            escapeJson(keyHash),
+            remaining,
+            retryAfterMs,
+            degraded);
 
     if (!decision.allowed() || degraded) {
       log.info(json);
     } else if (log.isDebugEnabled()) {
       log.debug(json);
     }
+  }
+
+  private static String escapeJson(String value) {
+    StringBuilder sb = new StringBuilder(value.length());
+    for (int i = 0; i < value.length(); i++) {
+      char c = value.charAt(i);
+      switch (c) {
+        case '"' -> sb.append("\\\"");
+        case '\\' -> sb.append("\\\\");
+        case '\b' -> sb.append("\\b");
+        case '\f' -> sb.append("\\f");
+        case '\n' -> sb.append("\\n");
+        case '\r' -> sb.append("\\r");
+        case '\t' -> sb.append("\\t");
+        default -> {
+          if (c < 0x20) {
+            sb.append(String.format("\\u%04x", (int) c));
+          } else {
+            sb.append(c);
+          }
+        }
+      }
+    }
+    return sb.toString();
   }
 }

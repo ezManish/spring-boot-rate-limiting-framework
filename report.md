@@ -14,11 +14,11 @@ The original audit is preserved below as a record of the reviewed commit. The wo
 | M12–M17 | Live timing and gauges, real Redis integration suites, measured benchmark evidence, checked arithmetic, handler-specific quota identifiers and persisted distributed revision history. |
 | L1–L4 | Corrected consumer setup, CI gate documentation, structured rollback input errors and a showcase that checks server ownership and HTTP results. |
 
-Live suites exercised Redis 6.2.24, 7.4.11 and 8.12.2. A six-node Redis cluster test routed requests across three primaries and verified quota preservation after replica promotion. The JMH output covers a single-thread local token-bucket workload. [Benchmark evidence](bench/results/local-token-bucket.txt)
+Live suites exercised Redis 6.2.24, 7.4.11 and 8.12.2, plus `redis:7` (`7.4.12`) standalone and six-node Redis Cluster suites covering all five algorithms, tricky keys, multi-rule rollback, lease renewal/expiry, `NOSCRIPT` recovery, multi-instance Admin API/Pub/Sub synchronization, and planned replica promotion. JMH microbenchmarks (token-bucket vs. Bucket4j, five-algorithm sweep, multi-rule scaling) and live localhost Redis latency benchmarks are archived in [bench/results](bench/results/ENVIRONMENT.md) and summarized in the [Evaluation report](docs/24_EVALUATION_REPORT.md).
 
 The OSV scan of 66 public runtime coordinates returned three Spring Framework 6.2.19 advisories. ADR-025 retains Spring Boot 3.5. Remaining matches concern SSE fragment rendering, XsltView and EscapedErrors. Applications using those features require a supported vendor patch or framework migration. [Dependency overrides](DEPENDENCY_OVERRIDES.md)
 
-Existing Redis deployments require a coordinated key migration and an explicit deployment namespace. Adaptive policies require an AdaptiveSignalProvider. [Migration runbook](docs/23_OPERATIONS_RUNBOOK.md) · [Adaptive specification](docs/21_ADAPTIVE_SPECIFICATION.md)
+Existing Redis deployments require a coordinated key migration and an explicit deployment namespace. Spring Boot Web starters automatically wire default HTTP adaptive telemetry (`HttpAdaptiveTelemetry`), with optional custom `AdaptiveSignalProvider` overrides. [Migration runbook](docs/23_OPERATIONS_RUNBOOK.md) · [Adaptive specification](docs/21_ADAPTIVE_SPECIFICATION.md)
 
 ## Original audit
 

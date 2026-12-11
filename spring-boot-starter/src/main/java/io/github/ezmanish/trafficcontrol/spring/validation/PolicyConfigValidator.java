@@ -46,8 +46,10 @@ public class PolicyConfigValidator {
           "redis",
           "admin",
           "problem",
+          "adaptive",
           "policies",
           "rules");
+  private static final Set<String> ADAPTIVE_GLOBAL_KEYS = Set.of("enabled");
   private static final Set<String> HEADERS_KEYS = Set.of("enabled", "style");
   private static final Set<String> LOCAL_KEYS = Set.of("max-keys", "idle-ttl");
   private static final Set<String> REDIS_KEYS =
@@ -90,7 +92,7 @@ public class PolicyConfigValidator {
   private static final Set<String> CONCURRENCY_KEYS = Set.of("max", "wait", "lease-ttl");
   private static final Set<String> PLAN_KEYS = Set.of("requests", "window", "burst", "algorithm");
   private static final Set<String> ADAPTIVE_KEYS =
-      Set.of("enabled", "min-multiplier", "target-p95");
+      Set.of("enabled", "min-multiplier", "target-p95", "freeze");
 
   public ValidationResult validate(TrafficControlProperties props) {
     return validate(props, false, null);
@@ -153,6 +155,8 @@ public class PolicyConfigValidator {
             "V-022",
             "trafficcontrol.redis.url",
             "'store: redis' requires 'trafficcontrol.redis.url' to be configured");
+      } else {
+        validateRedisUrl(props.getRedis().getUrl(), props.getRedis().isCluster(), result);
       }
       String ns = props.getRedis() != null ? props.getRedis().getNamespace() : null;
       if (ns == null || !ns.matches("[a-zA-Z0-9_.-]{1,80}")) {
@@ -204,22 +208,27 @@ public class PolicyConfigValidator {
     }
 
     // Validate policies
+    Duration configuredRequestTimeout = resolveConfiguredRequestTimeout(environment);
     Map<String, PolicyConfig> policies = props.getPolicies();
     if (policies != null) {
       for (Map.Entry<String, PolicyConfig> entry : policies.entrySet()) {
         String policyName = entry.getKey();
         PolicyConfig policy = entry.getValue();
-        validatePolicy(policyName, policy, result);
+        validatePolicy(policyName, policy, result, configuredRequestTimeout);
       }
     }
 
-    // Validate path rules (V-018)
+    // Validate path rules (V-018, V-019)
     validatePathRules(props.getRules(), policies, result);
 
     return result;
   }
 
-  private void validatePolicy(String name, PolicyConfig policy, ValidationResult result) {
+  private void validatePolicy(
+      String name,
+      PolicyConfig policy,
+      ValidationResult result,
+      Duration configuredRequestTimeout) {
     String path = "policies." + name;
 
     // V-001: policy name
@@ -315,13 +324,23 @@ public class PolicyConfigValidator {
     }
 
     // V-028: identical rules warning
+    Algorithm defaultPolicyAlgo =
+        policy.getAlgorithm() != null ? policy.getAlgorithm() : Algorithm.TOKEN_BUCKET;
     for (int i = 0; i < rules.size(); i++) {
       for (int j = i + 1; j < rules.size(); j++) {
         RuleConfig r1 = rules.get(i);
         RuleConfig r2 = rules.get(j);
-        if (Objects.equals(r1.getAlgorithm(), r2.getAlgorithm())
-            && r1.getRequests() == r2.getRequests()
-            && Objects.equals(r1.getWindow(), r2.getWindow())) {
+        Algorithm a1 = r1.getAlgorithm() != null ? r1.getAlgorithm() : defaultPolicyAlgo;
+        Algorithm a2 = r2.getAlgorithm() != null ? r2.getAlgorithm() : defaultPolicyAlgo;
+        long b1 = r1.getBurst() > 0 ? r1.getBurst() : r1.getRequests();
+        long b2 = r2.getBurst() > 0 ? r2.getBurst() : r2.getRequests();
+        Duration d1 = tryParseDuration(r1.getWindow());
+        Duration d2 = tryParseDuration(r2.getWindow());
+        boolean sameWindow =
+            d1 != null && d2 != null
+                ? d1.equals(d2)
+                : Objects.equals(r1.getWindow(), r2.getWindow());
+        if (a1 == a2 && r1.getRequests() == r2.getRequests() && b1 == b2 && sameWindow) {
           result.addWarning(
               "V-028",
               path,
@@ -339,11 +358,21 @@ public class PolicyConfigValidator {
       for (Map.Entry<String, PlanConfig> pe : policy.getPlans().entrySet()) {
         String planPath = path + ".plans." + pe.getKey();
         PlanConfig p = pe.getValue();
+        Algorithm planAlgo = p.getAlgorithm() != null ? p.getAlgorithm() : defaultPolicyAlgo;
         if (p.getRequests() < 1 || p.getRequests() > 1_000_000_000L) {
           result.addError(
               "V-017",
               planPath + ".requests",
               "Plan requests must be in 1..1,000,000,000, got: " + p.getRequests());
+        }
+        if (p.getBurst() < 0) {
+          result.addError("V-017", planPath + ".burst", "Plan burst must be >= 1 when specified");
+        }
+        if (p.getBurst() > 0 && planAlgo != Algorithm.TOKEN_BUCKET && planAlgo != Algorithm.GCRA) {
+          result.addError(
+              "V-017",
+              planPath + ".burst",
+              "Plan burst is only valid for TOKEN_BUCKET and GCRA algorithms");
         }
         if (p.getWindow() == null || !WINDOW_PATTERN.matcher(p.getWindow()).matches()) {
           result.addError(
@@ -358,10 +387,11 @@ public class PolicyConfigValidator {
                     burst, w.toMillis())
                 || io.github.ezmanish.trafficcontrol.core.api.RateRule.exceedsProductBound(
                     p.getRequests(), w.toMillis())
-                || ((p.getAlgorithm() != null ? p.getAlgorithm() : policy.getAlgorithm())
-                        == Algorithm.SLIDING_WINDOW_LOG
-                    && p.getRequests() > 10000)) {
+                || (planAlgo == Algorithm.SLIDING_WINDOW_LOG && p.getRequests() > 10000)) {
               result.addError("V-017", planPath, "Plan exceeds safe algorithm bounds");
+            }
+            if (planAlgo == Algorithm.GCRA && p.getRequests() > w.toMillis() * 1000L) {
+              result.addError("V-017", planPath, "GCRA emission interval T is less than 1us");
             }
             if (w.toMillis() < 1 || w.compareTo(Duration.ofDays(7)) > 0) {
               result.addError(
@@ -377,7 +407,7 @@ public class PolicyConfigValidator {
       }
     }
 
-    // V-010, V-011, V-013: Concurrency validation
+    // V-010, V-011, V-012, V-013: Concurrency validation
     if (policy.getConcurrency() != null) {
       ConcurrencyConfig c = policy.getConcurrency();
       String cPath = path + ".concurrency";
@@ -388,7 +418,7 @@ public class PolicyConfigValidator {
       if (c.getWait() != null) {
         try {
           Duration waitDur = DurationParser.parse(c.getWait());
-          if (waitDur.toMillis() < 0 || waitDur.toSeconds() > 30) {
+          if (waitDur.isNegative() || waitDur.compareTo(Duration.ofSeconds(30)) > 0) {
             result.addError(
                 "V-013",
                 cPath + ".wait",
@@ -404,11 +434,21 @@ public class PolicyConfigValidator {
       if (c.getLeaseTtl() != null) {
         try {
           Duration ttl = DurationParser.parse(c.getLeaseTtl());
-          if (ttl.toSeconds() < 1 || ttl.toHours() > 1) {
+          if (ttl.compareTo(Duration.ofSeconds(1)) < 0 || ttl.compareTo(Duration.ofHours(1)) > 0) {
             result.addError(
                 "V-011",
                 cPath + ".lease-ttl",
                 "concurrency.lease-ttl must be between 1s and 1h, got: " + c.getLeaseTtl());
+          } else if (configuredRequestTimeout != null
+              && ttl.compareTo(configuredRequestTimeout) < 0) {
+            result.addWarning(
+                "V-012",
+                cPath + ".lease-ttl",
+                "concurrency.lease-ttl ("
+                    + c.getLeaseTtl()
+                    + ") is below configured server/async request timeout ("
+                    + configuredRequestTimeout.toMillis()
+                    + "ms)");
           }
         } catch (Exception e) {
           result.addError(
@@ -568,6 +608,181 @@ public class PolicyConfigValidator {
             "V-018",
             path + ".policy",
             "Path rule references unknown policy '" + pr.getPolicy() + "'");
+      }
+    }
+
+    // V-019: overlapping path rules of equal specificity
+    var matcher = new org.springframework.util.AntPathMatcher();
+    for (int i = 0; i < pathRules.size(); i++) {
+      for (int j = i + 1; j < pathRules.size(); j++) {
+        PathRuleConfig r1 = pathRules.get(i);
+        PathRuleConfig r2 = pathRules.get(j);
+        if (r1.getPath() == null
+            || r1.getPath().isBlank()
+            || r2.getPath() == null
+            || r2.getPath().isBlank()) {
+          continue;
+        }
+        String m1 = r1.getMethod() != null ? r1.getMethod().toUpperCase(Locale.ROOT) : "*";
+        String m2 = r2.getMethod() != null ? r2.getMethod().toUpperCase(Locale.ROOT) : "*";
+        boolean methodOverlap = "*".equals(m1) || "*".equals(m2) || m1.equals(m2);
+        if (!methodOverlap || (m1.equals(m2) && r1.getPath().equals(r2.getPath()))) {
+          continue;
+        }
+        String witness = buildOverlapWitness(r1.getPath(), r2.getPath());
+        if (witness != null
+            && hasEqualSpecificity(r1.getPath(), r2.getPath())
+            && matcher.match(r1.getPath(), witness)
+            && matcher.match(r2.getPath(), witness)) {
+          result.addWarning(
+              "V-019",
+              "rules[" + i + "]",
+              "Path rule '"
+                  + r1.getPath()
+                  + "' ("
+                  + m1
+                  + ") overlaps with equal-specificity rule '"
+                  + r2.getPath()
+                  + "' ("
+                  + m2
+                  + ")");
+        }
+      }
+    }
+  }
+
+  private static boolean hasEqualSpecificity(String p1, String p2) {
+    int[] spec1 = specificityCounts(p1);
+    int[] spec2 = specificityCounts(p2);
+    return spec1[0] == spec2[0] && spec1[1] == spec2[1] && spec1[2] == spec2[2];
+  }
+
+  private static int[] specificityCounts(String pattern) {
+    int doubleWildcards = 0;
+    int singleWildcards = 0;
+    int literals = 0;
+    for (String seg : pattern.split("/", -1)) {
+      if (seg.isEmpty()) {
+        continue;
+      }
+      if ("**".equals(seg)) {
+        doubleWildcards++;
+      } else if ("*".equals(seg)
+          || (seg.startsWith("{") && seg.endsWith("}"))
+          || seg.contains("*")
+          || seg.contains("?")) {
+        singleWildcards++;
+      } else {
+        literals++;
+      }
+    }
+    return new int[] {doubleWildcards, singleWildcards, literals};
+  }
+
+  private static String buildOverlapWitness(String p1, String p2) {
+    if (p1.equals(p2)) {
+      return p1.replace("**", "a/b").replace("*", "x").replaceAll("\\{[^/]+}", "v");
+    }
+    String[] s1 = p1.split("/", -1);
+    String[] s2 = p2.split("/", -1);
+    if (s1.length != s2.length) {
+      return null;
+    }
+    List<String> witness = new ArrayList<>(s1.length);
+    for (int i = 0; i < s1.length; i++) {
+      String a = s1[i];
+      String b = s2[i];
+      boolean wildA = "**".equals(a) || "*".equals(a) || (a.startsWith("{") && a.endsWith("}"));
+      boolean wildB = "**".equals(b) || "*".equals(b) || (b.startsWith("{") && b.endsWith("}"));
+      if (a.equals(b)) {
+        witness.add(wildA ? "x" : a);
+      } else if (!wildA && !wildB) {
+        return null;
+      } else if (wildA && !wildB) {
+        witness.add(b);
+      } else if (wildB && !wildA) {
+        witness.add(a);
+      } else {
+        witness.add("x");
+      }
+    }
+    return String.join("/", witness);
+  }
+
+  private static Duration tryParseDuration(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    try {
+      return DurationParser.parse(raw);
+    } catch (Exception ignored) {
+      return null;
+    }
+  }
+
+  private static Duration resolveConfiguredRequestTimeout(Environment environment) {
+    if (environment == null) {
+      return null;
+    }
+    Duration maxTimeout = null;
+    for (String key :
+        new String[] {"spring.mvc.async.request-timeout", "server.tomcat.connection-timeout"}) {
+      String val = environment.getProperty(key);
+      if (val == null || val.isBlank()) {
+        continue;
+      }
+      try {
+        Duration d = org.springframework.boot.convert.DurationStyle.detectAndParse(val.trim());
+        if (d.toMillis() > 0 && (maxTimeout == null || d.compareTo(maxTimeout) > 0)) {
+          maxTimeout = d;
+        }
+      } catch (Exception ignored) {
+        // Ignore unparseable Spring properties here
+      }
+    }
+    return maxTimeout;
+  }
+
+  private static void validateRedisUrl(String url, boolean cluster, ValidationResult result) {
+    String[] rawSeeds = cluster ? url.split(",", -1) : new String[] {url};
+    for (String rawSeed : rawSeeds) {
+      String seed = rawSeed.trim();
+      if (seed.isEmpty()) {
+        result.addError(
+            "V-022",
+            "trafficcontrol.redis.url",
+            "trafficcontrol.redis.url contains an empty cluster seed entry");
+        return;
+      }
+      try {
+        java.net.URI uri = java.net.URI.create(seed);
+        String scheme = uri.getScheme();
+        if (scheme == null
+            || (!"redis".equalsIgnoreCase(scheme)
+                && !"rediss".equalsIgnoreCase(scheme)
+                && !"redis-socket".equalsIgnoreCase(scheme))) {
+          result.addError(
+              "V-022",
+              "trafficcontrol.redis.url",
+              "trafficcontrol.redis.url must use redis:// or rediss:// scheme, got: '"
+                  + seed
+                  + "'");
+          return;
+        }
+        if ((!"redis-socket".equalsIgnoreCase(scheme))
+            && (uri.getHost() == null || uri.getHost().isBlank())) {
+          result.addError(
+              "V-022",
+              "trafficcontrol.redis.url",
+              "trafficcontrol.redis.url must specify a host, got: '" + seed + "'");
+          return;
+        }
+      } catch (IllegalArgumentException e) {
+        result.addError(
+            "V-022",
+            "trafficcontrol.redis.url",
+            "Invalid trafficcontrol.redis.url '" + seed + "': " + e.getMessage());
+        return;
       }
     }
   }
@@ -798,6 +1013,7 @@ public class PolicyConfigValidator {
       case "local" -> rawSegments.size() == 2 && s1 != null && LOCAL_KEYS.contains(s1);
       case "admin" -> rawSegments.size() == 2 && s1 != null && ADMIN_KEYS.contains(s1);
       case "problem" -> rawSegments.size() == 2 && s1 != null && PROBLEM_KEYS.contains(s1);
+      case "adaptive" -> rawSegments.size() == 2 && s1 != null && ADAPTIVE_GLOBAL_KEYS.contains(s1);
       case "rules" ->
           hasNumericIndex(rawSegments.get(0))
               && rawSegments.size() == 2
@@ -893,6 +1109,8 @@ public class PolicyConfigValidator {
       candidates = ADMIN_KEYS;
     } else if (segs.size() == 2 && "problem".equals(s0)) {
       candidates = PROBLEM_KEYS;
+    } else if (segs.size() == 2 && "adaptive".equals(s0)) {
+      candidates = ADAPTIVE_GLOBAL_KEYS;
     }
     if ("on-failure".equals(last)) {
       return " (did you mean 'fail-mode'?)";

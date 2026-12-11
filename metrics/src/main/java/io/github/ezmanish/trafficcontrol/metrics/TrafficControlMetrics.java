@@ -1,8 +1,10 @@
 package io.github.ezmanish.trafficcontrol.metrics;
 
+import io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignals;
 import io.github.ezmanish.trafficcontrol.core.api.Decision;
 import io.github.ezmanish.trafficcontrol.core.api.RequestContext;
 import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tag;
 import io.micrometer.core.instrument.Tags;
@@ -12,6 +14,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Micrometer metrics collector for the TrafficControl rate limiting framework (docs/11). Strictly
@@ -19,10 +24,19 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public class TrafficControlMetrics {
 
+  private static final Logger log = LoggerFactory.getLogger(TrafficControlMetrics.class);
+
   private final MeterRegistry registry;
   private final ConcurrentMap<String, Counter> requestCounters = new ConcurrentHashMap<>();
   private final ConcurrentMap<String, Counter> degradedCounters = new ConcurrentHashMap<>();
   private final ConcurrentMap<String, Timer> latencyTimers = new ConcurrentHashMap<>();
+  private final ConcurrentMap<String, AtomicReference<Double>> adaptiveFactors =
+      new ConcurrentHashMap<>();
+  private final ConcurrentMap<String, AtomicReference<Double>> adaptiveSignals =
+      new ConcurrentHashMap<>();
+  private final ConcurrentMap<String, Counter> adaptiveDecreases = new ConcurrentHashMap<>();
+  private final ConcurrentMap<String, Counter> adaptiveIncreases = new ConcurrentHashMap<>();
+  private final ConcurrentMap<String, Counter> adaptiveSignalErrors = new ConcurrentHashMap<>();
   private final AtomicLong activePolicyVersion = new AtomicLong(1L);
 
   public TrafficControlMetrics(MeterRegistry registry) {
@@ -110,6 +124,89 @@ public class TrafficControlMetrics {
 
   public void updatePolicyVersion(long version) {
     activePolicyVersion.set(version);
+  }
+
+  public void recordAdaptiveSample(String policy, AdaptiveSignals signals, double multiplier) {
+    String safePolicy = policy != null ? policy : "unknown";
+    adaptiveFactors
+        .computeIfAbsent(
+            safePolicy,
+            p -> {
+              var ref = new AtomicReference<>(multiplier);
+              Gauge.builder("trafficcontrol.adaptive.factor", ref, AtomicReference::get)
+                  .tag("policy", p)
+                  .strongReference(true)
+                  .register(registry);
+              return ref;
+            })
+        .set(multiplier);
+
+    if (signals != null) {
+      updateSignalGauge("cpu", signals.cpu());
+      updateSignalGauge("inflight_ratio", signals.inflightRatio());
+      updateSignalGauge("p95_ms", signals.p95Ms());
+      updateSignalGauge("err5xx", signals.err5xx());
+    }
+  }
+
+  public void recordAdaptiveMultiplierChange(
+      String policy, double previousMultiplier, double newMultiplier, String trigger) {
+    String safePolicy = policy != null ? policy : "unknown";
+    if (newMultiplier < previousMultiplier) {
+      adaptiveDecreases
+          .computeIfAbsent(
+              safePolicy,
+              p ->
+                  Counter.builder("trafficcontrol.adaptive.decreases")
+                      .description("Adaptive rate multiplier decreases")
+                      .tag("policy", p)
+                      .register(registry))
+          .increment();
+    } else if (newMultiplier > previousMultiplier) {
+      adaptiveIncreases
+          .computeIfAbsent(
+              safePolicy,
+              p ->
+                  Counter.builder("trafficcontrol.adaptive.increases")
+                      .description("Adaptive rate multiplier increases")
+                      .tag("policy", p)
+                      .register(registry))
+          .increment();
+    }
+    log.info(
+        "Adaptive multiplier changed for policy '{}': {} -> {} (trigger={})",
+        safePolicy,
+        previousMultiplier,
+        newMultiplier,
+        trigger != null ? trigger : "unknown");
+  }
+
+  public void recordAdaptiveSignalError(String reason) {
+    String safeReason = reason != null && !reason.isBlank() ? reason : "unknown";
+    adaptiveSignalErrors
+        .computeIfAbsent(
+            safeReason,
+            r ->
+                Counter.builder("trafficcontrol.adaptive.signal_errors")
+                    .description("Invalid or missing adaptive telemetry signals")
+                    .tag("signal", r)
+                    .register(registry))
+        .increment();
+  }
+
+  private void updateSignalGauge(String name, double value) {
+    adaptiveSignals
+        .computeIfAbsent(
+            name,
+            n -> {
+              var ref = new AtomicReference<>(value);
+              Gauge.builder("trafficcontrol.adaptive.signal", ref, AtomicReference::get)
+                  .tag("name", n)
+                  .strongReference(true)
+                  .register(registry);
+              return ref;
+            })
+        .set(value);
   }
 
   public MeterRegistry getRegistry() {

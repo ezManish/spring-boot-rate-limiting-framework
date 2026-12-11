@@ -31,4 +31,14 @@ class RedisKeyFormatterTest {
     String tag2 = concKey.substring(concKey.indexOf('{') + 1, concKey.indexOf('}'));
     assertThat(tag1).isEqualTo(tag2).hasSize(16).doesNotContain("{").doesNotContain("}");
   }
+
+  @Test
+  @DisplayName("Empty client keys produce non-empty hash tags so Redis Cluster avoids CROSSSLOT")
+  void testEmptyClientKeyHashesSafelyForClusterSlotAffinity() {
+    String ruleKey = RedisKeyFormatter.formatRuleKey("", "login", "r1");
+    String concKey = RedisKeyFormatter.formatConcurrencyKey("", "login");
+    String tag1 = ruleKey.substring(ruleKey.indexOf('{') + 1, ruleKey.indexOf('}'));
+    String tag2 = concKey.substring(concKey.indexOf('{') + 1, concKey.indexOf('}'));
+    assertThat(tag1).isEqualTo(tag2).hasSize(16).isNotEmpty();
+  }
 }

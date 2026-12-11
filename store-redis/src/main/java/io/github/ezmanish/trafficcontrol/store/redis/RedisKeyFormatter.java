@@ -31,11 +31,11 @@ public final class RedisKeyFormatter {
   }
 
   /**
-   * Ensures a caller-supplied key cannot break Redis Cluster hash-tag boundaries if it contains
-   * braces; pre-hashed hex keys pass through unchanged.
+   * Ensures a caller-supplied key cannot break Redis Cluster hash-tag boundaries if it is empty or
+   * contains braces; pre-hashed hex keys pass through unchanged.
    */
   public static String safeHashTag(String rawTag) {
-    if (rawTag.indexOf('{') < 0 && rawTag.indexOf('}') < 0) {
+    if (!rawTag.isEmpty() && rawTag.indexOf('{') < 0 && rawTag.indexOf('}') < 0) {
       return rawTag;
     }
     try {

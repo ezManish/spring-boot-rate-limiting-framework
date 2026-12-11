@@ -145,4 +145,24 @@ class RedisAdmissionIT {
       }
     }
   }
+
+  @Test
+  void costExceedingBurstFastDeniesWithoutWritingState() {
+    try (var connection = client.connect()) {
+      String ns = UUID.randomUUID().toString();
+      var store = new RedisRateLimitStore(connection.sync(), null, null, ns);
+      for (var algorithm : Algorithm.values()) {
+        var rules = List.of(new RateRule("burst2", algorithm, 2, Duration.ofSeconds(30), 2));
+        var denied = store.tryConsume("k-" + algorithm, "p", rules, 3, null, null);
+        assertThat(denied.allowed()).isFalse();
+        if (algorithm == Algorithm.TOKEN_BUCKET || algorithm == Algorithm.GCRA) {
+          assertThat(denied.remaining()).isZero();
+          assertThat(denied.retryAfterMs()).isPositive();
+        }
+        // State must remain unpolluted so a normal cost=2 request is still admitted
+        var admitted = store.tryConsume("k-" + algorithm, "p", rules, 2, null, null);
+        assertThat(admitted.allowed()).isTrue();
+      }
+    }
+  }
 }

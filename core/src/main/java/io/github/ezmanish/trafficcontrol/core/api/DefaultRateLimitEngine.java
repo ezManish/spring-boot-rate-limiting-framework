@@ -1,6 +1,7 @@
 package io.github.ezmanish.trafficcontrol.core.api;
 
 import io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveController;
+import io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveEventListener;
 import io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignalProvider;
 import io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignals;
 import io.github.ezmanish.trafficcontrol.core.spi.Clock;
@@ -39,6 +40,8 @@ public class DefaultRateLimitEngine implements RateLimitEngine {
   private final Clock clock;
   private final FailureStrategy failureStrategy;
   private final List<DecisionListener> decisionListeners;
+  private final boolean globalAdaptiveEnabled;
+  private final List<AdaptiveEventListener> adaptiveListeners;
 
   public DefaultRateLimitEngine(
       RateLimitStore store,
@@ -54,12 +57,25 @@ public class DefaultRateLimitEngine implements RateLimitEngine {
       FailureStrategy failureStrategy,
       List<DecisionListener> decisionListeners,
       AdaptiveSignalProvider signalProvider) {
+    this(store, clock, failureStrategy, decisionListeners, signalProvider, true, List.of());
+  }
+
+  public DefaultRateLimitEngine(
+      RateLimitStore store,
+      Clock clock,
+      FailureStrategy failureStrategy,
+      List<DecisionListener> decisionListeners,
+      AdaptiveSignalProvider signalProvider,
+      boolean globalAdaptiveEnabled,
+      List<AdaptiveEventListener> adaptiveListeners) {
     this.signalProvider = signalProvider;
     this.store = Objects.requireNonNull(store, "RateLimitStore cannot be null");
     this.clock = clock != null ? clock : Clock.system();
     this.failureStrategy =
         failureStrategy != null ? failureStrategy : FailureStrategy.defaultStrategy();
     this.decisionListeners = decisionListeners != null ? List.copyOf(decisionListeners) : List.of();
+    this.globalAdaptiveEnabled = globalAdaptiveEnabled;
+    this.adaptiveListeners = adaptiveListeners != null ? List.copyOf(adaptiveListeners) : List.of();
   }
 
   public DefaultRateLimitEngine(RateLimitStore store) {
@@ -134,7 +150,7 @@ public class DefaultRateLimitEngine implements RateLimitEngine {
   }
 
   private List<RateRule> adapt(Policy policy, List<RateRule> rules) {
-    if (!policy.adaptive().enabled()) return rules;
+    if (!globalAdaptiveEnabled || !policy.adaptive().enabled()) return rules;
     if (signalProvider == null)
       throw new IllegalStateException("Adaptive policy requires an AdaptiveSignalProvider");
     AdaptiveState state;
@@ -142,16 +158,19 @@ public class DefaultRateLimitEngine implements RateLimitEngine {
       state = adaptiveStates.computeIfAbsent(policy, p -> new AdaptiveState(p.adaptive()));
     }
     synchronized (state) {
+      state.controller.setFrozen(policy.adaptive().freeze());
       long now = clock.nowMillis();
       if (now >= state.nextSample) {
         state.nextSample = now + 5000;
         AdaptiveSignals signals = null;
+        boolean providerFailed = false;
         try {
           signals = signalProvider.sample(policy.name());
         } catch (RuntimeException missing) {
-          /* missing samples are neutral */
+          providerFailed = true;
         }
-        state.controller.evaluateInterval(signals, now);
+        var outcome = state.controller.evaluateIntervalAndDescribe(signals, now);
+        notifyAdaptiveListeners(policy.name(), signals, outcome, providerFailed);
       }
       if (state.controller.getMultiplier() == 1) return rules;
       return rules.stream()
@@ -164,6 +183,32 @@ public class DefaultRateLimitEngine implements RateLimitEngine {
                       r.window(),
                       state.controller.scaleBurst(r.burst())))
           .toList();
+    }
+  }
+
+  private void notifyAdaptiveListeners(
+      String policyName,
+      AdaptiveSignals signals,
+      AdaptiveController.IntervalResult outcome,
+      boolean providerFailed) {
+    if (adaptiveListeners.isEmpty()) {
+      return;
+    }
+    for (AdaptiveEventListener listener : adaptiveListeners) {
+      try {
+        if (outcome.signalError()) {
+          listener.onSignalError(
+              policyName, providerFailed ? "provider_exception" : outcome.trigger());
+        } else if (signals != null) {
+          listener.onSample(policyName, signals, outcome.newMultiplier());
+        }
+        if (Double.compare(outcome.previousMultiplier(), outcome.newMultiplier()) != 0) {
+          listener.onMultiplierChange(
+              policyName, outcome.previousMultiplier(), outcome.newMultiplier(), outcome.trigger());
+        }
+      } catch (Throwable ignored) {
+        // Telemetry listeners must never fail request admission
+      }
     }
   }
 

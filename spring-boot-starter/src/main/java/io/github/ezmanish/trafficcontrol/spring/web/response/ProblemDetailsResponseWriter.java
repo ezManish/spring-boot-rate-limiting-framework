@@ -60,9 +60,13 @@ public class ProblemDetailsResponseWriter {
           default -> "Rate limit violation.";
         };
 
+    org.springframework.http.HttpStatus resolvedStatus =
+        org.springframework.http.HttpStatus.resolve(status);
+    String title = resolvedStatus != null ? resolvedStatus.getReasonPhrase() : "Too Many Requests";
+
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("type", typeUrn);
-    body.put("title", "Too Many Requests");
+    body.put("title", title);
     body.put("status", status);
     body.put("detail", detail);
 

@@ -42,6 +42,7 @@ public class RateLimitInterceptor implements AsyncHandlerInterceptor, AutoClosea
   public static final String PERMIT_ID_ATTR = "trafficcontrol.permit.id";
   public static final String PERMIT_KEY_ATTR = "trafficcontrol.permit.key";
   public static final String PERMIT_POLICY_ATTR = "trafficcontrol.permit.policy";
+  private static final String TELEMETRY_START_ATTR = "trafficcontrol.telemetry.start";
 
   private final ScheduledThreadPoolExecutor renewals =
       new ScheduledThreadPoolExecutor(
@@ -60,6 +61,7 @@ public class RateLimitInterceptor implements AsyncHandlerInterceptor, AutoClosea
   private final RateLimitHeaderWriter headerWriter;
   private final ProblemDetailsResponseWriter problemWriter;
   private final Map<String, PlanResolver> planResolvers;
+  private final HttpAdaptiveTelemetry adaptiveTelemetry;
 
   public RateLimitInterceptor(
       TrafficControlProperties properties,
@@ -71,6 +73,30 @@ public class RateLimitInterceptor implements AsyncHandlerInterceptor, AutoClosea
       RateLimitHeaderWriter headerWriter,
       ProblemDetailsResponseWriter problemWriter,
       Map<String, PlanResolver> planResolvers) {
+    this(
+        properties,
+        policyRegistry,
+        rateLimitEngine,
+        rateLimitStore,
+        clientIpResolver,
+        keyResolverService,
+        headerWriter,
+        problemWriter,
+        planResolvers,
+        null);
+  }
+
+  public RateLimitInterceptor(
+      TrafficControlProperties properties,
+      PolicyRegistry policyRegistry,
+      RateLimitEngine rateLimitEngine,
+      RateLimitStore rateLimitStore,
+      ClientIpResolver clientIpResolver,
+      CompositeKeyResolverService keyResolverService,
+      RateLimitHeaderWriter headerWriter,
+      ProblemDetailsResponseWriter problemWriter,
+      Map<String, PlanResolver> planResolvers,
+      HttpAdaptiveTelemetry adaptiveTelemetry) {
     renewals.setRemoveOnCancelPolicy(true);
     this.properties = properties;
     this.policyRegistry = policyRegistry;
@@ -81,6 +107,7 @@ public class RateLimitInterceptor implements AsyncHandlerInterceptor, AutoClosea
     this.headerWriter = headerWriter;
     this.problemWriter = problemWriter;
     this.planResolvers = planResolvers != null ? planResolvers : Map.of();
+    this.adaptiveTelemetry = adaptiveTelemetry;
   }
 
   @Override
@@ -107,8 +134,18 @@ public class RateLimitInterceptor implements AsyncHandlerInterceptor, AutoClosea
         return true;
       }
     }
-    if (request.getDispatcherType() == DispatcherType.ASYNC
-        && Boolean.TRUE.equals(request.getAttribute("trafficcontrol.admitted"))) return true;
+    DispatcherType dispatcherType = request.getDispatcherType();
+    if (dispatcherType == DispatcherType.ASYNC
+        && Boolean.TRUE.equals(request.getAttribute("trafficcontrol.admitted"))) {
+      return true;
+    }
+    if (dispatcherType != DispatcherType.REQUEST) {
+      return true;
+    }
+    if (adaptiveTelemetry != null && request.getAttribute(TELEMETRY_START_ATTR) == null) {
+      request.setAttribute(TELEMETRY_START_ATTR, System.nanoTime());
+      adaptiveTelemetry.onRequestStart();
+    }
     String requestUri = UrlPathHelper.defaultInstance.getLookupPathForRequest(request);
     String httpMethod = request.getMethod();
 
@@ -146,6 +183,7 @@ public class RateLimitInterceptor implements AsyncHandlerInterceptor, AutoClosea
       // on-missing-key: REJECT -> 429 identity-required
       problemWriter.writeProblem(
           request, response, "identity-required", 429, null, corePolicy.name(), null);
+      completeTelemetry(request, response, null);
       return false;
     }
 
@@ -212,6 +250,7 @@ public class RateLimitInterceptor implements AsyncHandlerInterceptor, AutoClosea
 
     problemWriter.writeProblem(
         request, response, kind, status, retryAfterSec, decision.policyName(), decision.ruleId());
+    completeTelemetry(request, response, null);
     return false;
   }
 
@@ -219,24 +258,31 @@ public class RateLimitInterceptor implements AsyncHandlerInterceptor, AutoClosea
   public void afterCompletion(
       HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
     release(request);
+    completeTelemetry(request, response, ex);
   }
 
   @Override
   public void afterConcurrentHandlingStarted(
       HttpServletRequest request, HttpServletResponse response, Object handler) {
-    if (request.getAttribute(PERMIT_ID_ATTR) == null) return;
+    if (request.getAttribute(PERMIT_ID_ATTR) == null
+        && request.getAttribute(TELEMETRY_START_ATTR) == null) {
+      return;
+    }
     AsyncListener listener =
         new AsyncListener() {
           public void onComplete(AsyncEvent event) {
             release(request);
+            completeTelemetry(request, response, null);
           }
 
           public void onError(AsyncEvent event) {
             release(request);
+            completeTelemetry(request, response, event.getThrowable());
           }
 
           public void onTimeout(AsyncEvent event) {
             release(request);
+            completeTelemetry(request, response, new java.util.concurrent.TimeoutException());
           }
 
           public void onStartAsync(AsyncEvent event) {
@@ -247,6 +293,26 @@ public class RateLimitInterceptor implements AsyncHandlerInterceptor, AutoClosea
       request.getAsyncContext().addListener(listener);
     } catch (IllegalStateException completed) {
       release(request);
+      completeTelemetry(request, response, completed);
+    }
+  }
+
+  private void completeTelemetry(
+      HttpServletRequest request, HttpServletResponse response, Throwable ex) {
+    if (adaptiveTelemetry == null) {
+      return;
+    }
+    Object startObj;
+    synchronized (request) {
+      startObj = request.getAttribute(TELEMETRY_START_ATTR);
+      request.removeAttribute(TELEMETRY_START_ATTR);
+    }
+    if (startObj instanceof Long startNanos) {
+      int status = response.getStatus();
+      if (ex != null && status < 500) {
+        status = 500;
+      }
+      adaptiveTelemetry.onRequestComplete(status, System.nanoTime() - startNanos);
     }
   }
 

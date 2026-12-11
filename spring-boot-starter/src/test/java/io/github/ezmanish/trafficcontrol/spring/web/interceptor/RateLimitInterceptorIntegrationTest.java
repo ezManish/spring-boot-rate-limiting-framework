@@ -215,6 +215,48 @@ class RateLimitInterceptorIntegrationTest {
     mockMvc.perform(get("/api/concurrent")).andExpect(status().isOk());
   }
 
+  @Test
+  void errorDispatcherTypeDoesNotDoubleChargeQuota() throws Exception {
+    mockMvc
+        .perform(
+            get("/api/hello")
+                .principal(() -> "err-user")
+                .with(
+                    req -> {
+                      req.setDispatcherType(jakarta.servlet.DispatcherType.ERROR);
+                      return req;
+                    }))
+        .andExpect(status().isOk())
+        .andExpect(header().doesNotExist("X-RateLimit-Limit"));
+
+    // Original quota (2) must remain completely untouched
+    mockMvc
+        .perform(get("/api/hello").principal(() -> "err-user"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("X-RateLimit-Remaining", "1"));
+    mockMvc
+        .perform(get("/api/hello").principal(() -> "err-user"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("X-RateLimit-Remaining", "0"));
+    mockMvc
+        .perform(get("/api/hello").principal(() -> "err-user"))
+        .andExpect(status().isTooManyRequests());
+  }
+
+  @Test
+  void defaultHttpAdaptiveTelemetryTracks5xxAndLatency() {
+    var telemetry = new HttpAdaptiveTelemetry(200);
+    for (int i = 0; i < 20; i++) {
+      telemetry.onRequestStart();
+      telemetry.onRequestComplete(i < 2 ? 500 : 200, (i + 1) * 1_000_000L);
+    }
+    var signals = telemetry.sample("api");
+    org.assertj.core.api.Assertions.assertThat(signals.inflightRatio()).isZero();
+    org.assertj.core.api.Assertions.assertThat(signals.err5xx())
+        .isCloseTo(0.10, org.assertj.core.api.Assertions.within(0.001));
+    org.assertj.core.api.Assertions.assertThat(signals.p95Ms()).isGreaterThanOrEqualTo(19.0);
+  }
+
   @SpringBootApplication(scanBasePackages = "io.github.ezmanish.trafficcontrol")
   @org.springframework.context.annotation.Import({
     TestEndpoints.class,

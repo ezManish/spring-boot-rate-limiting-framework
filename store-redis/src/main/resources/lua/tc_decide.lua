@@ -68,60 +68,71 @@ for i = 1, n do
         local need = cost * window_ms
         if cost > burst then
             allowed = 0
+            remaining = 0
+            reset_at_ms = now_ms + window_ms
             retry_after_ms = window_ms
-        elseif t >= need then
-            allowed = 1
-            t = t - need
-            retry_after_ms = 0
         else
-            allowed = 0
-            retry_after_ms = math.ceil((need - t) / requests)
-        end
+            if t >= need then
+                allowed = 1
+                t = t - need
+                retry_after_ms = 0
+            else
+                allowed = 0
+                retry_after_ms = math.ceil((need - t) / requests)
+            end
 
-        remaining = math.floor(t / window_ms)
-        reset_at_ms = now_ms + math.ceil((cap - t) / requests)
-        ttl_ms = math.ceil(cap / requests) + 1000
+            remaining = math.floor(t / window_ms)
+            reset_at_ms = now_ms + math.ceil((cap - t) / requests)
+            ttl_ms = math.ceil(cap / requests) + 1000
 
-        local final_t = t
-        local final_ts = ts
-        write_fn = function()
-            redis.call('HMSET', key, 't', final_t, 'ts', final_ts)
-            redis.call('PEXPIRE', key, ttl_ms)
+            local final_t = t
+            local final_ts = ts
+            write_fn = function()
+                redis.call('HMSET', key, 't', final_t, 'ts', final_ts)
+                redis.call('PEXPIRE', key, ttl_ms)
+            end
         end
 
     elseif algo_id == 2 then
         -- GCRA (LEAKY_BUCKET)
-        local w_us = window_ms * 1000
-        local T = math.ceil(w_us / requests)
-        local tau = burst * T
-
-        local raw_tat = redis.call('GET', key)
-        local tat = now_us
-        if raw_tat then
-            tat = tonumber(raw_tat)
-        end
-
-        local tat0 = math.max(tat, now_us)
-        local new_tat = tat0 + cost * T
-
-        if new_tat - now_us <= tau then
-            allowed = 1
-            tat = new_tat
-            retry_after_ms = 0
-        else
+        if cost > burst then
             allowed = 0
-            retry_after_ms = math.ceil((new_tat - tau - now_us) / 1000)
-        end
+            remaining = 0
+            reset_at_ms = now_ms + window_ms
+            retry_after_ms = window_ms
+        else
+            local w_us = window_ms * 1000
+            local T = math.ceil(w_us / requests)
+            local tau = burst * T
 
-        local final_tat = (allowed == 1) and new_tat or tat0
-        remaining = math.max(0, math.floor((tau - (final_tat - now_us)) / T))
-        reset_at_ms = math.ceil(final_tat / 1000)
-        ttl_ms = math.ceil(math.max(final_tat - now_us, 0) / 1000) + 1000
+            local raw_tat = redis.call('GET', key)
+            local tat = now_us
+            if raw_tat then
+                tat = tonumber(raw_tat)
+            end
 
-        local to_write_tat = tat
-        write_fn = function()
-            redis.call('SET', key, to_write_tat)
-            redis.call('PEXPIRE', key, ttl_ms)
+            local tat0 = math.max(tat, now_us)
+            local new_tat = tat0 + cost * T
+
+            if new_tat - now_us <= tau then
+                allowed = 1
+                tat = new_tat
+                retry_after_ms = 0
+            else
+                allowed = 0
+                retry_after_ms = math.ceil((new_tat - tau - now_us) / 1000)
+            end
+
+            local final_tat = (allowed == 1) and new_tat or tat0
+            remaining = math.max(0, math.floor((tau - (final_tat - now_us)) / T))
+            reset_at_ms = math.ceil(final_tat / 1000)
+            ttl_ms = math.ceil(math.max(final_tat - now_us, 0) / 1000) + 1000
+
+            local to_write_tat = tat
+            write_fn = function()
+                redis.call('SET', key, to_write_tat)
+                redis.call('PEXPIRE', key, ttl_ms)
+            end
         end
 
     elseif algo_id == 3 then

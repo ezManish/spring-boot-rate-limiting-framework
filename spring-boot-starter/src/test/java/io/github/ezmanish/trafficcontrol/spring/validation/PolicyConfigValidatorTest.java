@@ -348,6 +348,96 @@ class PolicyConfigValidatorTest {
     assertThat(badSchema.getErrors()).anyMatch(e -> e.code().equals("V-024"));
   }
 
+  @Test
+  @DisplayName("V-011/V-012/V-013/V-017/V-019/V-022/V-028 and adaptive kill-switch schema keys")
+  void testRemainingValidationRulesAndBoundaryPrecision() {
+    // V-011 & V-013 boundary ms precision + V-012 timeout warning
+    MockEnvironment env = new MockEnvironment();
+    env.setProperty("spring.mvc.async.request-timeout", "30s");
+    PolicyConfig concWarn = new PolicyConfig();
+    ConcurrencyConfig cw = new ConcurrencyConfig();
+    cw.setMax(5);
+    cw.setLeaseTtl("10s");
+    cw.setWait("500ms");
+    concWarn.setConcurrency(cw);
+    properties.setPolicies(Map.of("conc", concWarn));
+    ValidationResult warnRes = validator.validate(properties, false, env);
+    assertThat(warnRes.hasErrors()).isFalse();
+    assertThat(warnRes.getWarnings()).anyMatch(w -> w.code().equals("V-012"));
+
+    cw.setLeaseTtl("3601s");
+    cw.setWait("30001ms");
+    ValidationResult boundErr = validator.validate(properties, false, env);
+    assertThat(boundErr.getErrors()).anyMatch(e -> e.code().equals("V-011"));
+    assertThat(boundErr.getErrors()).anyMatch(e -> e.code().equals("V-013"));
+
+    // V-017 plan burst on non-bucket algo
+    properties = new TrafficControlProperties();
+    PolicyConfig planBad = new PolicyConfig();
+    var plan = new TrafficControlProperties.PlanConfig();
+    plan.setAlgorithm(Algorithm.FIXED_WINDOW);
+    plan.setRequests(10);
+    plan.setWindow("1m");
+    plan.setBurst(20);
+    planBad.setPlans(Map.of("pro", plan));
+    properties.setPolicies(Map.of("plan-bad", planBad));
+    assertThat(validator.validate(properties).getErrors()).anyMatch(e -> e.code().equals("V-017"));
+
+    // V-019 overlapping equal-specificity path rules warning (distinct patterns)
+    properties = new TrafficControlProperties();
+    PolicyConfig p = new PolicyConfig();
+    p.getRules().add(createRule("r1", 5, "1m"));
+    properties.setPolicies(Map.of("p1", p));
+    PathRuleConfig pr1 = new PathRuleConfig();
+    pr1.setPath("/api/*/items");
+    pr1.setMethod("GET");
+    pr1.setPolicy("p1");
+    PathRuleConfig pr2 = new PathRuleConfig();
+    pr2.setPath("/api/v1/*");
+    pr2.setMethod("GET");
+    pr2.setPolicy("p1");
+    properties.setRules(List.of(pr1, pr2));
+    ValidationResult v019 = validator.validate(properties);
+    assertThat(v019.hasErrors()).isFalse();
+    assertThat(v019.getWarnings()).anyMatch(w -> w.code().equals("V-019"));
+
+    // V-028 normalized duplicate rules (1m vs 60s and implicit default algorithm)
+    properties = new TrafficControlProperties();
+    PolicyConfig dupNorm = new PolicyConfig();
+    dupNorm.getRules().add(createRule("r1", 10, "1m"));
+    RuleConfig explicitTb = createRule("r2", 10, "60s");
+    explicitTb.setAlgorithm(Algorithm.TOKEN_BUCKET);
+    dupNorm.getRules().add(explicitTb);
+    properties.setPolicies(Map.of("dup-norm", dupNorm));
+    assertThat(validator.validate(properties).getWarnings())
+        .anyMatch(w -> w.code().equals("V-028"));
+
+    // V-022 malformed cluster seed URL
+    properties = new TrafficControlProperties();
+    properties.setStore("redis");
+    properties.getRedis().setCluster(true);
+    properties.getRedis().setUrl("redis://localhost:7000, ");
+    properties.getRedis().setNamespace("ns");
+    assertThat(validator.validate(properties).getErrors()).anyMatch(e -> e.code().equals("V-022"));
+
+    // Global adaptive.enabled and adaptive.freeze allowed under strict V-024
+    MockEnvironment adaptEnv = new MockEnvironment();
+    adaptEnv.setProperty("trafficcontrol.adaptive.enabled", "false");
+    adaptEnv.setProperty("trafficcontrol.policies.ap.key", "IP");
+    adaptEnv.setProperty("trafficcontrol.policies.ap.adaptive.enabled", "true");
+    adaptEnv.setProperty("trafficcontrol.policies.ap.adaptive.freeze", "true");
+    adaptEnv.setProperty("trafficcontrol.policies.ap.adaptive.target-p95", "100ms");
+    adaptEnv.setProperty("trafficcontrol.policies.ap.rules[0].requests", "10");
+    adaptEnv.setProperty("trafficcontrol.policies.ap.rules[0].window", "1m");
+    properties = new TrafficControlProperties();
+    PolicyConfig ap = new PolicyConfig();
+    ap.getAdaptive().setEnabled(true);
+    ap.getAdaptive().setFreeze(true);
+    ap.getRules().add(createRule("r1", 10, "1m"));
+    properties.setPolicies(Map.of("ap", ap));
+    assertThat(validator.validate(properties, false, adaptEnv).hasErrors()).isFalse();
+  }
+
   private RuleConfig createRule(String id, long requests, String window) {
     RuleConfig r = new RuleConfig();
     r.setId(id);

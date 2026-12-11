@@ -28,20 +28,40 @@ public class AdaptiveController {
     this(0.25, targetP95Ms, true);
   }
 
+  public record IntervalResult(
+      double previousMultiplier, double newMultiplier, String trigger, boolean signalError) {}
+
   /** Evaluates telemetry signals for the sampling interval (T = 5s). */
   public synchronized void evaluateInterval(AdaptiveSignals signals, long nowMs) {
-    if (!enabled.get() || frozen.get() || signals == null || signals.hasInvalidSignals()) {
+    evaluateIntervalAndDescribe(signals, nowMs);
+  }
+
+  /** Evaluates telemetry signals and returns transition metadata for observability. */
+  public synchronized IntervalResult evaluateIntervalAndDescribe(
+      AdaptiveSignals signals, long nowMs) {
+    double prev = multiplier;
+    if (!enabled.get() || frozen.get()) {
       consecutiveOverloaded = 0;
       consecutiveHealthy = 0;
-      return;
+      return new IntervalResult(prev, prev, null, false);
+    }
+    if (signals == null) {
+      consecutiveOverloaded = 0;
+      consecutiveHealthy = 0;
+      return new IntervalResult(prev, prev, "missing", true);
+    }
+    if (signals.hasInvalidSignals()) {
+      consecutiveOverloaded = 0;
+      consecutiveHealthy = 0;
+      return new IntervalResult(prev, prev, "invalid", true);
     }
 
     // 1. Overload definition: any signal crosses critical threshold
-    boolean isOverloaded =
-        signals.cpu() > 0.85
-            || signals.inflightRatio() > 0.80
-            || signals.p95Ms() > targetP95Ms
-            || signals.err5xx() > 0.05;
+    boolean cpuOver = signals.cpu() > 0.85;
+    boolean inflightOver = signals.inflightRatio() > 0.80;
+    boolean p95Over = signals.p95Ms() > targetP95Ms;
+    boolean errOver = signals.err5xx() > 0.05;
+    boolean isOverloaded = cpuOver || inflightOver || p95Over || errOver;
 
     // 2. Healthy definition: all signals strictly within healthy bounds
     boolean isHealthy =
@@ -50,6 +70,7 @@ public class AdaptiveController {
             && signals.p95Ms() < 0.8 * targetP95Ms
             && signals.err5xx() < 0.01;
 
+    String trigger = null;
     if (isOverloaded) {
       consecutiveOverloaded++;
       consecutiveHealthy = 0;
@@ -58,6 +79,10 @@ public class AdaptiveController {
       if (consecutiveOverloaded >= 2 && nowMs >= cooldownUntilMs) {
         multiplier = Math.max(minMultiplier, multiplier * 0.7);
         cooldownUntilMs = nowMs + 15_000L; // 15s cooldown
+        if (p95Over) trigger = "p95_ms";
+        else if (errOver) trigger = "err5xx";
+        else if (cpuOver) trigger = "cpu";
+        else if (inflightOver) trigger = "inflight_ratio";
       }
     } else if (isHealthy) {
       consecutiveHealthy++;
@@ -67,12 +92,14 @@ public class AdaptiveController {
       if (consecutiveHealthy >= 6) {
         multiplier = Math.min(1.0, multiplier + 0.05);
         consecutiveHealthy = 0;
+        trigger = "healthy";
       }
     } else {
       // Neutral interval
       consecutiveOverloaded = 0;
       consecutiveHealthy = 0;
     }
+    return new IntervalResult(prev, multiplier, trigger, false);
   }
 
   public long scaleRequests(long requests) {

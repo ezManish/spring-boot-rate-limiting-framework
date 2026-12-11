@@ -50,6 +50,70 @@ class DefaultRateLimitEngineTest {
   }
 
   @Test
+  void globalAdaptiveKillSwitchAndFreezeHaltAdaptiveScaling() {
+    var store = mock(RateLimitStore.class);
+    when(store.tryConsume(anyString(), anyString(), any(), anyLong(), any(), anyString()))
+        .thenAnswer(
+            call -> {
+              List<RateRule> rules = call.getArgument(2);
+              return StoreResult.allow(1, 0, rules.getFirst().requests(), 0, null);
+            });
+    var clock = new FakeClock();
+    var overloadedSignals =
+        (io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignalProvider)
+            name ->
+                new io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignals(
+                    0.95, 0.90, 500, 0.1);
+
+    // Global kill switch off -> never scales
+    var disabledEngine =
+        new DefaultRateLimitEngine(
+            store, clock, null, List.of(), overloadedSignals, false, List.of());
+    var policy =
+        Policy.builder("adaptive-kill")
+            .rules(List.of(RateRule.of(100, Duration.ofSeconds(1))))
+            .adaptive(new AdaptiveConfig(true, 0.25, Duration.ofMillis(100), false))
+            .build();
+    disabledEngine.evaluate(RequestContext.of("u", "adaptive-kill"), policy);
+    clock.advance(5000);
+    assertThat(disabledEngine.evaluate(RequestContext.of("u", "adaptive-kill"), policy).limit())
+        .isEqualTo(100);
+
+    // Freeze enabled + listener notification verification
+    var frozenPolicy =
+        Policy.builder("adaptive-freeze")
+            .rules(List.of(RateRule.of(100, Duration.ofSeconds(1))))
+            .adaptive(new AdaptiveConfig(true, 0.25, Duration.ofMillis(100), true))
+            .build();
+    var listenerErrors = new java.util.concurrent.atomic.AtomicInteger();
+    var badSignals =
+        (io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignalProvider)
+            name ->
+                new io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignals(
+                    Double.NaN, 0.0, 0.0, 0.0);
+    var errEngine =
+        new DefaultRateLimitEngine(
+            store,
+            clock,
+            null,
+            List.of(),
+            badSignals,
+            true,
+            List.of(
+                new io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveEventListener() {
+                  @Override
+                  public void onSignalError(String policyName, String reason) {
+                    listenerErrors.incrementAndGet();
+                  }
+                }));
+    errEngine.evaluate(RequestContext.of("u", "adaptive-kill"), policy);
+    clock.advance(5000);
+    assertThat(errEngine.evaluate(RequestContext.of("u", "adaptive-freeze"), frozenPolicy).limit())
+        .isEqualTo(100);
+    assertThat(listenerErrors.get()).isEqualTo(1);
+  }
+
+  @Test
   void waitingRetriesOnlyConcurrencyDenials() {
     var store = mock(RateLimitStore.class);
     when(store.tryConsume(anyString(), anyString(), any(), anyLong(), any(), anyString()))

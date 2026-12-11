@@ -124,3 +124,9 @@ jobs:
         env:
           TC_DISPOSABLE_CLUSTER_URL: redis://127.0.0.1:7000
         run: mvn -B verify -pl spring-boot-starter -am -Pintegration -Dit.test=RedisClusterVerification -Dfailsafe.failIfNoSpecifiedTests=false
+      - name: Clean up disposable cluster containers
+        if: always()
+        run: |
+          for port in {7000..7005}; do
+            docker rm -f "tc-$port" >/dev/null 2>&1 || true
+          done

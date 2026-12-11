@@ -68,4 +68,20 @@ class RateLimitHeaderWriterTest {
     assertThat(response.getHeader("X-RateLimit-Remaining")).isNull();
     assertThat(response.getHeader("RateLimit-Limit")).isNull();
   }
+
+  @Test
+  @DisplayName("IETF RateLimit-Reset uses injected Clock")
+  void testInjectedClockDrivesResetDelta() {
+    var fakeClock = new io.github.ezmanish.trafficcontrol.core.spi.FakeClock(100_000L);
+    var clockWriter = new RateLimitHeaderWriter(fakeClock);
+    HeadersConfig config = new HeadersConfig();
+    config.setEnabled(true);
+    config.setStyle("IETF");
+
+    Decision decision = Decision.allow(10, 5, Instant.ofEpochMilli(115_000L), "api", "r1", null);
+    MockHttpServletResponse response = new MockHttpServletResponse();
+    clockWriter.writeHeaders(response, decision, config);
+
+    assertThat(response.getHeader("RateLimit-Reset")).isEqualTo("15");
+  }
 }
