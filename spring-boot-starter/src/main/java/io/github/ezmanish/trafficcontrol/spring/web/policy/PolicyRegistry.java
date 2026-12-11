@@ -34,16 +34,47 @@ public class PolicyRegistry {
   private final Map<Class<?>, CompiledPolicy> classCache = new ConcurrentHashMap<>();
   private final FailMode globalFailMode;
   private final AntPathMatcher pathMatcher = new AntPathMatcher();
+  private volatile RuntimeException initialCompileFailure;
 
   public PolicyRegistry(TrafficControlProperties properties) {
+    this(properties, false);
+  }
+
+  private PolicyRegistry(TrafficControlProperties properties, boolean deferInvalidInitialCompile) {
     this.globalFailMode =
         properties.getFailMode() != null ? properties.getFailMode() : FailMode.FAIL_OPEN;
     Map<String, PolicyConfig> rawPolicies =
         properties.getPolicies() != null ? properties.getPolicies() : Map.of();
     List<PathRuleConfig> rules = properties.getRules() != null ? properties.getRules() : List.of();
 
-    PolicySnapshot initial = compileSnapshot(1L, "startup", rawPolicies, rules);
+    PolicySnapshot initial;
+    try {
+      initial = compileSnapshot(1L, "startup", rawPolicies, rules);
+    } catch (RuntimeException ex) {
+      if (!deferInvalidInitialCompile) {
+        throw ex;
+      }
+      // Defer failure so startup validator reports structured V-* diagnostics instead of bean
+      // errors.
+      this.initialCompileFailure = ex;
+      initial =
+          new PolicySnapshot(1L, "deferred", Instant.now(), "system", Map.of(), rules, Map.of());
+    }
     this.snapshotRef = new AtomicReference<>(initial);
+  }
+
+  /**
+   * Creates a PolicyRegistry for Spring Boot auto-configuration, deferring invalid-rule compilation
+   * errors so startup validation produces structured V-* diagnostics.
+   */
+  public static PolicyRegistry forStartup(TrafficControlProperties properties) {
+    return new PolicyRegistry(properties, true);
+  }
+
+  public void ensureInitialSnapshotCompiled() {
+    if (initialCompileFailure != null) {
+      throw initialCompileFailure;
+    }
   }
 
   private boolean adaptiveAvailable = true;
@@ -116,7 +147,12 @@ public class PolicyRegistry {
    */
   public boolean updateSnapshot(PolicySnapshot newSnapshot) {
     Objects.requireNonNull(newSnapshot, "newSnapshot cannot be null");
-    if (!referencesValid(newSnapshot)) return false;
+    if (!referencesValid(newSnapshot)) {
+      log.warn(
+          "Ignored policy update version {} because referenced policies, plan resolvers, or adaptive signal providers are unavailable",
+          newSnapshot.version());
+      return false;
+    }
     while (true) {
       PolicySnapshot current = snapshotRef.get();
       if (newSnapshot.version() <= current.version()) {

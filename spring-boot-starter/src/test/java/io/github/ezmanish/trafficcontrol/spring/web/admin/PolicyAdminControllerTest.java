@@ -36,17 +36,29 @@ class PolicyAdminControllerTest {
   }
 
   @Test
-  void sameEtagCommitsOneRevisionAndOneAuditEntry() throws Exception {
+  void identicalPutReturns200WithVersionUnchanged() {
     var initial = registry.getSnapshot();
+    ResponseEntity<?> response =
+        controller.putPolicy("api", initial.rawConfigs().get("api"), "1", principal);
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(response.getHeaders().getFirst(HttpHeaders.ETAG)).isEqualTo("\"1\"");
+    assertThat(registry.getSnapshot().version()).isEqualTo(1L);
+    assertThat(auditLog.getEntries(10)).isEmpty();
+  }
+
+  @Test
+  void sameEtagCommitsOneRevisionAndOneAuditEntry() throws Exception {
+    var updated = new PolicyConfig();
+    var rule = new RuleConfig();
+    rule.setRequests(100);
+    rule.setWindow("1m");
+    updated.setRules(List.of(rule));
     var start = new java.util.concurrent.CountDownLatch(1);
     try (var workers = java.util.concurrent.Executors.newFixedThreadPool(2)) {
       java.util.concurrent.Callable<Integer> update =
           () -> {
             start.await();
-            return controller
-                .putPolicy("api", initial.rawConfigs().get("api"), "1", principal)
-                .getStatusCode()
-                .value();
+            return controller.putPolicy("api", updated, "1", principal).getStatusCode().value();
           };
       var left = workers.submit(update);
       var right = workers.submit(update);

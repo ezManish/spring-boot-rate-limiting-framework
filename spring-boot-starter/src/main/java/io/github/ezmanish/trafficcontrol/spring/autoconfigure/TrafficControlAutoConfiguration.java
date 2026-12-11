@@ -48,6 +48,63 @@ public class TrafficControlAutoConfiguration {
 
   private static final Logger log = LoggerFactory.getLogger(TrafficControlAutoConfiguration.class);
 
+  private static final class AlgorithmStringConverter
+      implements org.springframework.core.convert.converter.Converter<
+          String, io.github.ezmanish.trafficcontrol.core.api.Algorithm> {
+    @Override
+    public io.github.ezmanish.trafficcontrol.core.api.Algorithm convert(String source) {
+      if (source == null || source.isBlank()) {
+        return null;
+      }
+      return io.github.ezmanish.trafficcontrol.core.api.Algorithm.fromString(source);
+    }
+  }
+
+  /**
+   * Jackson module supporting {@link io.github.ezmanish.trafficcontrol.core.api.Algorithm} aliases
+   * such as {@code LEAKY_BUCKET}.
+   */
+  public static com.fasterxml.jackson.databind.Module algorithmJacksonModule() {
+    var module = new com.fasterxml.jackson.databind.module.SimpleModule("trafficcontrol-algorithm");
+    module.addDeserializer(
+        io.github.ezmanish.trafficcontrol.core.api.Algorithm.class,
+        new com.fasterxml.jackson.databind.JsonDeserializer<>() {
+          @Override
+          public io.github.ezmanish.trafficcontrol.core.api.Algorithm deserialize(
+              com.fasterxml.jackson.core.JsonParser p,
+              com.fasterxml.jackson.databind.DeserializationContext ctxt)
+              throws java.io.IOException {
+            String value = p.getValueAsString();
+            if (value == null || value.isBlank()) {
+              return null;
+            }
+            try {
+              return io.github.ezmanish.trafficcontrol.core.api.Algorithm.fromString(value);
+            } catch (IllegalArgumentException e) {
+              throw ctxt.weirdStringException(
+                  value,
+                  io.github.ezmanish.trafficcontrol.core.api.Algorithm.class,
+                  e.getMessage());
+            }
+          }
+        });
+    return module;
+  }
+
+  @Bean
+  @org.springframework.boot.context.properties.ConfigurationPropertiesBinding
+  public static org.springframework.core.convert.converter.Converter<
+          String, io.github.ezmanish.trafficcontrol.core.api.Algorithm>
+      trafficControlAlgorithmConverter() {
+    return new AlgorithmStringConverter();
+  }
+
+  @Bean
+  @ConditionalOnClass(name = "com.fasterxml.jackson.databind.module.SimpleModule")
+  public static com.fasterxml.jackson.databind.Module trafficControlAlgorithmModule() {
+    return algorithmJacksonModule();
+  }
+
   @Bean
   @ConditionalOnMissingBean
   public Clock trafficControlClock() {
@@ -405,7 +462,7 @@ public class TrafficControlAutoConfiguration {
           properties.getRedis().requireNamespace());
     }
 
-    @Bean(initMethod = "start", destroyMethod = "stop")
+    @Bean
     @ConditionalOnMissingBean
     public io.github.ezmanish.trafficcontrol.spring.web.policy.update.PolicyPollScheduler
         redisPolicyPollScheduler(
@@ -423,12 +480,6 @@ public class TrafficControlAutoConfiguration {
                   validator,
                   objectMapper.orElse(null),
                   properties.getRedis().requireNamespace());
-      subscriber.ensureSubscribed(transport.notifications());
-      if (!subscriber.isSubscribed()) {
-        LoggerFactory.getLogger(RedisStoreConfiguration.class)
-            .warn(
-                "Could not connect to Redis Pub/Sub for live policy updates (relying on poller and will retry)");
-      }
       java.time.Duration interval =
           properties.getAdmin() != null && properties.getAdmin().getPollInterval() != null
               ? properties.getAdmin().getPollInterval()
@@ -577,7 +628,13 @@ public class TrafficControlAutoConfiguration {
   @Bean
   @ConditionalOnMissingBean
   public ClientIpResolver trafficControlClientIpResolver(TrafficControlProperties properties) {
-    return new ClientIpResolver(properties.getTrustedProxies());
+    List<String> validCidrs =
+        properties.getTrustedProxies() == null
+            ? List.of()
+            : properties.getTrustedProxies().stream()
+                .filter(io.github.ezmanish.trafficcontrol.spring.web.proxy.CidrMatcher::isValidCidr)
+                .toList();
+    return new ClientIpResolver(validCidrs);
   }
 
   @Bean
@@ -590,7 +647,7 @@ public class TrafficControlAutoConfiguration {
   @Bean
   @ConditionalOnMissingBean
   public PolicyRegistry trafficControlPolicyRegistry(TrafficControlProperties properties) {
-    return new PolicyRegistry(properties);
+    return PolicyRegistry.forStartup(properties);
   }
 
   @Bean
@@ -667,17 +724,8 @@ public class TrafficControlAutoConfiguration {
       ValidationResult result =
           validator.validate(properties, hasSecurity, applicationContext.getEnvironment());
 
-      applicationContext
-          .getBean(PolicyRegistry.class)
-          .setAdaptiveAvailable(
-              !applicationContext
-                  .getBeansOfType(
-                      io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignalProvider.class)
-                  .isEmpty());
-      applicationContext
-          .getBean(PolicyRegistry.class)
-          .setAvailablePlanResolvers(
-              applicationContext.getBeansOfType(PlanResolver.class).keySet());
+      PolicyRegistry registry = applicationContext.getBean(PolicyRegistry.class);
+      List<HandlerMethod> discoveredHandlers = new java.util.ArrayList<>();
       // Scan handler mappings for annotations
       try {
         for (RequestMappingHandlerMapping mapping :
@@ -685,7 +733,7 @@ public class TrafficControlAutoConfiguration {
           Map<org.springframework.web.servlet.mvc.method.RequestMappingInfo, HandlerMethod>
               handlerMethods = mapping.getHandlerMethods();
           for (HandlerMethod hm : handlerMethods.values()) {
-            applicationContext.getBean(PolicyRegistry.class).registerReferences(hm);
+            discoveredHandlers.add(hm);
             validator.validateClass(hm.getBeanType(), properties.getPolicies(), result);
             validator.validateMethod(
                 hm.getMethod(), hm.getBeanType(), properties.getPolicies(), result);
@@ -703,6 +751,18 @@ public class TrafficControlAutoConfiguration {
       if (result.hasErrors()) {
         throw new InvalidConfigurationException(result);
       }
+
+      registry.ensureInitialSnapshotCompiled();
+      for (HandlerMethod hm : discoveredHandlers) {
+        registry.registerReferences(hm);
+      }
+      registry.setAdaptiveAvailable(
+          !applicationContext
+              .getBeansOfType(
+                  io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignalProvider.class)
+              .isEmpty());
+      registry.setAvailablePlanResolvers(
+          applicationContext.getBeansOfType(PlanResolver.class).keySet());
     };
   }
 }

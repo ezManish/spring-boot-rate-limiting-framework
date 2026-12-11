@@ -103,6 +103,9 @@ public class RateLimitInterceptor implements AsyncHandlerInterceptor, AutoClosea
         response.sendError(403);
         return false;
       }
+      if (rateLimitEngine == null || keyResolverService == null) {
+        return true;
+      }
     }
     if (request.getDispatcherType() == DispatcherType.ASYNC
         && Boolean.TRUE.equals(request.getAttribute("trafficcontrol.admitted"))) return true;

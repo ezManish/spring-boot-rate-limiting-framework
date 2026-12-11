@@ -256,4 +256,86 @@ class SecurityVerificationTest {
     // Null safely maps to consistent bounded hash "anon"
     assertThat(KeyHashUtil.hash(null)).isEqualTo("anon");
   }
+
+  @Test
+  @DisplayName("SEC-06: Admin API enforces 60 requests/min rate limit per authenticated actor")
+  void sec06_adminEndpointEnforces60RequestsPerMinutePerActor() throws Exception {
+    var props = new TrafficControlProperties();
+    var registry = new PolicyRegistry(props);
+    var audit = new PolicyAuditLog();
+    var admin =
+        new PolicyAdminController(
+            registry, new PolicyConfigValidator(), audit, Optional.empty(), null);
+    var store = new io.github.ezmanish.trafficcontrol.store.local.LocalRateLimitStore();
+    var interceptor =
+        new io.github.ezmanish.trafficcontrol.spring.web.interceptor.RateLimitInterceptor(
+            props,
+            registry,
+            new io.github.ezmanish.trafficcontrol.core.api.DefaultRateLimitEngine(store),
+            store,
+            new ClientIpResolver(List.of()),
+            new CompositeKeyResolverService(),
+            new io.github.ezmanish.trafficcontrol.spring.web.response.RateLimitHeaderWriter(),
+            new io.github.ezmanish.trafficcontrol.spring.web.response
+                .ProblemDetailsResponseWriter(),
+            Map.of());
+    var roles =
+        new org.springframework.security.web.servletapi.SecurityContextHolderAwareRequestFilter();
+    roles.afterPropertiesSet();
+    var chain =
+        new org.springframework.security.web.FilterChainProxy(
+            new org.springframework.security.web.DefaultSecurityFilterChain(
+                org.springframework.security.web.util.matcher.AnyRequestMatcher.INSTANCE, roles));
+    var mvc =
+        org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(admin)
+            .addPlaceholderValue("trafficcontrol.admin.base-path", "/trafficcontrol/admin")
+            .addInterceptors(interceptor)
+            .addFilters(chain)
+            .build();
+    var authAlice =
+        new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+            "alice",
+            "",
+            List.of(
+                new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                    "ROLE_TRAFFICCONTROL_ADMIN")));
+    var authBob =
+        new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+            "bob",
+            "",
+            List.of(
+                new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                    "ROLE_TRAFFICCONTROL_ADMIN")));
+    try {
+      for (int i = 0; i < 60; i++) {
+        org.springframework.security.core.context.SecurityContextHolder.getContext()
+            .setAuthentication(authAlice);
+        mvc.perform(
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                    "/trafficcontrol/admin/policies"))
+            .andExpect(
+                org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+      }
+      org.springframework.security.core.context.SecurityContextHolder.getContext()
+          .setAuthentication(authAlice);
+      mvc.perform(
+              org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                  "/trafficcontrol/admin/policies"))
+          .andExpect(
+              org.springframework.test.web.servlet.result.MockMvcResultMatchers.status()
+                  .isTooManyRequests());
+
+      // Distinct admin actor gets an independent 60/min quota
+      org.springframework.security.core.context.SecurityContextHolder.getContext()
+          .setAuthentication(authBob);
+      mvc.perform(
+              org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                  "/trafficcontrol/admin/policies"))
+          .andExpect(
+              org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+    } finally {
+      org.springframework.security.core.context.SecurityContextHolder.clearContext();
+      interceptor.close();
+    }
+  }
 }

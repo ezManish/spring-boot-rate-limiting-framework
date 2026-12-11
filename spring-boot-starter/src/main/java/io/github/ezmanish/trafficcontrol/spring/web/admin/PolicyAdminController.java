@@ -1,6 +1,9 @@
 package io.github.ezmanish.trafficcontrol.spring.web.admin;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.ezmanish.trafficcontrol.core.api.Algorithm;
+import io.github.ezmanish.trafficcontrol.core.api.RateLimitKey;
+import io.github.ezmanish.trafficcontrol.spring.annotation.RateLimit;
 import io.github.ezmanish.trafficcontrol.spring.autoconfigure.TrafficControlProperties;
 import io.github.ezmanish.trafficcontrol.spring.autoconfigure.TrafficControlProperties.PathRuleConfig;
 import io.github.ezmanish.trafficcontrol.spring.autoconfigure.TrafficControlProperties.PolicyConfig;
@@ -29,6 +32,11 @@ import org.springframework.web.bind.annotation.*;
     havingValue = "true")
 @RestController
 @RequestMapping("${trafficcontrol.admin.base-path:/trafficcontrol/admin}")
+@RateLimit(
+    requests = 60,
+    window = "1m",
+    key = RateLimitKey.USER,
+    algorithm = Algorithm.SLIDING_WINDOW_LOG)
 public class PolicyAdminController {
 
   private final PolicyRegistry policyRegistry;
@@ -62,7 +70,11 @@ public class PolicyAdminController {
     this.sharedHistory =
         this.broadcaster.filter(PolicyHistory.class::isInstance).map(PolicyHistory.class::cast);
     this.objectMapper =
-        (objectMapper != null ? objectMapper.copy() : new ObjectMapper()).findAndRegisterModules();
+        (objectMapper != null ? objectMapper.copy() : new ObjectMapper())
+            .findAndRegisterModules()
+            .registerModule(
+                io.github.ezmanish.trafficcontrol.spring.autoconfigure
+                    .TrafficControlAutoConfiguration.algorithmJacksonModule());
     this.preOperationSync = preOperationSync != null ? preOperationSync : Optional.empty();
 
     // Retain initial startup snapshot
@@ -171,6 +183,22 @@ public class PolicyAdminController {
     long nextVersion = current.version() + 1;
     PolicySnapshot nextSnapshot =
         policyRegistry.compileSnapshot(nextVersion, actor, candidatePolicies, current.pathRules());
+
+    // 3a. Identical content -> 200 OK with version unchanged (05_API_SPECIFICATION.md §5)
+    if (!isNew) {
+      var existingCompiled = current.namedPolicies().get(name);
+      var candidateCompiled = nextSnapshot.namedPolicies().get(name);
+      if (Objects.equals(existingCompiled, candidateCompiled)) {
+        Map<String, Object> unchangedMeta = new LinkedHashMap<>();
+        unchangedMeta.put("version", current.version());
+        unchangedMeta.put("checksum", current.checksum());
+        unchangedMeta.put("updatedAt", current.updatedAt().toString());
+        unchangedMeta.put("updatedBy", current.updatedBy());
+        return ResponseEntity.ok()
+            .header(HttpHeaders.ETAG, "\"" + current.version() + "\"")
+            .body(unchangedMeta);
+      }
+    }
 
     // 4. Retain snapshot & record audit
 

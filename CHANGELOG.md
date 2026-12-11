@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0-beta.4] - 2026-12-12
+
+### Added
+- Built-in `@RateLimit(requests = 60, window = "1m", key = RateLimitKey.USER, algorithm = Algorithm.SLIDING_WINDOW_LOG)` enforcement on `PolicyAdminController` per authenticated admin actor for strict 60/min bursts (skipping when test-only interceptor instances omit `RateLimitEngine`).
+- `@ConfigurationPropertiesBinding` converter and Jackson module (`algorithmJacksonModule`) so `"LEAKY_BUCKET"` deserializes cleanly to `Algorithm.GCRA` in both YAML configuration and Admin JSON payloads.
+- Full-feature alpha test matrix (`FullFeatureAuditTest` + Spring Security/OAuth2 test harness) and BOM consumption showcase in `alpha-test/`.
+
+### Fixed
+- Deferred compilation failures in `PolicyRegistry.forStartup` and filtered invalid CIDRs in `trafficControlClientIpResolver` so `V-004`, `V-006`, `V-007`, `V-009`, `V-023`, and `V-025` report clean `[V-*]` `InvalidConfigurationException` diagnostics via `TrafficControlFailureAnalyzer` instead of failing inside `@Bean` creation.
+- Validated `PolicyConfigValidator` (including `V-018` path rules) before invoking `PolicyRegistry.setAvailablePlanResolvers` / `setAdaptiveAvailable` so `V-018` errors are never masked by `V-020`.
+- Added validation check for `adaptive.target-p95` duration syntax and negative `burst` bounds (`V-023` / `V-007`).
+- Updated `PolicyAdminController.putPolicy` so identical policy updates return `200 OK` without incrementing snapshot version or writing duplicate audit records.
+- Implemented `SmartLifecycle` on `PolicyPollScheduler` (starting polling and Pub/Sub subscription strictly after `SmartInitializingSingleton` validation and bean registration complete) and logged ignored incompatible remote revisions in `PolicyRegistry.updateSnapshot`.
+
 ## [0.1.0-beta.3] - 2026-12-12
 
 ### Added

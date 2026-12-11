@@ -6,6 +6,7 @@ import io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignalProvider;
 import io.github.ezmanish.trafficcontrol.spring.autoconfigure.TrafficControlAutoConfiguration;
 import io.github.ezmanish.trafficcontrol.spring.validation.InvalidConfigurationException;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -14,11 +15,17 @@ import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.*;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @SpringBootTest(
-    classes = {AlphaTestApplication.class, ContextPathAndAdminAuditTest.PrefixController.class},
+    classes = {
+      AlphaTestApplication.class,
+      ContextPathAndAdminAuditTest.PrefixController.class,
+      TestSecurityConfig.PermitAll.class
+    },
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
       "server.servlet.context-path=/v1",
@@ -31,6 +38,14 @@ import org.springframework.web.bind.annotation.RestController;
       "trafficcontrol.rules[0].policy=prefixed"
     })
 class ContextPathAndAdminAuditTest {
+
+    private static final String REDIS_NS =
+        "audit-ctx-" + UUID.randomUUID().toString().substring(0, 8);
+
+    @DynamicPropertySource
+    static void isolateRedisNamespace(DynamicPropertyRegistry registry) {
+        registry.add("trafficcontrol.redis.namespace", () -> REDIS_NS);
+    }
 
     @Autowired TestRestTemplate rest;
 
@@ -66,6 +81,7 @@ class ContextPathAndAdminAuditTest {
         new WebApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(TrafficControlAutoConfiguration.class))
             .withPropertyValues(
+                "trafficcontrol.store=local",
                 "trafficcontrol.policies.adapt.key=IP",
                 "trafficcontrol.policies.adapt.adaptive.enabled=true",
                 "trafficcontrol.policies.adapt.rules[0].requests=5",

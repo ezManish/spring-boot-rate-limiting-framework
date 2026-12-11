@@ -53,7 +53,11 @@ public class RedisPolicyUpdateSubscriber implements RedisPubSubListener<String, 
     this.commands = commands;
     this.validator = validator == null ? new PolicyConfigValidator() : validator;
     this.objectMapper =
-        (mapper == null ? new ObjectMapper() : mapper.copy()).findAndRegisterModules();
+        (mapper == null ? new ObjectMapper() : mapper.copy())
+            .findAndRegisterModules()
+            .registerModule(
+                io.github.ezmanish.trafficcontrol.spring.autoconfigure
+                    .TrafficControlAutoConfiguration.algorithmJacksonModule());
     this.key = RedisPolicyUpdateBroadcaster.key(namespace);
   }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Standalone Alpha-Test Runner for TrafficControl 0.1.0-beta.3
+# Standalone Alpha-Test Runner for TrafficControl 0.1.0-beta.4
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

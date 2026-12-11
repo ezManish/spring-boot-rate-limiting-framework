@@ -434,6 +434,21 @@ public class PolicyConfigValidator {
             "V-023",
             adPath + ".target-p95",
             "adaptive.target-p95 is required when adaptive is enabled");
+      } else {
+        try {
+          Duration target = DurationParser.parse(ad.getTargetP95());
+          if (target.toMillis() < 1) {
+            result.addError(
+                "V-023",
+                adPath + ".target-p95",
+                "adaptive.target-p95 must be >= 1ms, got: " + ad.getTargetP95());
+          }
+        } catch (Exception e) {
+          result.addError(
+              "V-023",
+              adPath + ".target-p95",
+              "Invalid duration format for adaptive.target-p95: " + ad.getTargetP95());
+        }
       }
     }
   }
@@ -490,6 +505,9 @@ public class PolicyConfigValidator {
     long burst = r.getBurst() > 0 ? r.getBurst() : r.getRequests();
 
     // V-007: burst only for TOKEN_BUCKET/GCRA
+    if (r.getBurst() < 0) {
+      result.addError("V-007", rulePath + ".burst", "burst must be >= 1 when specified");
+    }
     if (r.getBurst() > 0 && algo != Algorithm.TOKEN_BUCKET && algo != Algorithm.GCRA) {
       result.addError(
           "V-007", rulePath + ".burst", "burst is only valid for TOKEN_BUCKET and GCRA algorithms");

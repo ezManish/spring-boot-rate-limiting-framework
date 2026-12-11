@@ -7,12 +7,15 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.SmartLifecycle;
 
 /**
  * Background scheduler periodically polling Redis for policy version updates (TC-073). Ensures
- * eventual consistency even if a pub/sub network packet was dropped.
+ * eventual consistency even if a pub/sub network packet was dropped. Implements {@link
+ * SmartLifecycle} so polling starts only after {@code SmartInitializingSingleton} startup
+ * validation and reference registration have completed.
  */
-public class PolicyPollScheduler {
+public class PolicyPollScheduler implements SmartLifecycle {
 
   private static final Logger log = LoggerFactory.getLogger(PolicyPollScheduler.class);
 
@@ -36,6 +39,7 @@ public class PolicyPollScheduler {
     return subscriber.pollAndSync();
   }
 
+  @Override
   public synchronized void start() {
     if (executor != null && !executor.isShutdown()) {
       return;
@@ -67,11 +71,17 @@ public class PolicyPollScheduler {
     log.info("Started background policy poll fallback with interval of {}s (TC-073)", intervalSec);
   }
 
+  @Override
   public synchronized void stop() {
     if (executor != null) {
       subscriber.close();
       executor.shutdownNow();
       executor = null;
     }
+  }
+
+  @Override
+  public synchronized boolean isRunning() {
+    return executor != null && !executor.isShutdown();
   }
 }

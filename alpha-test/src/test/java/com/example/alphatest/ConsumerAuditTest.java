@@ -21,6 +21,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
@@ -36,11 +37,17 @@ import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.*;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @SpringBootTest(
-    classes = {AlphaTestApplication.class, ConsumerAuditTest.AuditEndpoints.class},
+    classes = {
+      AlphaTestApplication.class,
+      ConsumerAuditTest.AuditEndpoints.class,
+      TestSecurityConfig.PermitAll.class
+    },
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
       "trafficcontrol.headers.style=BOTH",
@@ -107,6 +114,14 @@ import org.springframework.web.bind.annotation.RestController;
       "trafficcontrol.policies.pure-conc.concurrency.lease-ttl=5s"
     })
 class ConsumerAuditTest {
+
+    private static final String REDIS_NS =
+        "audit-con-" + UUID.randomUUID().toString().substring(0, 8);
+
+    @DynamicPropertySource
+    static void isolateRedisNamespace(DynamicPropertyRegistry registry) {
+        registry.add("trafficcontrol.redis.namespace", () -> REDIS_NS);
+    }
 
     @Autowired TestRestTemplate rest;
     @Autowired MeterRegistry meterRegistry;
@@ -330,6 +345,7 @@ class ConsumerAuditTest {
                     WebMvcAutoConfiguration.class,
                     TrafficControlAutoConfiguration.class))
             .withUserConfiguration(InvalidAnnotationController.class)
+            .withPropertyValues("trafficcontrol.store=local")
             .run(ctx -> {
                 assertThat(ctx.getStartupFailure())
                     .isInstanceOf(InvalidConfigurationException.class);
@@ -411,6 +427,7 @@ class ConsumerAuditTest {
         new WebApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(TrafficControlAutoConfiguration.class))
             .withPropertyValues(
+                "trafficcontrol.store=local",
                 "trafficcontrol.policies.bad.key=IP",
                 "trafficcontrol.policies.bad.on-failure=FAIL_CLOSED",
                 "trafficcontrol.policies.bad.rules[0].requests=5",
@@ -426,6 +443,7 @@ class ConsumerAuditTest {
         new WebApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(TrafficControlAutoConfiguration.class))
             .withPropertyValues(
+                "trafficcontrol.store=local",
                 "trafficcontrol.strict=false",
                 "trafficcontrol.policies.bad.key=IP",
                 "trafficcontrol.policies.bad.on-failure=FAIL_CLOSED",
