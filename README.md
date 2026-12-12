@@ -1,35 +1,193 @@
-# TrafficControl: Declarative Distributed API Traffic Control for Spring Boot
+# TrafficControl: Declarative Distributed Rate Limiting for Spring Boot
 
-[![CI](https://github.com/ezmanish/spring-boot-rate-limiting-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/ezmanish/spring-boot-rate-limiting-framework/actions/workflows/ci.yml)
+[![CI](https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/workflows/ci.yml)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.ezmanish/trafficcontrol-bom?versionPrefix=0.1.0)](https://central.sonatype.com/artifact/io.github.ezmanish/trafficcontrol-bom)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-**TrafficControl** is a modular, developer-first traffic control and rate-limiting framework for Java and Spring Boot applications. It unifies rate limiting, concurrency limiting, identity resolution, plan tiers, and dynamic live policy updates into a single declarative policy model.
+**TrafficControl** is a modular, production-focused rate-limiting and concurrency-control framework for **Java 21+** and **Spring Boot 3.5.x (Servlet MVC)**. It combines rate limits, in-flight concurrency leases, client identity resolution, subscription plan overrides, adaptive throttling, and live multi-instance policy synchronization into one declarative policy engine.
 
-## Features
+> **New to TrafficControl?** Start with the [5-Minute Quickstart](docs/QUICKSTART.md) or read the complete [User Guide](docs/USER_GUIDE.md).
 
-- **Declarative & Ergonomic**: Protect endpoints with `@RateLimit(...)` or named `@RateLimitPolicy("policy-name")` annotations or YAML path rules.
-- **Atomic Multi-Rule Evaluation**: Evaluates multiple rate rules (e.g. per-second and per-hour) and distributed concurrency permits in a single atomic Lua script—never partially consumes tokens if any rule fails.
-- **Five Exact Algorithms**: Token Bucket, GCRA (Generic Cell Rate Algorithm / Leaky Bucket), Fixed Window, Sliding Window Counter, and Sliding Window Log behind a unified SPI and conformance suite.
-- **Framework-Independent Core**: Core engine (`trafficcontrol-core`) has zero dependencies on Spring, Redis, or Servlets.
-- **Distributed enforcement**: Standalone Redis and Redis Cluster use same-slot atomic decisions and Redis server time. Cluster mode uses a topology-aware Lettuce client.
-- **Fail-Safe & Resilient**: Per-policy `FAIL_OPEN` and `FAIL_CLOSED` handling with built-in circuit breaker.
-- **RFC 9457 Problem Details & Standard Headers**: Standard HTTP 429 response bodies (`application/problem+json`), `Retry-After`, and `X-RateLimit-*` headers.
-- **Full Observability**: Micrometer metrics and structured logging built-in.
+---
 
-## Documentation
+## Why TrafficControl?
 
-Full architectural and design specifications are located in the [`docs/`](docs/) directory:
-- [00 — Project Charter](docs/00_PROJECT_CHARTER.md)
-- [01 — PRD](docs/01_PRD.md)
-- [02 — TRD](docs/02_TRD.md)
-- [03 — Architecture](docs/03_ARCHITECTURE.md)
-- [05 — API Specification](docs/05_API_SPECIFICATION.md)
-- [06 — Policy Specification](docs/06_POLICY_SPECIFICATION.md)
-- [14 — Implementation Plan](docs/14_IMPLEMENTATION_PLAN.md)
-- [17 — AI Rules](docs/17_AI_RULES.md)
-- [19 — Algorithm Specification](docs/19_ALGORITHM_SPECIFICATION.md)
-- [20 — Redis Lua Contract](docs/20_REDIS_LUA_CONTRACT.md)
-- [QUICKSTART Guide](docs/QUICKSTART.md)
+- **One-annotation onboarding, zero boilerplate:** Protect endpoints immediately with `@RateLimit(...)`, `@RateLimitPolicy("name")`, or YAML URL `rules[]`—works in-process (`local` mode) with zero external services, then switches cleanly to distributed `redis` or Redis Cluster via config.
+- **Atomic multi-rule + concurrency evaluation:** Evaluate up to 8 rate rules (e.g. burst per-second + hourly cap) *plus* an in-flight concurrency lease inside a single atomic Redis Lua `EVALSHA` script (`tc_decide.lua`) or per-key local lock—never partially consuming permits when a stricter rule rejects.
+- **Five algorithms, identical Local/Lua semantics:** `TOKEN_BUCKET`, `GCRA` (alias `LEAKY_BUCKET`), `FIXED_WINDOW`, `SLIDING_WINDOW_COUNTER`, and `SLIDING_WINDOW_LOG` validated by a shared conformance suite.
+- **Standalone core with zero framework lock-in:** `trafficcontrol-core` has zero Spring, Servlet, Redis, or Micrometer dependencies.
+- **Production Redis & Cluster resilience:** Lazy connection proxies so apps still start if Redis is temporarily down, same-slot Cluster `{key}` hashing, `NOSCRIPT` reload, built-in circuit breaker, and per-policy `FAIL_OPEN` / `FAIL_CLOSED` modes (`429` or `503`).
+- **Live Admin REST API + Multi-Node Sync:** Optimistic locking (`ETag` / `If-Match`), rollback across retained snapshots, distributed audit log, and atomic Redis Pub/Sub + polling fallback.
+- **Standards-compliant HTTP & Observability:** Legacy (`X-RateLimit-*`) and/or IETF (`RateLimit-*`) headers, RFC 9457 `application/problem+json` responses, Actuator `trafficControl` health indicator, Micrometer metrics, and structured JSON logs.
+
+---
+
+## Artifacts & Requirements
+
+- **Java:** 21+
+- **Spring Boot:** 3.5.x (`spring-boot-starter-web` Servlet MVC)
+- **Redis (optional, for distributed mode):** Redis `6.2`, `7`, or `8` (Standalone or Cluster)
+- **Latest Maven Central version:** `0.1.0`
+
+| Artifact | Purpose |
+|---|---|
+| `io.github.ezmanish:trafficcontrol-bom` | Bill of Materials aligning all TrafficControl module versions |
+| `io.github.ezmanish:trafficcontrol-spring-boot-starter` | Spring Boot auto-configuration, MVC interceptor, Admin API, validation (`store-local` included) |
+| `io.github.ezmanish:trafficcontrol-store-redis` | Optional distributed store (Standalone Redis & Redis Cluster via Lettuce + Lua) |
+| `io.github.ezmanish:trafficcontrol-metrics` | Optional Micrometer metrics, Actuator gauges, and structured decision logs |
+| `io.github.ezmanish:trafficcontrol-core` | Pure-Java engine, 5 algorithms, adaptive AIMD controller, SPIs (zero external deps) |
+| `io.github.ezmanish:trafficcontrol-store-local` | Pure-Java Caffeine-backed local in-memory `RateLimitStore` |
+
+---
+
+## 60-Second Setup
+
+### 1. Add Dependencies
+
+**Maven (`pom.xml`):**
+
+```xml
+<dependencyManagement>
+  <dependencies>
+    <dependency>
+      <groupId>io.github.ezmanish</groupId>
+      <artifactId>trafficcontrol-bom</artifactId>
+      <version>0.1.0</version>
+      <type>pom</type>
+      <scope>import</scope>
+    </dependency>
+  </dependencies>
+</dependencyManagement>
+
+<dependencies>
+  <dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-web</artifactId>
+  </dependency>
+  <dependency>
+    <groupId>io.github.ezmanish</groupId>
+    <artifactId>trafficcontrol-spring-boot-starter</artifactId>
+  </dependency>
+
+  <!-- Optional: add for distributed Redis / Cluster enforcement -->
+  <dependency>
+    <groupId>io.github.ezmanish</groupId>
+    <artifactId>trafficcontrol-store-redis</artifactId>
+  </dependency>
+
+  <!-- Optional: add for Micrometer / Prometheus metrics & structured logging -->
+  <dependency>
+    <groupId>io.github.ezmanish</groupId>
+    <artifactId>trafficcontrol-metrics</artifactId>
+  </dependency>
+</dependencies>
+```
+
+**Gradle (`build.gradle.kts`):**
+
+```kotlin
+dependencies {
+    implementation(platform("io.github.ezmanish:trafficcontrol-bom:0.1.0"))
+    implementation("org.springframework.boot:spring-boot-starter-web")
+    implementation("io.github.ezmanish:trafficcontrol-spring-boot-starter")
+
+    // Optional: Redis + Metrics
+    implementation("io.github.ezmanish:trafficcontrol-store-redis")
+    implementation("io.github.ezmanish:trafficcontrol-metrics")
+}
+```
+
+### 2. Protect Endpoints in Code and/or `application.yml`
+
+```java
+@RestController
+@RequestMapping("/api")
+public class OrderController {
+
+  // Zero-YAML local or Redis rate limit (default key = USER, falling back to client IP)
+  @GetMapping("/orders")
+  @RateLimit(requests = 30, window = "1m", key = RateLimitKey.IP)
+  public Map<String, Object> listOrders() {
+    return Map.of("orders", List.of());
+  }
+
+  // Atomic multi-rule cap: max 5/sec AND max 100/min in one evaluation
+  @GetMapping("/search")
+  @RateLimit(
+      key = RateLimitKey.API_KEY,
+      apiKeyHeader = "X-API-Key",
+      rules = {
+        @Limit(id = "burst", requests = 5, window = "1s", algorithm = Algorithm.GCRA),
+        @Limit(id = "sustained", requests = 100, window = "1m", algorithm = Algorithm.SLIDING_WINDOW_COUNTER)
+      })
+  public Map<String, String> search() {
+    return Map.of("status", "ok");
+  }
+
+  // Named YAML policy reference
+  @PostMapping("/login")
+  @RateLimitPolicy("login")
+  public Map<String, String> login() {
+    return Map.of("status", "authenticated");
+  }
+}
+```
+
+**`application.yml` (Local defaults to zero config; switch to Redis by setting `store: redis`):**
+
+```yaml
+trafficcontrol:
+  store: redis # or: local (default)
+  redis:
+    url: redis://localhost:6379
+    namespace: orders-service
+  headers:
+    style: BOTH # LEGACY | IETF | BOTH
+  policies:
+    login:
+      key: IP
+      fail-mode: FAIL_CLOSED
+      rules:
+        - id: per-min
+          algorithm: SLIDING_WINDOW_LOG
+          requests: 5
+          window: 1m
+```
+
+---
+
+## Verified Performance Summary
+
+Measured on Arch Linux (`Linux 7.3.8-arch1-1 x86_64`), OpenJDK `21.0.13.1`, AMD Ryzen 5 5600H, and localhost Docker `redis:7` (`v7.4.12`):
+
+- **In-Process JMH (`local`):** `3.98–4.04 ops/us` (~4M decisions/s, `p50 ≈ 0.23–0.24 us`) across `TOKEN_BUCKET`, `GCRA`, `FIXED_WINDOW`, and `SLIDING_WINDOW_COUNTER`.
+- **Live Redis `EVALSHA` (`redis`):** `9,110–12,371 ops/s` single-rule (`p50 = 78.5–102.0 us`); 4 atomic rules in a single Lua script reached `9,138.2 ops/s` (`p50 = 105.3 us`, `p95 = 137.8 us`).
+
+Full raw benchmark logs and methodology live in [docs/24_EVALUATION_REPORT.md](docs/24_EVALUATION_REPORT.md) and [bench/results/ENVIRONMENT.md](bench/results/ENVIRONMENT.md).
+
+---
+
+## Known `0.1.0` Scope & Limitations
+
+- **Spring MVC Servlet only:** Spring WebFlux / reactive `WebFilter` is planned post-`0.1.0`.
+- **Redis topologies:** Supports Standalone Redis and Redis Cluster (`cluster: true`); Redis Sentinel URIs are not yet supported.
+- **Default adaptive telemetry scope:** Built-in `HttpAdaptiveTelemetry` aggregates one latency/5xx window across matched servlet requests. Applications running *multiple* independent `adaptive.enabled: true` policies should supply a policy-scoped `AdaptiveSignalProvider` bean.
+- **Runtime Admin scope:** `PolicyAdminController` manages named `policies` (`PUT`/`DELETE`/`POST /rollback`/`GET /audit`); modifying URL `rules[]` mappings requires updating configuration on restart.
+- **Spring Framework baseline:** Built on Spring Boot `3.5.16` / Spring Framework `6.2.19` with BOM overrides documented in [DEPENDENCY_OVERRIDES.md](DEPENDENCY_OVERRIDES.md).
+
+---
+
+## Documentation Index
+
+### User & Operator Guides
+- **[5-Minute Quickstart](docs/QUICKSTART.md)** — Start from zero in a fresh Spring Boot project (Maven & Gradle)
+- **[Complete User Guide](docs/USER_GUIDE.md)** — Every annotation, property, key strategy, SpEL variable, algorithm, concurrency lease, adaptive controller, Admin API, Micrometer metric, standalone Core API, and `V-001..V-030` troubleshooting
+- **[Operations & Deployment Runbook](docs/23_OPERATIONS_RUNBOOK.md)** — Redis sizing, eviction (`volatile-lru`), rollouts, alerts, and incident checks
+- **[Evaluation & Benchmark Report](docs/24_EVALUATION_REPORT.md)** — Reproducible JMH + live `redis:7` benchmark results
+- **[Changelog](CHANGELOG.md)** & **[Dependency Overrides](DEPENDENCY_OVERRIDES.md)**
+
+### Architecture & Design Specifications
+Full engineering specs (`00`–`22`) live under [`docs/`](docs/README.md), including [05 — API Specification](docs/05_API_SPECIFICATION.md), [06 — Policy Specification](docs/06_POLICY_SPECIFICATION.md), [19 — Algorithm Specification](docs/19_ALGORITHM_SPECIFICATION.md), [20 — Redis Lua Contract](docs/20_REDIS_LUA_CONTRACT.md), and [21 — Adaptive Specification](docs/21_ADAPTIVE_SPECIFICATION.md).
 
 ## License
 

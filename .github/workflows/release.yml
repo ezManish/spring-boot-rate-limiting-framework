@@ -7,12 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g. 0.1.0-beta.1)'
+        description: 'Release version (e.g. 0.1.0)'
         required: true
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   publish:
@@ -72,3 +72,21 @@ jobs:
           MAVEN_CENTRAL_TOKEN: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
         run: mvn -B -Prelease -pl '!bench,!demo' deploy -DskipTests
+
+      - name: Create GitHub Release with CycloneDX SBOMs
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p release-sboms
+          cp target/bom.json "release-sboms/trafficcontrol-parent-${{ steps.version.outputs.value }}-cyclonedx.json"
+          for mod in bom core store-local store-redis metrics spring-boot-starter; do
+            cp "$mod/target/bom.json" "release-sboms/trafficcontrol-${mod}-${{ steps.version.outputs.value }}-cyclonedx.json"
+          done
+          if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
+            gh release upload "${{ github.ref_name }}" release-sboms/*.json --clobber
+          else
+            gh release create "${{ github.ref_name }}" release-sboms/*.json \
+              --title "${{ github.ref_name }}" \
+              --generate-notes
+          fi

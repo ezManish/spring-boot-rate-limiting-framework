@@ -78,9 +78,9 @@ Trunk-based. `main` protected: PR required, 1 approving review, required checks 
 ## 6. Release Pipeline (`release.yml`)
 1. Tag `vX.Y.Z` on `main` (after CHANGELOG updated).
 2. Re-run full `verify` + integration.
-3. Build with `-Prelease`: sources jar, javadoc jar, CycloneDX SBOM, GPG signatures (key in GitHub Environment secret), reproducible timestamps.
-4. Publish through the Central Portal publishing plugin (namespace must be verified; credentials in the `release` environment, manual approval required).
-5. Create GitHub Release with notes, SBOM and benchmark summary.
+3. Build with `-Prelease`: sources jar, javadoc jar, GPG signatures (key in GitHub Environment secret), reproducible timestamps. `cyclonedx-maven-plugin` generates SBOMs with `skipAttach=true`, and `central-publishing-maven-plugin` uses `checksums=required` (`MD5` + `SHA1`) to keep Maven Central bundle file counts low (22 primary artifacts / 88 uploaded files instead of 216).
+4. Publish through the Central Portal publishing plugin (`deploy -DskipTests`, `autoPublish=false`, manual approval on Central Portal).
+5. Create a GitHub Release on tags attaching each module's `-cyclonedx.json` SBOM and generated release notes.
 Pre-1.0 versions (`0.x`) may be published as `-SNAPSHOT`/milestones to GitHub Packages [optional]; Central gets only release versions.
 
 ## 7. Secrets and Permissions

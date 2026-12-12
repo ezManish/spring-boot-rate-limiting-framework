@@ -4,7 +4,16 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.1.0] - 2026-12-12
+
+First public release of **TrafficControl** (`io.github.ezmanish:trafficcontrol-*`), consolidating all fixes and verification work from `0.1.0-beta.1`–`0.1.0-beta.5`.
+
+### Added
+- Comprehensive new-user [5-Minute Quickstart](docs/QUICKSTART.md), complete [User & Operator Guide](docs/USER_GUIDE.md) (Maven/Gradle + BOM setup, full property table, SpEL variables, all 5 algorithms, concurrency/adaptive/Admin API/metrics examples, pure-Java standalone usage, and `V-001`..`V-030` troubleshooting), and overhauled root [README.md](README.md) & [docs/README.md](docs/README.md).
+
+### Changed
+- Detached CycloneDX SBOMs from Maven Central upload bundles (`cyclonedx-maven-plugin` `skipAttach=true`) and switched `central-publishing-maven-plugin` to `<checksums>required</checksums>`, reducing Maven Central uploaded bundle file count from `216` to `88` files per 7-module release while idempotently attaching module `-cyclonedx.json` SBOMs to GitHub Releases in `.github/workflows/release.yml` (documented in [docs/18_CI_CD.md](docs/18_CI_CD.md)).
+- Updated standalone starter references (`README.md`, `docs/QUICKSTART.md`, `docs/USER_GUIDE.md`, and `alpha-test/`) to `0.1.0`.
 
 ## [0.1.0-beta.5] - 2026-12-12
 

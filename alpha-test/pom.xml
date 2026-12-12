@@ -15,11 +15,11 @@
     <artifactId>trafficcontrol-alpha-test</artifactId>
     <version>1.0.0</version>
     <name>TrafficControl Alpha Test</name>
-    <description>Standalone Spring Boot app for developer alpha testing of TrafficControl 0.1.0-beta.5 against Maven Central</description>
+    <description>Standalone Spring Boot app for developer alpha testing of TrafficControl 0.1.0 against Maven Central</description>
 
     <properties>
         <java.version>21</java.version>
-        <trafficcontrol.version>0.1.0-beta.5</trafficcontrol.version>
+        <trafficcontrol.version>0.1.0</trafficcontrol.version>
     </properties>
 
     <dependencyManagement>

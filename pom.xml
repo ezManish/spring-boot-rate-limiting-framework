@@ -279,6 +279,9 @@
                         <groupId>org.cyclonedx</groupId>
                         <artifactId>cyclonedx-maven-plugin</artifactId>
                         <version>2.9.3</version>
+                        <configuration>
+                            <skipAttach>true</skipAttach>
+                        </configuration>
                         <executions>
                             <execution>
                                 <id>generate-sbom</id>
@@ -311,6 +314,7 @@
                         <configuration>
                             <publishingServerId>central</publishingServerId>
                             <autoPublish>false</autoPublish>
+                            <checksums>required</checksums>
                             <waitUntil>validated</waitUntil>
                         </configuration>
                     </plugin>

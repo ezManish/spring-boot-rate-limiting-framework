@@ -1,42 +1,279 @@
-# Quickstart
+# 5-Minute Quickstart Guide
 
-Goal: protect an endpoint in under 5 minutes (AC-19).
+This tutorial takes you from an empty Spring Boot application to working local and Redis-backed rate limiting, complete with headers, RFC 9457 error responses, health checks, and tests.
 
-1. In a Spring Boot MVC application with `spring-boot-starter-web`, add the dependency from Maven Central:
+> **Using Maven Central `0.1.0`:** All snippets below pull published coordinates directly from Maven Central.
+
+---
+
+## Step 1: Create a Spring Boot Project
+
+Create a **Java 21** Maven or Gradle project on [start.spring.io](https://start.spring.io) with:
+- **Spring Boot:** `3.5.x` (Servlet MVC)
+- **Dependencies:** `Spring Web` (`spring-boot-starter-web`), plus `Spring Boot Actuator` (`spring-boot-starter-actuator`) if you want `/actuator/health` and metrics.
+
+---
+
+## Step 2: Add TrafficControl Dependencies
+
+### Option A — Local In-Memory Mode (1 dependency, zero external infrastructure)
+
+**Maven (`pom.xml`):**
+
 ```xml
+<dependencyManagement>
+  <dependencies>
+    <dependency>
+      <groupId>io.github.ezmanish</groupId>
+      <artifactId>trafficcontrol-bom</artifactId>
+      <version>0.1.0</version>
+      <type>pom</type>
+      <scope>import</scope>
+    </dependency>
+  </dependencies>
+</dependencyManagement>
+
+<dependencies>
+  <dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-web</artifactId>
+  </dependency>
+
+  <dependency>
+    <groupId>io.github.ezmanish</groupId>
+    <artifactId>trafficcontrol-spring-boot-starter</artifactId>
+  </dependency>
+</dependencies>
+```
+
+**Gradle (`build.gradle.kts`):**
+
+```kotlin
+dependencies {
+    implementation(platform("io.github.ezmanish:trafficcontrol-bom:0.1.0"))
+    implementation("org.springframework.boot:spring-boot-starter-web")
+    implementation("io.github.ezmanish:trafficcontrol-spring-boot-starter")
+}
+```
+
+### Option B — Add Distributed Redis & Prometheus Observability
+
+Add these optional dependencies (versions are managed by `trafficcontrol-bom`):
+
+```xml
+<!-- Distributed Standalone Redis & Redis Cluster enforcement -->
 <dependency>
   <groupId>io.github.ezmanish</groupId>
-  <artifactId>trafficcontrol-spring-boot-starter</artifactId>
-  <version>0.1.0-beta.5</version>
+  <artifactId>trafficcontrol-store-redis</artifactId>
+</dependency>
+
+<!-- Micrometer metrics, Circuit Breaker gauge & structured decision logs -->
+<dependency>
+  <groupId>io.github.ezmanish</groupId>
+  <artifactId>trafficcontrol-metrics</artifactId>
+</dependency>
+<dependency>
+  <groupId>org.springframework.boot</groupId>
+  <artifactId>spring-boot-starter-actuator</artifactId>
+</dependency>
+<!-- Optional for Prometheus /actuator/prometheus scraping -->
+<dependency>
+  <groupId>io.micrometer</groupId>
+  <artifactId>micrometer-registry-prometheus</artifactId>
 </dependency>
 ```
-2. For Redis, also add `io.github.ezmanish:trafficcontrol-store-redis:0.1.0-beta.5`. Start a standalone server (skip this step for local mode)
-```bash
-docker run -d --name redis -p 6379:6379 redis:7
+
+---
+
+## Step 3: Add Rate Limits to a Controller
+
+You can protect endpoints inline with `@RateLimit`, with `@RateLimitPolicy("name")` backed by `application.yml`, or without annotations using URL `trafficcontrol.rules[]`.
+
+```java
+package com.example.demo;
+
+import io.github.ezmanish.trafficcontrol.core.api.Algorithm;
+import io.github.ezmanish.trafficcontrol.core.api.RateLimitKey;
+import io.github.ezmanish.trafficcontrol.spring.annotation.Limit;
+import io.github.ezmanish.trafficcontrol.spring.annotation.RateLimit;
+import io.github.ezmanish.trafficcontrol.spring.annotation.RateLimitPolicy;
+import java.util.Map;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api")
+public class DemoApiController {
+
+  // 1. Inline single rule: 5 requests/minute per client IP
+  @GetMapping("/orders")
+  @RateLimit(requests = 5, window = "1m", key = RateLimitKey.IP)
+  public Map<String, String> orders() {
+    return Map.of("status", "ok");
+  }
+
+  // 2. Atomic multi-rule: max 3 requests/sec AND 20 requests/min
+  @GetMapping("/search")
+  @RateLimit(
+      key = RateLimitKey.IP,
+      rules = {
+        @Limit(id = "burst", requests = 3, window = "1s", algorithm = Algorithm.GCRA),
+        @Limit(id = "minute", requests = 20, window = "1m", algorithm = Algorithm.TOKEN_BUCKET)
+      })
+  public Map<String, String> search() {
+    return Map.of("results", "ok");
+  }
+
+  // 3. Named YAML policy (configured in application.yml below)
+  @PostMapping("/login")
+  @RateLimitPolicy("login")
+  public Map<String, String> login() {
+    return Map.of("authenticated", "true");
+  }
+}
 ```
-3. **Configure** (`application.yml`)
+
+---
+
+## Step 4: Configure `application.yml`
+
+### Local Mode (No Redis needed)
+
+With `@RateLimit`, TrafficControl works even with **empty** `application.yml`. To add named policies (`login`), custom headers, or annotation-free URL path rules:
+
 ```yaml
 trafficcontrol:
-  store: redis            # or: local
-  redis: { url: redis://localhost:6379, namespace: example-api }
+  store: local
+  headers:
+    enabled: true
+    style: BOTH # emits both X-RateLimit-* and IETF RateLimit-* headers
   policies:
-    login: { key: IP, fail-mode: FAIL_CLOSED, rules: [{ id: r1, requests: 5, window: 1m }] }
+    login:
+      key: IP
+      fail-mode: FAIL_CLOSED
+      rules:
+        - id: per-minute
+          algorithm: SLIDING_WINDOW_LOG
+          requests: 3
+          window: 1m
+  rules:
+    - path: /api/reports/**
+      method: GET
+      policy: login
 ```
-4. **Annotate an endpoint**
-```java
-@RateLimit(requests = 100, window = "1m", key = RateLimitKey.USER)
-@GetMapping("/api/products")
-public List<Product> products() { ... }
 
-@RateLimitPolicy("login")
-@PostMapping("/api/login")
-public LoginResponse login(@RequestBody LoginRequest r) { ... }
-```
-5. **Run and test**
+### Distributed Redis Mode (Standalone or Cluster)
+
+1. Start a local Redis container:
+   ```bash
+   docker run -d --name tc-redis -p 6379:6379 redis:7
+   ```
+2. Switch `store: redis` and set a **unique `redis.namespace`** for your application (required in Redis mode so multiple services sharing one Redis do not collide):
+   ```yaml
+   trafficcontrol:
+     store: redis
+     redis:
+       url: redis://localhost:6379
+       namespace: my-orders-service
+       # For Redis Cluster, set cluster: true and comma-separated seeds:
+       # cluster: true
+       # url: redis://10.0.0.10:7000,redis://10.0.0.11:7000,redis://10.0.0.12:7000
+   ```
+
+---
+
+## Step 5: Run and Verify with `curl`
+
+Start your Spring Boot application (`mvn spring-boot:run`) and call `/api/orders` 6 times:
+
 ```bash
-for i in $(seq 1 6); do curl -s -o /dev/null -w "%{http_code}\n" -X POST localhost:8080/api/login; done
-# 200 (or your normal status) ×5, then 429
-curl -i -X POST localhost:8080/api/login      # shows Retry-After and X-RateLimit-* headers, problem+json body
+for i in $(seq 1 6); do
+  curl -i -s http://localhost:8080/api/orders | head -n 6
+  echo "---"
+done
 ```
-6. For Prometheus, add `trafficcontrol-metrics` at the same version, `spring-boot-starter-actuator` and `micrometer-registry-prometheus`. Expose the Prometheus actuator endpoint on a secured management interface. Query `GET /actuator/prometheus` → `trafficcontrol_requests_total{policy="login",outcome="reject"}`.
-7. **Next:** change limits live (admin API), add a concurrency cap, choose an algorithm per rule. See `06_POLICY_SPECIFICATION.md`.
+
+- Requests `1..5` return **`HTTP 200`** with:
+  ```http
+  X-RateLimit-Limit: 5
+  X-RateLimit-Remaining: 4   # counts down 4 -> 3 -> 2 -> 1 -> 0
+  X-RateLimit-Reset: 1765500060
+  RateLimit-Limit: 5
+  RateLimit-Remaining: 4
+  RateLimit-Reset: 60        # delta seconds under IETF style
+  ```
+- Request `6` returns **`HTTP 429 Too Many Requests`**, `Retry-After`, `Cache-Control: no-store`, and RFC 9457 `application/problem+json`:
+  ```json
+  {
+    "type": "urn:trafficcontrol:problem:rate-limit-exceeded",
+    "title": "Too Many Requests",
+    "status": 429,
+    "detail": "Request rate limit exceeded.",
+    "retryAfterSeconds": 12
+  }
+  ```
+
+---
+
+## Step 6: Inspect Actuator Health & Prometheus Metrics
+
+Expose Actuator endpoints in `application.yml`:
+
+```yaml
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+```
+
+- **Health Check:** `curl http://localhost:8080/actuator/health` shows the `trafficControl` component (`store`, `policyVersion`, `policiesCount`, and `circuitBreaker` state in Redis mode).
+- **Prometheus:** `curl http://localhost:8080/actuator/prometheus | grep trafficcontrol_` shows:
+  - `trafficcontrol_requests_total{policy="login",outcome="reject",...}`
+  - `trafficcontrol_decision_latency_seconds`
+  - `trafficcontrol_breaker_state{store="redis"}` (`0` = CLOSED, `1` = HALF_OPEN, `2` = OPEN)
+  - `trafficcontrol_policy_version`
+
+---
+
+## Step 7: Test Rate Limits in JUnit
+
+```java
+@SpringBootTest
+@AutoConfigureMockMvc
+class RateLimitTest {
+
+  @Autowired MockMvc mockMvc;
+
+  @Test
+  void enforcesOrderQuota() throws Exception {
+    for (int i = 0; i < 5; i++) {
+      mockMvc.perform(get("/api/orders")).andExpect(status().isOk());
+    }
+    mockMvc
+        .perform(get("/api/orders"))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().exists("Retry-After"))
+        .andExpect(content().contentTypeCompatibleWith("application/problem+json"));
+  }
+}
+```
+
+> **Tip:** Spring's `MockMvc` uses `127.0.0.1` by default, so all `RateLimitKey.IP` calls in the same test share one IP bucket unless you pass distinct headers (`X-Forwarded-For` with `trusted-proxies` configured) or distinct paths/users.
+
+---
+
+## Next Steps
+
+Read the complete **[User Guide](USER_GUIDE.md)** for full details on:
+- All 9 identity keys (`USER`, `JWT_CLAIM`, `TENANT`, `COMPOSITE`, `CUSTOM`, SpEL `keyExpression`) & trusted proxy CIDR configuration
+- Subscription `plans` & custom `PlanResolver`
+- In-flight `concurrency` caps, bounded wait queues, and background lease renewal
+- Adaptive AIMD load-shedding (`HttpAdaptiveTelemetry`, `adaptive.freeze`, `AdaptiveSignalProvider`)
+- Runtime policy updates & rollback via the secured Admin REST API
+- Startup validation codes `V-001`..`V-030` and troubleshooting
