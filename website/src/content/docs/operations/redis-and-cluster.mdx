@@ -1,0 +1,56 @@
+---
+title: Redis, Cluster & Resilience
+description: Configure Standalone Redis and Redis Cluster, slot-safe hashing, circuit breaker behavior, and production Redis tuning.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Add `io.github.ezmanish:trafficcontrol-store-redis` and set `trafficcontrol.store=redis` to share limits atomically across instances using Lettuce and Redis Lua scripts (`tc_decide.lua` and `tc_lease_extend.lua`).
+
+## Standalone vs. Redis Cluster Configuration
+
+```yaml
+trafficcontrol:
+  store: redis
+  fail-mode: FAIL_OPEN # default; override per policy with fail-mode: FAIL_CLOSED
+  redis:
+    cluster: true
+    url: redis://node1:7000,redis://node2:7000,redis://node3:7000
+    namespace: checkout-api
+    ssl: true
+    username: ratelimiter
+    password: ${REDIS_PASSWORD}
+    command-timeout: 150ms
+    connect-timeout: 500ms
+    circuit-breaker:
+      failure-threshold: 5
+      open-duration: 5s
+```
+
+<Aside type="note" title="Namespace Isolation">
+`trafficcontrol.redis.namespace` must match `^[a-zA-Z0-9_.-]{1,80}$` with no `{` or `}` characters so multiple deployments sharing a Redis cluster never collide or emit invalid cluster hash tags.
+</Aside>
+
+## Cluster Slot Safety & Topology Failover
+
+- **Single-slot multi-rule Lua execution:** `RedisKeyFormatter` hashes the client identity inside a single `{sha256_prefix}` hashtag (`empty` keys and `{bad}` inputs are normalized cleanly), keeping every rate rule key and concurrency lease key for a decision on one Cluster slot so `CROSSSLOT` never occurs.
+- **Automatic topology refresh & failover:** `ClusterTopologyRefreshOptions` enables adaptive refresh on `MOVED`, `ASK`, and disconnects plus a 30-second periodic refresh.
+- **Automatic `NOSCRIPT` recovery:** If Redis restarts or `SCRIPT FLUSH` executes, `RedisScriptManager` automatically reloads `tc_decide.lua` and `tc_lease_extend.lua` without tripping the circuit breaker.
+- **Redis server time authority:** Lua scripts use Redis `TIME` rather than application host clocks, making multi-pod rate enforcement resilient to clock skew.
+
+## Lazy Startup & Circuit Breaker
+
+- **Lazy startup resilience:** Both `ResilientStandaloneConnection` and `ResilientClusterConnection` catch initial connection failures during Spring context startup so applications using `FAIL_OPEN` boot normally and begin enforcing as soon as Redis comes online.
+- **Circuit Breaker:**
+  - Trips `OPEN` after `failure-threshold` consecutive Redis I/O failures (deterministic script/slot errors such as `TC_ERR_ARGS` or `CROSSSLOT` do not trip it).
+  - While `OPEN`, `FAIL_OPEN` policies allow immediately (`degraded=true`) without blocking HTTP threads waiting for timeouts; `FAIL_CLOSED` policies immediately deny with `store-unavailable` (`429` or `503`).
+  - After `open-duration`, a single request enters `HALF_OPEN` to probe recovery and close the breaker on success.
+
+## Recommended Production Redis Settings
+
+| Redis Setting | Recommendation | Reason |
+|---|---|---|
+| `maxmemory-policy` | `volatile-lru` | Rate/lease keys carry TTLs; Admin policy keys (`tc:{ns}:policies`) have no TTL and remain protected from eviction |
+| Persistence | Ephemeral (or AOF for Admin policies) | Rate counters expire cleanly; enable AOF/RDB if storing live Admin revisions in Redis |
+| Dedicated instance / ACL | Dedicated Redis user + TLS | Isolates eviction pressure and restricts Redis ACL commands to script execution, keys, hashes, lists, and Pub/Sub |
+| Namespace migrations | Cut over namespace cleanly on rollout | Starting a new `namespace` establishes a clean quota epoch and revision history without key clashes |

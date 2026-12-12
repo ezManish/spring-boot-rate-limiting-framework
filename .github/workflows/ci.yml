@@ -3,8 +3,18 @@ name: ci
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'website/**'
+      - 'docs/**'
+      - '**/*.md'
+      - '.github/workflows/docs.yml'
   pull_request:
     branches: [ main ]
+    paths-ignore:
+      - 'website/**'
+      - 'docs/**'
+      - '**/*.md'
+      - '.github/workflows/docs.yml'
 
 permissions:
   contents: read

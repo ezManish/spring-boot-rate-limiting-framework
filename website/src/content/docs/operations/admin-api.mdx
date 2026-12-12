@@ -1,0 +1,70 @@
+---
+title: Live Admin API & Sync
+description: Inspect, update, and roll back named policies at runtime with ETag optimistic concurrency and Redis Pub/Sub synchronization.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+The REST Admin Control Plane lets operators inspect, update, delete, and roll back named `trafficcontrol.policies` across all instances without restarting pods.
+
+## Enabling & Securing the Control Plane
+
+Admin endpoints are **disabled by default**. Enabling `trafficcontrol.admin.enabled=true` requires a Spring Security `SecurityFilterChain` protecting the admin prefix (`V-027` fails startup if Spring Security is missing or unconfigured):
+
+```yaml
+trafficcontrol:
+  admin:
+    enabled: true
+    base-path: /trafficcontrol/admin
+    role: TRAFFICCONTROL_ADMIN
+    poll-interval: 30s
+```
+
+```java
+@Bean
+SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+  return http
+      .csrf(csrf -> csrf.ignoringRequestMatchers("/trafficcontrol/admin/**"))
+      .authorizeHttpRequests(auth -> auth
+          .requestMatchers("/trafficcontrol/admin/**").hasRole("TRAFFICCONTROL_ADMIN")
+          .anyRequest().permitAll())
+      .httpBasic(Customizer.withDefaults())
+      .build();
+}
+```
+
+<Aside type="note" title="Built-in Admin Rate Protection">
+`PolicyAdminController` is automatically rate-limited per authenticated admin principal at **60 requests / 1 minute** using `Algorithm.SLIDING_WINDOW_LOG`.
+</Aside>
+
+## REST Endpoints Reference
+
+| Method | Endpoint | Headers / Body | Responses |
+|---|---|---|---|
+| `GET` | `/trafficcontrol/admin/policies` | &mdash; | `200 OK` `{version, checksum, policies}` + `ETag: "<v>"` |
+| `GET` | `/trafficcontrol/admin/policies/{name}` | &mdash; | `200 OK` policy config + `ETag: "<v>"`, `404` |
+| `PUT` | `/trafficcontrol/admin/policies/{name}` | `If-Match: "<v>"` (or `*`), policy JSON | `201 Created` / `200 OK` (`200` with unchanged version if identical), `400`, `412`, `422`, `428`, `503` |
+| `DELETE` | `/trafficcontrol/admin/policies/{name}` | `If-Match: "<v>"` | `204 No Content`, `404`, `409 policy-in-use`, `412`, `428` |
+| `POST` | `/trafficcontrol/admin/rollback` | `If-Match: "<v>"`, `{"toVersion": 1}` | `200 OK` + `ETag: "<v>"`, `400`, `404`, `409`, `412`, `428` |
+| `GET` | `/trafficcontrol/admin/audit?limit=50` | &mdash; | `200 OK` `{entries: [...]}` |
+
+`"LEAKY_BUCKET"` is accepted seamlessly as a JSON alias for `Algorithm.GCRA` in Admin API payloads.
+
+## Multi-Instance Synchronization
+
+In Redis mode, `PUT`, `DELETE`, and `POST /rollback`:
+1. Sync the local node snapshot (`pollAndSync()`) before evaluating `If-Match` so even secondary pods reject stale versions accurately.
+2. Execute an atomic Lua compare-and-set update on `tc:{namespace}:policies` and append an entry to `tc:{namespace}:policies:audit`.
+3. Broadcast invalidations across Redis Pub/Sub (`tc:{namespace}:policies:channel`) backed by `PolicyPollScheduler` (`trafficcontrol.admin.poll-interval`, `1s` minimum floor) with automatic Pub/Sub reconnect after offline startups.
+
+```bash
+# Fetch current policies and ETag
+curl -i -u admin:secret http://localhost:8080/trafficcontrol/admin/policies
+
+# Update a policy optimistically
+curl -X PUT http://localhost:8080/trafficcontrol/admin/policies/public-api \
+  -u admin:secret \
+  -H 'If-Match: "1"' \
+  -H 'Content-Type: application/json' \
+  -d '{"key":"IP","failMode":"FAIL_OPEN","rules":[{"id":"r1","algorithm":"TOKEN_BUCKET","requests":120,"window":"1m"}]}'
+```

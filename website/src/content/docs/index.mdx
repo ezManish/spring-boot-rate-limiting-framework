@@ -1,0 +1,166 @@
+---
+title: TrafficControl
+description: Declarative distributed rate limiting and concurrency control for Java 21+ and Spring Boot 3.5 (Servlet MVC).
+template: splash
+hero:
+  tagline: Declarative rate limits, concurrency permit leases, adaptive load shedding, and Redis Cluster enforcement for Spring MVC applications.
+---
+
+import { LinkCard, CardGrid, Tabs, TabItem } from '@astrojs/starlight/components';
+import FeaturesGrid from '../../components/FeaturesGrid.astro';
+import { docHref } from '../../utils/links';
+
+## Capabilities
+
+<FeaturesGrid />
+
+## Quick Setup
+
+<div class="tc-levelup not-content">
+  <div class="tc-levelup-code">
+    <Tabs syncKey="landing-example">
+      <TabItem label="Controller">
+        ```java
+        @RestController
+        @RequestMapping("/api")
+        public class OrderController {
+
+          @GetMapping("/orders")
+          @RateLimit(
+              requests = 50,
+              window = "1m",
+              key = RateLimitKey.USER,
+              algorithm = Algorithm.GCRA)
+          public OrderPage orders() {
+            return service.recent();
+          }
+        }
+        ```
+      </TabItem>
+      <TabItem label="Maven">
+        ```xml
+        <dependencyManagement>
+          <dependencies>
+            <dependency>
+              <groupId>io.github.ezmanish</groupId>
+              <artifactId>trafficcontrol-bom</artifactId>
+              <version>0.1.0</version>
+              <type>pom</type>
+              <scope>import</scope>
+            </dependency>
+          </dependencies>
+        </dependencyManagement>
+
+        <dependencies>
+          <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+          </dependency>
+          <dependency>
+            <groupId>io.github.ezmanish</groupId>
+            <artifactId>trafficcontrol-spring-boot-starter</artifactId>
+          </dependency>
+          <dependency>
+            <groupId>io.github.ezmanish</groupId>
+            <artifactId>trafficcontrol-store-redis</artifactId>
+          </dependency>
+          <dependency>
+            <groupId>io.github.ezmanish</groupId>
+            <artifactId>trafficcontrol-metrics</artifactId>
+          </dependency>
+        </dependencies>
+        ```
+      </TabItem>
+      <TabItem label="Gradle">
+        ```kotlin
+        dependencies {
+            implementation(platform("io.github.ezmanish:trafficcontrol-bom:0.1.0"))
+            implementation("org.springframework.boot:spring-boot-starter-web")
+            implementation("io.github.ezmanish:trafficcontrol-spring-boot-starter")
+            implementation("io.github.ezmanish:trafficcontrol-store-redis")
+            implementation("io.github.ezmanish:trafficcontrol-metrics")
+        }
+        ```
+      </TabItem>
+      <TabItem label="Redis Cluster YAML">
+        ```yaml
+        trafficcontrol:
+          store: redis
+          headers:
+            style: BOTH
+          redis:
+            cluster: true
+            url: redis://node1:7000,redis://node2:7000
+            namespace: orders-service
+          policies:
+            login:
+              key: IP
+              fail-mode: FAIL_CLOSED
+              rules:
+                - id: per-min
+                  algorithm: SLIDING_WINDOW_LOG
+                  requests: 3
+                  window: 1m
+        ```
+      </TabItem>
+      <TabItem label="HTTP 429 Response">
+        ```http
+        HTTP/1.1 429 Too Many Requests
+        Content-Type: application/problem+json;charset=UTF-8
+        X-RateLimit-Remaining: 0
+        RateLimit-Reset: 12
+        Retry-After: 12
+        Cache-Control: no-store
+
+        {
+          "type": "urn:trafficcontrol:problem:rate-limit-exceeded",
+          "title": "Too Many Requests",
+          "status": 429,
+          "detail": "Request rate limit exceeded.",
+          "retryAfterSeconds": 12
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </div>
+
+  <div class="tc-levelup-copy">
+    <h3>Local in development, Redis in production</h3>
+    <p>
+      Add the BOM and Spring Boot starter to run rate limiting in memory via Caffeine and striped locks with zero external services. When deploying across multiple replicas, set <code>trafficcontrol.store=redis</code> without changing controller annotations or policies.
+    </p>
+    <p>
+      Client keys are SHA-256 hashed before reaching Redis or logs, configuration typos fail startup via <code>V-024</code> diagnostics, and denied requests emit standard IETF/legacy headers with RFC 9457 JSON errors.
+    </p>
+    <a href={docHref('getting-started/quickstart/')} class="tc-text-link">
+      Open the 5-Minute Quickstart &rarr;
+    </a>
+  </div>
+</div>
+
+## Documentation
+
+<div class="tc-docs-grid">
+<CardGrid>
+  <LinkCard
+    title="5-Minute Quickstart"
+    description="Dependencies, controllers, Docker Redis setup, curl checks, and MockMvc tests."
+    href={docHref('getting-started/quickstart/')}
+  />
+  <LinkCard
+    title="Configuration Properties"
+    description="Complete trafficcontrol.* schema table, defaults, and strict mode validation."
+    href={docHref('reference/configuration/')}
+  />
+  <LinkCard
+    title="Redis, Cluster & Resilience"
+    description="Slot hashing, topology failover, CircuitBreaker modes, and Redis configuration."
+    href={docHref('operations/redis-and-cluster/')}
+  />
+  <LinkCard
+    title="Benchmarks & Verification"
+    description="Measured JMH throughput, live redis:7 Lua roundtrips, and Cluster tests."
+    href={docHref('guides/benchmarks/')}
+  />
+</CardGrid>
+</div>

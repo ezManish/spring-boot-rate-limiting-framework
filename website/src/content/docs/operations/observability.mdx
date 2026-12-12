@@ -1,0 +1,54 @@
+---
+title: Observability & Metrics
+description: Micrometer metrics, Prometheus queries, Actuator health semantics, and structured JSON decision logging.
+---
+
+Include `io.github.ezmanish:trafficcontrol-metrics` alongside `spring-boot-starter-actuator` to auto-register Micrometer meters, adaptive event listeners, and structured JSON logging with **zero high-cardinality client identity tags**.
+
+## Micrometer Meters (`TrafficControlMetrics`)
+
+| Meter Name | Type | Tags | Meaning |
+|---|---|---|---|
+| `trafficcontrol.requests` | Counter | `policy`, `outcome` (`allow` \| `reject`), `rule`, `degraded` (`true` \| `false`) | Total decisions evaluated |
+| `trafficcontrol.decision.latency` | Timer | `policy` | Decision evaluation latency (histogram enabled) |
+| `trafficcontrol.degraded` | Counter | `policy`, `mode` (`fail_open` \| `fail_closed`) | Degraded evaluations triggered during Redis outages |
+| `trafficcontrol.breaker.state` | Gauge | `store` (`redis`) | `0` = `CLOSED`, `1` = `HALF_OPEN`, `2` = `OPEN` |
+| `trafficcontrol.policy.version` | Gauge | &mdash; | Active policy snapshot version |
+| `trafficcontrol.adaptive.factor` | Gauge | `policy` | Current AIMD multiplier (`minMultiplier..1.0`) |
+| `trafficcontrol.adaptive.signal` | Gauge | `name` (`cpu`, `inflight_ratio`, `p95_ms`, `err5xx`) | Latest sampled adaptive telemetry metric |
+| `trafficcontrol.adaptive.decreases` | Counter | `policy` | Number of AIMD multiplicative scale-downs |
+| `trafficcontrol.adaptive.increases` | Counter | `policy` | Number of AIMD additive recoveries |
+| `trafficcontrol.adaptive.signal_errors` | Counter | `signal` | Invalid/NaN or failing signal intervals |
+
+### Example PromQL Alerting & Dashboard Queries
+
+```txt
+# Rejection rate per policy
+sum(rate(trafficcontrol_requests_total{outcome="reject"}[1m])) by (policy)
+
+# Store outage rejections under FAIL_CLOSED
+increase(trafficcontrol_degraded_total{mode="fail_closed"}[5m]) > 0
+
+# Policy snapshot version drift across replicas
+count(count by (value) (trafficcontrol_policy_version)) > 1
+
+# Circuit breaker open across pods
+max(trafficcontrol_breaker_state{store="redis"}) >= 2
+```
+
+## Actuator Health (`RateLimitHealthIndicator`)
+
+Expose `management.endpoint.health.show-details: always` to inspect `components.trafficControl` at `/actuator/health`:
+
+- **Local mode:** Reports `UP` with `store=local`, `policyVersion`, and `policiesCount`.
+- **Redis mode:** Adds `circuitBreaker` (`CLOSED`, `HALF_OPEN`, or `OPEN`):
+  - When `circuitBreaker=OPEN`, health **stays `UP`** (with `degraded=true`) if global `fail-mode` and all policies use `FAIL_OPEN`.
+  - Health transitions to **`DOWN` (`HTTP 503`)** if `trafficcontrol.fail-mode=FAIL_CLOSED` or any policy uses `FAIL_CLOSED`.
+
+## Structured JSON Decision Logging
+
+Rejections and degraded evaluations log cleanly via `DecisionLoggerListener` with escaped JSON fields and SHA-256 truncated `key_hash`:
+
+```json
+{"event":"rate_limit","policy":"login","outcome":"reject","rule":"per-min","key_hash":"8001c27439650c5c","remaining":0,"retry_after_ms":19986,"degraded":false}
+```

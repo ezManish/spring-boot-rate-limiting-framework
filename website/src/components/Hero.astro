@@ -1,0 +1,45 @@
+---
+import DefaultHero from '@astrojs/starlight/components/Hero.astro';
+import { LinkButton } from '@astrojs/starlight/components';
+import { docHref } from '../utils/links';
+
+const { starlightRoute } = Astro.locals;
+const { entry } = starlightRoute;
+const { data } = entry;
+const isHome = entry.id === '' || entry.id === 'index';
+---
+
+{
+  isHome ? (
+    <section class="tc-hero not-content">
+      <svg class="tc-hero-hex-left" viewBox="0 0 240 240" fill="none" aria-hidden="true">
+        <polygon points="0,0 240,240 0,240" fill="#234815" />
+        <polygon points="0,95 145,240 0,240" fill="#5aa12c" />
+      </svg>
+
+      <svg class="tc-hero-hex-right" viewBox="0 0 240 240" fill="none" aria-hidden="true">
+        <polygon points="0,0 240,0 240,240" fill="#2d5b1a" />
+        <polygon points="95,0 240,0 240,145" fill="#6db33f" />
+      </svg>
+
+      <div class="tc-hero-inner tc-hero-centered">
+        <h1 id="_top" data-page-title class="tc-hero-title">
+          Rate Limiting for Spring Boot
+        </h1>
+        <p class="tc-hero-sub">
+          {data.hero?.tagline}
+        </p>
+        <div class="tc-hero-actions">
+          <LinkButton href={docHref('getting-started/quickstart/')} variant="primary" icon="right-arrow">
+            Get Started
+          </LinkButton>
+          <LinkButton href={docHref('getting-started/overview/')} variant="secondary" icon="open-book">
+            Reference Docs
+          </LinkButton>
+        </div>
+      </div>
+    </section>
+  ) : (
+    <DefaultHero {...Astro.props} />
+  )
+}

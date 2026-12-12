@@ -1,0 +1,26 @@
+---
+title: Security Policy
+description: Supported versions, private vulnerability reporting, and deployment security controls.
+---
+
+## Supported Versions
+
+| Version Line | Security Support | Notes |
+|---|---|---|
+| `0.1.x` | Supported | Active release (`0.1.0`) on Maven Central |
+| `0.1.0-beta.*` | Unsupported | Upgrade to `0.1.0` |
+
+## Reporting a Vulnerability
+
+Please report suspected security vulnerabilities **privately** to the project maintainers rather than opening a public GitHub issue:
+
+- Use **GitHub Private Vulnerability Reporting** (`Security` &rarr; `Advisories` &rarr; `Report a vulnerability` on [spring-boot-rate-limiting-framework](https://github.com/ezManish/spring-boot-rate-limiting-framework)).
+
+Include a minimal reproduction, affected module/version, and impact summary when possible.
+
+## Built-in Security Controls
+
+- **Proxy header spoofing defense:** `RateLimitKey.IP` ignores `X-Forwarded-For` and `Forwarded` unless `trafficcontrol.trusted-proxies` explicitly lists trusted CIDRs (`V-025`), validating hops rightmost-first.
+- **Read-only SpEL context:** `keyExpression` runs inside Spring's `SimpleEvaluationContext.forReadOnlyDataBinding()` to block type instantiation and bean access.
+- **Secured Admin Control Plane:** `trafficcontrol.admin.enabled=true` refuses to start unless a Spring Security `SecurityFilterChain` guards the Admin endpoints (`V-027`), enforced by `ROLE_TRAFFICCONTROL_ADMIN` and a 60/min `SLIDING_WINDOW_LOG` rate limit.
+- **Tenant header warning:** Configuring `policies.<name>.tenant.source: HEADER` emits a `[V-030]` warning at startup because raw headers are client-controlled unless stripped at your edge proxy.

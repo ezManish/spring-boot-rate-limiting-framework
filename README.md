@@ -1,12 +1,22 @@
-# TrafficControl: Declarative Distributed Rate Limiting for Spring Boot
+<p align="center">
+  <img src="website/public/favicon.svg" width="72" height="72" alt="TrafficControl" />
+</p>
 
-[![CI](https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/workflows/ci.yml)
-[![Maven Central](https://img.shields.io/maven-central/v/io.github.ezmanish/trafficcontrol-bom?versionPrefix=0.1.0)](https://central.sonatype.com/artifact/io.github.ezmanish/trafficcontrol-bom)
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+<h1 align="center">TrafficControl</h1>
+
+<p align="center">
+  Declarative distributed rate limiting, concurrency permit leases, and adaptive load shedding for <strong>Java 21+</strong> and <strong>Spring Boot 3.5.x (Servlet MVC)</strong>.
+</p>
+
+<p align="center">
+  <a href="https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/workflows/ci.yml"><img src="https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://central.sonatype.com/artifact/io.github.ezmanish/trafficcontrol-bom"><img src="https://img.shields.io/maven-central/v/io.github.ezmanish/trafficcontrol-bom?versionPrefix=0.1.0" alt="Maven Central" /></a>
+  <a href="https://opensource.org/licenses/Apache-2.0"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License" /></a>
+</p>
 
 **TrafficControl** is a modular, production-focused rate-limiting and concurrency-control framework for **Java 21+** and **Spring Boot 3.5.x (Servlet MVC)**. It combines rate limits, in-flight concurrency leases, client identity resolution, subscription plan overrides, adaptive throttling, and live multi-instance policy synchronization into one declarative policy engine.
 
-> **New to TrafficControl?** Start with the [5-Minute Quickstart](docs/QUICKSTART.md) or read the complete [User Guide](docs/USER_GUIDE.md).
+> **Documentation Website:** Browse the searchable [TrafficControl Reference Docs](https://ezmanish.github.io/spring-boot-rate-limiting-framework/) (built with Astro Starlight under `website/`), or start directly with the [5-Minute Quickstart](docs/QUICKSTART.md) and [User Guide](docs/USER_GUIDE.md).
 
 ---
 

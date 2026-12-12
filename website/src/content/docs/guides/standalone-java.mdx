@@ -1,0 +1,96 @@
+---
+title: Standalone Java Core
+description: Use trafficcontrol-core directly in plain Java 21 services, workers, or gRPC interceptors without Spring Boot.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+`trafficcontrol-core` has **zero external runtime dependencies** (no Spring, Servlet, Redis, or Micrometer transitive pulls). You can pair it directly with `trafficcontrol-store-local` or `trafficcontrol-store-redis` inside workers, schedulers, Netty handlers, or gRPC interceptors.
+
+## Add Core Dependencies
+
+<Tabs syncKey="build-tool">
+  <TabItem label="Maven">
+    ```xml
+    <dependencyManagement>
+      <dependencies>
+        <dependency>
+          <groupId>io.github.ezmanish</groupId>
+          <artifactId>trafficcontrol-bom</artifactId>
+          <version>0.1.0</version>
+          <type>pom</type>
+          <scope>import</scope>
+        </dependency>
+      </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+      <dependency>
+        <groupId>io.github.ezmanish</groupId>
+        <artifactId>trafficcontrol-core</artifactId>
+      </dependency>
+      <dependency>
+        <groupId>io.github.ezmanish</groupId>
+        <artifactId>trafficcontrol-store-local</artifactId>
+      </dependency>
+      <!-- Or swap / add trafficcontrol-store-redis for distributed Redis state -->
+    </dependencies>
+    ```
+  </TabItem>
+  <TabItem label="Gradle (Kotlin DSL)">
+    ```kotlin
+    dependencies {
+        implementation(platform("io.github.ezmanish:trafficcontrol-bom:0.1.0"))
+        implementation("io.github.ezmanish:trafficcontrol-core")
+        implementation("io.github.ezmanish:trafficcontrol-store-local")
+    }
+    ```
+  </TabItem>
+</Tabs>
+
+## Evaluate Policies Programmatically
+
+```java
+import io.github.ezmanish.trafficcontrol.core.api.Algorithm;
+import io.github.ezmanish.trafficcontrol.core.api.Decision;
+import io.github.ezmanish.trafficcontrol.core.api.DefaultRateLimitEngine;
+import io.github.ezmanish.trafficcontrol.core.api.Policy;
+import io.github.ezmanish.trafficcontrol.core.api.RateLimitEngine;
+import io.github.ezmanish.trafficcontrol.core.api.RateLimitKey;
+import io.github.ezmanish.trafficcontrol.core.api.RateRule;
+import io.github.ezmanish.trafficcontrol.core.api.RequestContext;
+import io.github.ezmanish.trafficcontrol.core.spi.RateLimitStore;
+import io.github.ezmanish.trafficcontrol.store.local.LocalRateLimitStore;
+import java.time.Duration;
+import java.util.List;
+
+RateLimitStore store = new LocalRateLimitStore();
+RateLimitEngine engine = new DefaultRateLimitEngine(store);
+
+Policy policy =
+    Policy.builder("api-quota")
+        .key(RateLimitKey.USER)
+        .rules(
+            List.of(
+                new RateRule("burst", Algorithm.TOKEN_BUCKET, 20, Duration.ofSeconds(10), 40),
+                new RateRule("daily", Algorithm.FIXED_WINDOW, 10_000, Duration.ofDays(1), 10_000)))
+        .build();
+
+Decision decision = engine.evaluate(new RequestContext("user-42", "api-quota", null, 1), policy);
+if (!decision.allowed()) {
+  Duration wait = decision.retryAfter();
+  // return rate-limit rejection with Retry-After header
+}
+```
+
+## Concurrency Lease Lifecycle
+
+If the evaluated `Policy` includes a `ConcurrencyConfig`, release the permit in a `finally` block (and renew long-lived leases periodically via `engine.renewLease(...)`):
+
+```java
+try {
+  // run protected work
+} finally {
+  decision.leaseId().ifPresent(leaseId -> engine.releaseLease("api-quota", "user-42", leaseId));
+}
+```

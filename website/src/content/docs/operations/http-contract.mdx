@@ -1,0 +1,75 @@
+---
+title: HTTP Headers & Problem Details
+description: Rate-limit header formats (LEGACY, IETF, BOTH) and RFC 9457 application/problem+json error payloads.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+TrafficControl emits standard HTTP rate-limit metadata on allowed and rejected requests (skipping headers on degraded `FAIL_OPEN` pass-throughs and unmatched plan-only bypasses).
+
+## Rate-Limit Headers (`trafficcontrol.headers.style`)
+
+Configure `trafficcontrol.headers.style` as `LEGACY` *(default)*, `IETF`, or `BOTH`:
+
+| Header (`LEGACY` / `BOTH`) | Header (`IETF` / `BOTH`) | Value Semantics |
+|---|---|---|
+| `X-RateLimit-Limit` | `RateLimit-Limit` | Configured limit (or `burst` for Token Bucket / GCRA) of the binding rule |
+| `X-RateLimit-Remaining` | `RateLimit-Remaining` | Remaining permits (`>= 0`) |
+| `X-RateLimit-Reset` | &mdash; | **Unix epoch seconds** when the quota replenishes |
+| &mdash; | `RateLimit-Reset` | **Delta seconds** (`ceil((resetAtMs - nowMs) / 1000)`) from the current request |
+| `Retry-After` *(on reject)* | `Retry-After` *(on reject)* | Wait interval in whole seconds (`>= 1`) |
+| `Cache-Control: no-store` *(on reject)* | `Cache-Control: no-store` *(on reject)* | Prevents caches and CDNs from storing `429` or `503` denials |
+
+## RFC 9457 `application/problem+json` Rejections
+
+All rejected requests return `Content-Type: application/problem+json;charset=UTF-8` with `type` prefixed by `trafficcontrol.problem.base-uri` (default `urn:trafficcontrol:problem:`):
+
+<Tabs syncKey="problem-variant">
+  <TabItem label="Rate Limit Exceeded (429)">
+    ```json
+    {
+      "type": "urn:trafficcontrol:problem:rate-limit-exceeded",
+      "title": "Too Many Requests",
+      "status": 429,
+      "detail": "Request rate limit exceeded.",
+      "retryAfterSeconds": 12
+    }
+    ```
+  </TabItem>
+  <TabItem label="Concurrency Limit Exceeded (429)">
+    ```json
+    {
+      "type": "urn:trafficcontrol:problem:concurrency-limit-exceeded",
+      "title": "Too Many Requests",
+      "status": 429,
+      "detail": "Concurrent execution limit exceeded.",
+      "retryAfterSeconds": 5
+    }
+    ```
+  </TabItem>
+  <TabItem label="Store Unavailable (429 / 503)">
+    Emitted when `fail-mode: FAIL_CLOSED` applies during a Redis outage (`status` is `429` by default, or `503 Service Unavailable` when `trafficcontrol.fail-closed-status: 503`):
+    ```json
+    {
+      "type": "urn:trafficcontrol:problem:store-unavailable",
+      "title": "Service Unavailable",
+      "status": 503,
+      "detail": "Rate limit backing store is temporarily unavailable.",
+      "retryAfterSeconds": 5
+    }
+    ```
+  </TabItem>
+  <TabItem label="Identity Required (429)">
+    Emitted when `on-missing-key: REJECT` fails to resolve an identity (`retryAfterSeconds` is omitted):
+    ```json
+    {
+      "type": "urn:trafficcontrol:problem:identity-required",
+      "title": "Too Many Requests",
+      "status": 429,
+      "detail": "Client identity is required for this endpoint."
+    }
+    ```
+  </TabItem>
+</Tabs>
+
+Set `trafficcontrol.problem.expose-details: true` during staging/internal diagnostics to append `policy` and `rule` fields to rejection bodies, or `trafficcontrol.problem.include-instance: true` to include `instance: urn:uuid:...`. Keep `expose-details: false` *(default)* on public internet-facing APIs.

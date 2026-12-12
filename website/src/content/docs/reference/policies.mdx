@@ -1,0 +1,126 @@
+---
+title: Policies & Annotations
+description: Define rate-limiting policies via @RateLimit, @RateLimitPolicy, or annotation-free YAML URL rules.
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+TrafficControl supports three ways to attach policies to Spring MVC endpoints: inline method/class annotations, named YAML policies referenced by `@RateLimitPolicy`, and annotation-free URL Ant pattern rules.
+
+## Matching Precedence
+
+When multiple sources match an HTTP request, TrafficControl resolves the policy in strict precedence order (highest to lowest):
+
+1. **Method annotation:** `@RateLimit(...)` or `@RateLimitPolicy("name")` directly on the controller method.
+2. **Class annotation:** `@RateLimit(...)` or `@RateLimitPolicy("name")` on the controller class.
+3. **YAML URL path rules:** `trafficcontrol.rules[]`, ordered by Spring `AntPathMatcher` pattern specificity and HTTP method specificity.
+4. **No match:** The request bypasses throttling with no headers emitted.
+
+<Aside type="danger" title="Forbidden Combination (V-021)">
+Placing both `@RateLimit` and `@RateLimitPolicy` on the same controller class or handler method fails application startup with `[V-021]`.
+</Aside>
+
+Inline `@RateLimit` annotations compile into unique synthetic policy identifiers (`Fqcn#method(ParamType...)` or class name) so overloaded methods and separate controllers never accidentally share counters.
+
+## Defining Policies
+
+<Tabs syncKey="policy-style">
+  <TabItem label="Inline @RateLimit">
+    ```java
+    @RestController
+    @RequestMapping("/api")
+    public class OrderController {
+
+      @GetMapping("/orders")
+      @RateLimit(
+          requests = 10,
+          window = "1m",
+          burst = 15,
+          key = RateLimitKey.USER,
+          algorithm = Algorithm.TOKEN_BUCKET)
+      public List<String> listOrders() {
+        return List.of("order-1");
+      }
+
+      @GetMapping("/export")
+      @RateLimit(
+          key = RateLimitKey.TENANT,
+          rules = {
+            @Limit(id = "burst", requests = 3, window = "1s", algorithm = Algorithm.GCRA),
+            @Limit(id = "hourly", requests = 500, window = "1h", algorithm = Algorithm.FIXED_WINDOW)
+          })
+      public String export() {
+        return "exported";
+      }
+    }
+    ```
+  </TabItem>
+  <TabItem label="Named @RateLimitPolicy">
+    Controller code stays minimal while limits live in configuration (and can be updated at runtime via the Admin API):
+
+    ```java
+    @PostMapping("/login")
+    @RateLimitPolicy("login")
+    public Map<String, String> login() {
+      return Map.of("status", "authenticated");
+    }
+    ```
+
+    ```yaml
+    trafficcontrol:
+      policies:
+        login:
+          key: IP
+          fail-mode: FAIL_CLOSED
+          rules:
+            - id: per-min
+              algorithm: SLIDING_WINDOW_LOG
+              requests: 3
+              window: 1m
+    ```
+  </TabItem>
+  <TabItem label="YAML URL Path Rules">
+    Apply named policies without modifying controller source files:
+
+    ```yaml
+    trafficcontrol:
+      policies:
+        catalog-read:
+          key: IP
+          rules:
+            - id: read-burst
+              requests: 60
+              window: 1m
+      rules:
+        - path: /api/catalog/**
+          method: GET
+          policy: catalog-read
+    ```
+  </TabItem>
+</Tabs>
+
+## Full `@RateLimit` & `@Limit` Attributes
+
+```java
+@RateLimit(
+    requests = 10,                        // single-rule requests when rules[] is empty
+    window = "1m",                        // duration syntax: ^\d+(ms|s|m|h|d)$, 1ms..7d
+    burst = 0,                            // 0 defaults to requests (TOKEN_BUCKET & GCRA only)
+    key = RateLimitKey.COMPOSITE,
+    components = {RateLimitKey.TENANT, RateLimitKey.ENDPOINT},
+    apiKeyHeader = "X-API-Key",           // used when key = API_KEY
+    claim = "sub",                        // used when key = JWT_CLAIM
+    keyResolver = "",                     // Spring bean name when key = CUSTOM
+    keyExpression = "",                   // optional SpEL overriding built-in key strategies
+    onMissingKey = OnMissingKeyStrategy.FALLBACK_IP,
+    algorithm = Algorithm.TOKEN_BUCKET,
+    onFailure = "",                       // "FAIL_OPEN", "FAIL_CLOSED", or "" (inherit global)
+    rules = {
+      @Limit(id = "fast", requests = 3, window = "1s", algorithm = Algorithm.GCRA, burst = 3)
+    }
+)
+```
+
+<Aside type="tip">
+When `@RateLimit(rules = {...})` is provided, individual `@Limit` rules override the top-level `requests`, `window`, `burst`, and `algorithm` defaults. Top-level `algorithm` defaults to `TOKEN_BUCKET` when omitted.
+</Aside>

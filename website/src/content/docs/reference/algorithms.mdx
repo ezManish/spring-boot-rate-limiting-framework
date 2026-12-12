@@ -1,0 +1,43 @@
+---
+title: Algorithms & Multi-Rule Atomicity
+description: Compare all five rate-limiting algorithms and learn how multi-rule and concurrency evaluation remains atomic.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Every algorithm in TrafficControl is verified by a shared conformance suite (`AlgorithmConformanceTest`) so in-process local execution and distributed Redis Lua execution (`tc_decide.lua`) behave identically—including fast-deny semantics when `cost > burst`.
+
+## Supported Algorithms (`Algorithm`)
+
+| Algorithm | YAML / Enum Name | State Cost | Burst Behavior | Best Use Case |
+|---|---|---|---|---|
+| **Token Bucket** | `TOKEN_BUCKET` | 2 numbers (`tokens`, `ts`) | Allows burst up to `burst`; refills continuously at `requests / window` | General HTTP APIs needing controlled burst tolerance *(default)* |
+| **GCRA / Leaky Bucket** | `GCRA` (alias `LEAKY_BUCKET`) | 1 timestamp (`tat` in &mu;s) | Smooth spacing (`T = window / requests`), burst tolerance `burst * T` | Steady traffic pacing, search, payment & downstream protection |
+| **Fixed Window** | `FIXED_WINDOW` | 2 numbers (`count`, `ws`) | Allows up to `2x` requests across an epoch boundary | Low-cost coarse quotas (hourly / daily limits) |
+| **Sliding Window Counter** | `SLIDING_WINDOW_COUNTER` | 3 numbers (`prev`, `curr`, `ws`) | Weighted interpolation between current and previous windows | Near-sliding accuracy with O(1) memory |
+| **Sliding Window Log** | `SLIDING_WINDOW_LOG` | O(R) timestamps (`R <= 10,000`) | Exact sliding window with zero boundary burst | Strict security-sensitive endpoints (`login`, OTP, Admin API) |
+
+<Aside type="note" title="LEAKY_BUCKET Alias">
+Both YAML configuration and the JSON Admin REST API deserialize `"LEAKY_BUCKET"` directly to `Algorithm.GCRA`.
+</Aside>
+
+## Bounds & Guardrails
+
+- **`window` range:** `1ms` through `7d` (`^\d+(ms|s|m|h|d)$`).
+- **`requests` range:** `1` through `1,000,000,000` (capped at `<= 10,000` for `SLIDING_WINDOW_LOG`, enforced at startup via `V-009`).
+- **`burst` rules:** Allowed only with `TOKEN_BUCKET` and `GCRA` (`V-007`). Both `requests * windowMs` and `burst * windowMs` must be `<= 4e15`.
+- **`GCRA` emission interval:** Must be `>= 1 us` (`requests <= windowMs * 1000`, enforced via `V-008`).
+
+## Atomic Multi-Rule + Concurrency Evaluation
+
+A single policy can stack up to **8 rate rules** plus **1 concurrency rule**—for example:
+
+- Rule `r1`: `5` requests per `1s` (`GCRA`)
+- Rule `r2`: `100` requests per `1m` (`TOKEN_BUCKET`)
+- Concurrency: `max = 4` concurrent in-flight calls
+
+TrafficControl evaluates **all** rules before writing any mutation:
+
+1. **All-or-nothing commit:** If any rate rule or concurrency check denies the request, **zero tokens/counters or leases are mutated** anywhere in the policy (`local` striped lock or single Redis `EVALSHA` script).
+2. **Response header selection on allow:** Headers reflect the **most constraining rule** (the rule with the lowest `remaining / limit` ratio).
+3. **Retry-After selection on denial:** `Retry-After` reflects the denying rule requiring the longest wait (`retryAfterMs`).

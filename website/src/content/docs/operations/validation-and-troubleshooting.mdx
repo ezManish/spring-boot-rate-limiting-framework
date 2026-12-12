@@ -1,0 +1,44 @@
+---
+title: Validation Codes & Troubleshooting
+description: Complete V-001 through V-030 startup diagnostic reference and common fixes.
+---
+
+TrafficControl validates every YAML policy, annotation, proxy CIDR, Redis configuration, and Admin security setup before serving traffic. Errors abort startup cleanly via `TrafficControlFailureAnalyzer` with actionable `[V-*]` diagnostics; warnings (`W`) log at startup and proceed.
+
+## Startup Diagnostic Codes (`V-001`–`V-030`)
+
+| Code | Sev | Meaning & Resolution |
+|---|---|---|
+| `V-001` | E | Policy name must match `^[a-z][a-z0-9-]{1,62}$` (lowercase letters, digits, hyphens) |
+| `V-002` | E | Policy must define 1–8 rate rules, a `concurrency` block, or `plans` |
+| `V-003` | E | Rule IDs must match `^[a-z0-9-]{1,32}$` and be unique inside a policy |
+| `V-004` | E | `requests` must be `1..1,000,000,000` |
+| `V-005`, `V-006` | E | `window` must match `^\d+(ms\|s\|m\|h\|d)$` in range `1ms..7d` |
+| `V-007` | E | `burst >= 1` is allowed only on `TOKEN_BUCKET` & `GCRA`; `requests * windowMs` and `burst * windowMs` must be `<= 4e15` |
+| `V-008` | E | `GCRA` emission interval must be `>= 1 us` (`requests <= windowMs * 1000`) |
+| `V-009` | E | `SLIDING_WINDOW_LOG` capped at `<= 10,000` requests per window |
+| `V-010`, `V-011`, `V-013` | E | `concurrency.max` in `1..100,000`; `lease-ttl` in `1s..1h`; `wait` in `0ms..30s` |
+| `V-012` | W | `concurrency.lease-ttl` is shorter than `spring.mvc.async.request-timeout` or `server.tomcat.connection-timeout` |
+| `V-014` | E | Missing `key-resolver`, `api-key-header`, or `claim` for selected `RateLimitKey` (or invalid SpEL `keyExpression`) |
+| `V-015` | E | `fail-mode` must be `FAIL_OPEN` or `FAIL_CLOSED`; `fail-closed-status` must be `429` or `503` |
+| `V-016` | E | Invalid `on-missing-key` strategy |
+| `V-017` | E | Plan overrides must specify valid positive `requests`, `window`, `burst`, and `GCRA` precision |
+| `V-018` | E | Path rules require non-blank pattern, unique `(method, path)`, and an existing `policy` name |
+| `V-019` | W | Distinct path rules with identical Ant specificity overlap (e.g., `/api/*/items` vs `/api/v1/*`) |
+| `V-020`, `V-021` | E | `@RateLimitPolicy` points to an unknown policy, or `@RateLimit` and `@RateLimitPolicy` appear on the same class/method |
+| `V-022` | E | Invalid `store`, invalid/missing `redis.url` / `redis.namespace`, or negative timeouts |
+| `V-023` | E | Adaptive `min-multiplier` must lie in `(0, 1)` and `target-p95` must be `>= 1ms` |
+| `V-024` | E/W | Unknown `trafficcontrol.*` property or invalid `schema-version` (error when `strict: true`, warning when `strict: false`) |
+| `V-025`, `V-026` | E | Malformed CIDR in `trusted-proxies`, or invalid `headers.style` |
+| `V-027` | E | `admin.enabled=true` requires a Spring Security `SecurityFilterChain` bean protecting the admin path |
+| `V-028` | W | Duplicate identical rules defined inside one policy |
+| `V-029` | E | `COMPOSITE` requires 2–3 distinct components from `{USER, IP, API_KEY, JWT_CLAIM, TENANT, ENDPOINT}` and is forbidden for other keys |
+| `V-030` | E/W | `TENANT` requires `tenant.name`; `tenant.source: HEADER` emits a warning |
+
+## Common Troubleshooting
+
+- **Startup fails with `[V-024] Unknown configuration key`:** Fix typos flagged in the `"did you mean ...?"` hint (e.g., `fail-mode` instead of `on-failure`), or set `trafficcontrol.strict=false` temporarily while migrating config files.
+- **All users behind a proxy share one rate limit bucket:** Set `trafficcontrol.trusted-proxies` to your proxy/load-balancer CIDR (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) so `RateLimitKey.IP` trusts `X-Forwarded-For` hops.
+- **`PUT /trafficcontrol/admin/policies/{name}` returns `412 Precondition Failed`:** Fetch the latest `ETag` from `GET /policies` or `GET /policies/{name}` and retry with `If-Match: "<version>"`.
+- **`PUT /trafficcontrol/admin/policies/{name}` returns `403 Forbidden`:** Confirm the authenticated principal holds `ROLE_TRAFFICCONTROL_ADMIN` (matching `trafficcontrol.admin.role`).
+- **Redis Cluster rejects with `CROSSSLOT`:** Verify `trafficcontrol.redis.namespace` contains no `{` or `}` characters and avoid passing unformatted keys directly to Redis commands outside `RedisRateLimitStore`.

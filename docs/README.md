@@ -1,5 +1,6 @@
 # API Traffic Control Framework — Documentation Set
 Start here for application integration and operations:
+- **[Documentation Website (Astro Starlight)](https://ezmanish.github.io/spring-boot-rate-limiting-framework/)** — Searchable GitHub Pages reference site (`website/`, local preview via `npm --prefix website run dev`)
 - **[5-Minute Quickstart](QUICKSTART.md)** — Maven/Gradle setup, annotations, local & Redis config, `curl`, and tests
 - **[Complete User & Operator Guide](USER_GUIDE.md)** — Full configuration schema, algorithms, SpEL/keys, leases, adaptive controller, Admin API, metrics, standalone Core API, and `V-001`..`V-030`
 - **[Operations & Deployment Runbook](23_OPERATIONS_RUNBOOK.md)** — Redis sizing, rollouts, alerts, and troubleshooting

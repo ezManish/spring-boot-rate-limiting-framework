@@ -1,0 +1,24 @@
+---
+title: Privacy Policy
+description: Static documentation site privacy practices and TrafficControl zero-PII identity hashing.
+---
+
+## Documentation Website
+
+This static documentation website is hosted on **GitHub Pages** and does **not**:
+
+- Set tracking cookies or advertising identifiers.
+- Run third-party analytics, session replay, or behavioral telemetry scripts (`ASTRO_TELEMETRY_DISABLED=1`).
+- Transmit search queries to an external search SaaS—built-in documentation search (**Pagefind**) downloads static index chunks directly to your browser and executes queries locally.
+
+Basic HTTP server logs (IP address, user agent, timestamp) may be processed by GitHub Pages infrastructure according to the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+---
+
+## TrafficControl Library Runtime
+
+When integrated into your Spring Boot application:
+
+- **Zero external phone-home:** `trafficcontrol-*` modules never connect to any external service outside your configured Redis endpoints.
+- **No raw PII storage or logging:** Resolved client keys (principals, IPs, API keys, JWT claims) are hashed with SHA-256 truncation via `KeyHashUtil` inside `trafficcontrol-spring-boot-starter` before keys leave for Redis, Micrometer metrics, or structured JSON decision logs (`key_hash`).
+- **Response headers:** Error responses obey `trafficcontrol.problem.expose-details` (`false` by default) so internal policy and rule names are omitted unless explicitly enabled.

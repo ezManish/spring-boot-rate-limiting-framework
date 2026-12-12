@@ -1,0 +1,35 @@
+---
+title: Architecture & Modules
+description: Choose the right TrafficControl Maven artifacts and review dependency management details.
+---
+
+TrafficControl splits its pure-Java engine, backing stores, telemetry, and Spring Boot integration into focused modules aligned by `io.github.ezmanish:trafficcontrol-bom:0.1.0`.
+
+## Published Artifacts (`io.github.ezmanish`)
+
+| Artifact | Required? | Purpose |
+|---|---|---|
+| `trafficcontrol-bom` | Recommended | Bill of Materials keeping all TrafficControl module versions synchronized |
+| `trafficcontrol-spring-boot-starter` | Spring Boot apps | Auto-configuration, MVC `RateLimitInterceptor`, Admin REST API, startup validator (`V-001`–`V-030`), and `trafficcontrol-store-local` |
+| `trafficcontrol-store-redis` | Multi-node / Cluster | Lettuce-based distributed store executing `tc_decide.lua` and `tc_lease_extend.lua`, Cluster slot tagging, `NOSCRIPT` recovery, and `CircuitBreaker` |
+| `trafficcontrol-metrics` | Production telemetry | `TrafficControlMetrics` (10 Micrometer meters), `MetricsDecisionListener`, `MetricsAdaptiveListener`, and sanitized JSON `DecisionLoggerListener` |
+| `trafficcontrol-core` | Pulled automatically | Pure Java 21 engine (`DefaultRateLimitEngine`), 5 algorithms, `AdaptiveController`, and SPI interfaces with zero external runtime dependencies |
+| `trafficcontrol-store-local` | Pulled automatically | Caffeine-backed thread-safe in-memory `LocalRateLimitStore` using 256 striped `ReentrantLock`s |
+
+## Dependency Selection Matrix
+
+- **Single-instance Spring Boot service (local store only):** Add `trafficcontrol-spring-boot-starter`.
+- **Multi-instance Spring Boot service (shared Redis / Redis Cluster):** Add `trafficcontrol-spring-boot-starter` + `trafficcontrol-store-redis`.
+- **Actuator, Prometheus & JSON audit logs:** Add `trafficcontrol-metrics` + `spring-boot-starter-actuator` (+ `micrometer-registry-prometheus` if scraping `/actuator/prometheus`).
+- **OAuth2 / JWT claims (`JWT_CLAIM` or `TENANT` `CLAIM`):** Include `spring-boot-starter-oauth2-resource-server` or `spring-security-oauth2-core`; `ClaimAccessor` resolution activates automatically.
+- **Standalone Java without Spring:** Depend directly on `trafficcontrol-core` + `trafficcontrol-store-local` (or `trafficcontrol-store-redis`). See [Standalone Java Core](../../guides/standalone-java/).
+
+## Module Boundary Enforcement
+
+Inside the repository build, Maven Enforcer (`bannedDependencies`) guarantees `trafficcontrol-core` never acquires compile/runtime dependencies on Spring, Servlet APIs, Lettuce, or Micrometer.
+
+## Spring Boot & Runtime Overrides Baseline
+
+- **Baseline tested against:** **Java 21+** and **Spring Boot `3.5.16`** (**Spring Framework `6.2.19`**).
+- **Parent repository overrides:** In the framework's own multi-module build (`trafficcontrol-parent`), Tomcat Embed (`core`, `el`, `websocket`, `jasper`) is aligned to `10.1.63`, alongside Jackson `2.23.0`, Netty `4.1.142.Final`, and Log4j `2.26.1`.
+- Applications inheriting from `spring-boot-starter-parent` govern their own transitive patch versions via Spring Boot's BOM unless you explicitly override them in your own build.

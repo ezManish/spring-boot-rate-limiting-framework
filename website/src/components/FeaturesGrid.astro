@@ -1,0 +1,129 @@
+---
+import { docHref } from '../utils/links';
+---
+
+<div class="tc-spring-features not-content">
+  <a href={docHref('reference/policies/')} class="tc-spring-card">
+    <div class="tc-spring-icon" aria-hidden="true">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none">
+        <path d="M24 14 60 30v32l-6 4V34L18 18l6-4Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M18 18 54 34v32L18 50V18Z" fill="var(--tc-feat-bg)" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M18 27 54 43" stroke="currentColor" stroke-width="1.8"/>
+        <circle cx="23" cy="23.5" r="1.4" fill="currentColor"/>
+        <circle cx="27.5" cy="25.5" r="1.4" fill="currentColor"/>
+        <path d="M24 38l16 7.2M24 44l12 5.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        <path d="M41 49l13 5.5-5.5 3.5 3 6.5-3.2 1.4-3-6.5-4.3 3V49Z" fill="currentColor"/>
+      </svg>
+    </div>
+    <h3>Declarative Rules</h3>
+    <p>Attach inline annotations, named YAML policies, or Ant URL path rules with deterministic precedence and startup typo checks.</p>
+  </a>
+
+  <a href={docHref('reference/algorithms/#atomic-multi-rule--concurrency-evaluation')} class="tc-spring-card">
+    <div class="tc-spring-icon" aria-hidden="true">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none">
+        <path d="M14 52 40 39l26 13-26 13-26-13Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M27 45.5 53 58.5M53 45.5 27 58.5" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+        <path d="m40 16 10 5-10 5-10-5 10-5Z" fill="currentColor"/>
+        <path d="M30 21v10l10 5V26l-10-5Z" fill="var(--tc-feat-bg)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M50 21v10l-10 5V26l10-5Z" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="m24 34 9 4.5-9 4.5-9-4.5 9-4.5Z" fill="currentColor"/>
+        <path d="M15 38.5v9l9 4.5v-9l-9-4.5Z" fill="var(--tc-feat-bg)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M33 38.5v9l-9 4.5v-9l9-4.5Z" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="m56 34 9 4.5-9 4.5-9-4.5 9-4.5Z" fill="currentColor"/>
+        <path d="M47 38.5v9l9 4.5v-9l-9-4.5Z" fill="var(--tc-feat-bg)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M65 38.5v9l-9 4.5v-9l9-4.5Z" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <h3>Atomic Multi-Rule</h3>
+    <p>Evaluate up to eight rate rules alongside a concurrency permit inside a single atomic local lock or Redis Lua commit.</p>
+  </a>
+
+  <a href={docHref('reference/algorithms/')} class="tc-spring-card">
+    <div class="tc-spring-icon" aria-hidden="true">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none">
+        <ellipse cx="40" cy="40" rx="26" ry="11" stroke="currentColor" stroke-width="1.8"/>
+        <ellipse cx="40" cy="40" rx="26" ry="11" transform="rotate(-32 40 40)" stroke="currentColor" stroke-width="1.8"/>
+        <ellipse cx="40" cy="40" rx="26" ry="11" transform="rotate(32 40 40)" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M40 31c6 0 11 2.2 11 5v8c0 2.8-5 5-11 5s-11-2.2-11-5v-8c0-2.8 5-5 11-5Z" fill="var(--tc-feat-bg)" stroke="currentColor" stroke-width="1.8"/>
+        <ellipse cx="40" cy="36" rx="11" ry="5" fill="currentColor"/>
+        <circle cx="19" cy="30" r="2.5" fill="currentColor"/>
+        <circle cx="62" cy="48" r="2.5" fill="currentColor"/>
+      </svg>
+    </div>
+    <h3>Five Algorithms</h3>
+    <p>Conformance-tested Token Bucket, GCRA (Leaky Bucket), Fixed Window, Sliding Counter, and Sliding Log across stores.</p>
+  </a>
+
+  <a href={docHref('reference/concurrency-and-adaptive/')} class="tc-spring-card">
+    <div class="tc-spring-icon" aria-hidden="true">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none">
+        <path d="M44 13h5l-4 20h13L37 66l-5-1 5-22H23l21-30Z" fill="var(--tc-feat-bg)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M44 13 23 43h14l-5 22 21-30H40l4-22Z" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <h3>Concurrency Leases</h3>
+    <p>Cap parallel executions per client with bounded wait queues, background lease renewals, and automatic Servlet async release.</p>
+  </a>
+
+  <a href={docHref('operations/redis-and-cluster/')} class="tc-spring-card">
+    <div class="tc-spring-icon" aria-hidden="true">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none">
+        <path d="M27 56h31a12 12 0 0 0 2.2-23.8A16 16 0 0 0 29 28a13 13 0 0 0-2 28Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+        <path d="M22 52h31a11 11 0 0 0 2-21.8A15 15 0 0 0 24 26a12 12 0 0 0-2 26Z" fill="var(--tc-feat-bg)" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="31" cy="41" r="2.5" fill="currentColor"/>
+        <circle cx="40" cy="36" r="2.5" fill="currentColor"/>
+        <circle cx="49" cy="41" r="2.5" fill="currentColor"/>
+        <path d="m31 41 9-5 9 5" stroke="currentColor" stroke-width="1.7"/>
+      </svg>
+    </div>
+    <h3>Redis &amp; Cluster</h3>
+    <p>Start locally in memory, then scale to Standalone Redis or Cluster with same-slot hashing, circuit breaking, and failover refresh.</p>
+  </a>
+
+  <a href={docHref('reference/concurrency-and-adaptive/#adaptive-aimd-rate-limiting')} class="tc-spring-card">
+    <div class="tc-spring-icon" aria-hidden="true">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none">
+        <path d="M22 18h39a3 3 0 0 1 3 3v33a3 3 0 0 1-3 3H22a3 3 0 0 1-3-3V21a3 3 0 0 1 3-3Z" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M17 23h39a3 3 0 0 1 3 3v33a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V26a3 3 0 0 1 3-3Z" fill="var(--tc-feat-bg)" stroke="currentColor" stroke-width="2"/>
+        <path d="M21 37h31" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.6" stroke-dasharray="3 3"/>
+        <path d="M21 49h7l5-15 6 20 5-11 8-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="33" cy="34" r="2.5" fill="currentColor"/>
+        <circle cx="52" cy="36" r="2.5" fill="currentColor"/>
+      </svg>
+    </div>
+    <h3>Adaptive Shedding</h3>
+    <p>Dynamically dial down rate limits on process CPU, Tomcat saturation, p95 latency, or 5xx surges using AIMD control loops.</p>
+  </a>
+
+  <a href={docHref('operations/admin-api/')} class="tc-spring-card">
+    <div class="tc-spring-icon" aria-hidden="true">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none">
+        <ellipse cx="48" cy="35" rx="10" ry="16" transform="rotate(-24 48 35)" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.9"/>
+        <path d="m25 27.5 16.5-7.3M37 56.5l17.5-7.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+        <ellipse cx="31" cy="42" rx="10" ry="16" transform="rotate(-24 31 42)" fill="var(--tc-feat-bg)" stroke="currentColor" stroke-width="2"/>
+        <rect x="27" y="38" width="4.8" height="4.8" fill="currentColor" transform="rotate(-24 27 38)"/>
+        <rect x="44" y="33" width="4.8" height="4.8" fill="currentColor" transform="rotate(-24 44 33)"/>
+        <rect x="13" y="47" width="4.8" height="4.8" stroke="currentColor" stroke-width="1.6"/>
+        <rect x="61" y="25" width="4.5" height="4.5" fill="currentColor"/>
+      </svg>
+    </div>
+    <h3>Live Admin &amp; Sync</h3>
+    <p>Update, audit, and roll back named policies without restarts via secured REST endpoints, ETag locking, and Redis Pub/Sub.</p>
+  </a>
+
+  <a href={docHref('operations/observability/')} class="tc-spring-card">
+    <div class="tc-spring-icon" aria-hidden="true">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none">
+        <path d="M36 16h24v34H36V16Z" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M30 22h24v34H30V22Z" fill="var(--tc-feat-bg)" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M36 30h12M36 36h12M36 42h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M29 37v28M15 51h28M19.1 41.1l19.8 19.8M38.9 41.1 19.1 60.9" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+        <circle cx="29" cy="51" r="10.2" fill="var(--tc-feat-bg)" stroke="currentColor" stroke-width="2"/>
+        <circle cx="29" cy="51" r="4.2" fill="currentColor"/>
+      </svg>
+    </div>
+    <h3>Observability &amp; RFC</h3>
+    <p>Ship IETF and legacy headers, RFC 9457 JSON errors, ten Micrometer meters, Actuator health, and SHA-256 hashed logs.</p>
+  </a>
+</div>

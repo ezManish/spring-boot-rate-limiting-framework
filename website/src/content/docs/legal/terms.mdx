@@ -1,0 +1,11 @@
+---
+title: Terms of Use
+description: Open-source license scope, warranty disclaimer, and documentation usage terms for TrafficControl.
+---
+
+By using **TrafficControl** libraries (`io.github.ezmanish:trafficcontrol-*`) or reading this documentation website, you agree to the following terms:
+
+1. **Software & Documentation License:** Source code, configuration schemas, and documentation are made available under the [Apache License, Version 2.0](../license/).
+2. **No Warranty ("As Is"):** Per Apache License 2.0 Sections 7 and 8, TrafficControl and all accompanying documentation are provided on an **"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND**, either express or implied (including fitness for a particular rate-limiting SLA or third-party Redis infrastructure availability).
+3. **Production Verification Responsibility:** Operators are responsible for configuring fail modes (`FAIL_OPEN` vs `FAIL_CLOSED`), trusted proxy CIDRs (`trafficcontrol.trusted-proxies`), Redis `volatile-lru` eviction policies, and Spring Security controls around Admin endpoints appropriate for their environment.
+4. **Independent Project Notice:** *TrafficControl* is an independent open-source project and is not affiliated with or endorsed by Spring, VMware / Broadcom, or Redis Ltd.

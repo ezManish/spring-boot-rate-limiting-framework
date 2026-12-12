@@ -1,0 +1,98 @@
+---
+title: Configuration Properties
+description: Complete searchable reference for every trafficcontrol.* property, type, default, and validation rule.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+With `trafficcontrol.strict=true` *(default)*, startup fails with `[V-024]` and "did you mean ...?" hints if any unknown property appears under `trafficcontrol.*`.
+
+## Top-Level Properties (`trafficcontrol.*`)
+
+| Property | Type / Values | Default | Description |
+|---|---|---|---|
+| `trafficcontrol.enabled` | `boolean` | `true` | Master toggle disabling interception and validation when `false` |
+| `trafficcontrol.strict` | `boolean` | `true` | Fail startup on unknown keys under `trafficcontrol.*` (`V-024`) |
+| `trafficcontrol.schema-version` | `Integer` | `1` | Configuration schema guard; must equal `1` |
+| `trafficcontrol.store` | `local` \| `redis` | `local` | Backing store (`redis` requires `trafficcontrol-store-redis`) |
+| `trafficcontrol.fail-mode` | `FAIL_OPEN` \| `FAIL_CLOSED` | `FAIL_OPEN` | Default store-failure handling when a policy omits `fail-mode` |
+| `trafficcontrol.fail-closed-status` | `429` \| `503` | `429` | HTTP status returned on `FAIL_CLOSED` rejections (`V-015`) |
+| `trafficcontrol.trusted-proxies` | `List<String>` CIDRs | `[]` | Trusted reverse-proxy CIDRs for `X-Forwarded-For` parsing (`V-025`) |
+| `trafficcontrol.adaptive.enabled` | `boolean` | `true` | Global adaptive kill switch (`false` holds all multipliers at `1.0`) |
+
+## HTTP Headers & Problem Details
+
+| Property | Type / Values | Default | Description |
+|---|---|---|---|
+| `trafficcontrol.headers.enabled` | `boolean` | `true` | Emit rate-limit headers on non-degraded responses |
+| `trafficcontrol.headers.style` | `LEGACY` \| `IETF` \| `BOTH` | `LEGACY` | `X-RateLimit-*` (`LEGACY`), `RateLimit-*` (`IETF`), or both (`V-026`) |
+| `trafficcontrol.problem.base-uri` | `String` | `urn:trafficcontrol:problem:` | URN prefix for RFC 9457 `type` field |
+| `trafficcontrol.problem.expose-details` | `boolean` | `false` | Include `policy` and `rule` JSON fields in error payloads |
+| `trafficcontrol.problem.include-instance` | `boolean` | `false` | Include `instance: urn:uuid:<X-Request-Id or random UUID>` |
+
+## Local Store (`trafficcontrol.local.*`)
+
+| Property | Type | Default | Description |
+|---|---|---|---|
+| `trafficcontrol.local.max-keys` | `long` | `100000` | Maximum Caffeine cache entries and concurrency key tracking capacity |
+| `trafficcontrol.local.idle-ttl` | `Duration` | `10m` | Minimum retention (auto-extended to `max(idleTtl, resetDelta, 2 * window)`) |
+
+## Redis Store (`trafficcontrol.redis.*`)
+
+<Aside type="note">
+Both `url` and `namespace` are strictly required whenever `trafficcontrol.store=redis` (`V-022`).
+</Aside>
+
+| Property | Type | Default | Description |
+|---|---|---|---|
+| `trafficcontrol.redis.url` | `String` | &mdash; | Standalone URI (`redis://host:6379`, `rediss://...`) or comma-separated Cluster seeds |
+| `trafficcontrol.redis.namespace` | `String` | &mdash; | Isolation prefix matching `^[a-zA-Z0-9_.-]{1,80}$` (no `{` or `}`) |
+| `trafficcontrol.redis.cluster` | `boolean` | `false` | Use topology-aware `RedisClusterClient` |
+| `trafficcontrol.redis.ssl` | `boolean` | `false` | Enable TLS (`rediss://` also enables SSL via Lettuce) |
+| `trafficcontrol.redis.username` | `String` | `null` | Redis ACL username |
+| `trafficcontrol.redis.password` | `String` | `null` | Redis AUTH password |
+| `trafficcontrol.redis.command-timeout` | `Duration` | `2s` | Lettuce command timeout |
+| `trafficcontrol.redis.connect-timeout` | `Duration` | `2s` | Lettuce TCP connect timeout |
+| `trafficcontrol.redis.circuit-breaker.failure-threshold` | `int` | `5` | Consecutive I/O failures before tripping `OPEN` |
+| `trafficcontrol.redis.circuit-breaker.open-duration` | `Duration` | `5s` | Cool-off duration in `OPEN` before a single `HALF_OPEN` probe |
+
+## Admin Control Plane (`trafficcontrol.admin.*`)
+
+| Property | Type | Default | Description |
+|---|---|---|---|
+| `trafficcontrol.admin.enabled` | `boolean` | `false` | Enables REST Admin endpoints (requires Spring Security `SecurityFilterChain`, `V-027`) |
+| `trafficcontrol.admin.base-path` | `String` | `/trafficcontrol/admin` | REST controller base path |
+| `trafficcontrol.admin.role` | `String` | `TRAFFICCONTROL_ADMIN` | Required authority verified via `request.isUserInRole(role)` |
+| `trafficcontrol.admin.poll-interval` | `Duration` | `30s` | Background snapshot sync interval (`PolicyPollScheduler` uses a `1s` minimum floor) |
+
+## Policy & Path Rule Properties (`trafficcontrol.policies.<name>.*` & `trafficcontrol.rules[]`)
+
+| Property | Type / Values | Default | Description |
+|---|---|---|---|
+| `policies.<name>.key` | `RateLimitKey` | `USER` | `USER`, `IP`, `API_KEY`, `JWT_CLAIM`, `TENANT`, `ENDPOINT`, `GLOBAL`, `COMPOSITE`, `CUSTOM` |
+| `policies.<name>.components` | `List<RateLimitKey>` | `[]` | 2–3 distinct components when `key: COMPOSITE` (`V-029`) |
+| `policies.<name>.api-key-header` | `String` | `X-API-Key` | Header name when `key: API_KEY` |
+| `policies.<name>.claim` | `String` | `sub` | JWT claim name when `key: JWT_CLAIM` |
+| `policies.<name>.tenant.source` | `CLAIM` \| `HEADER` | `CLAIM` | Tenant source (`HEADER` emits `V-030` warning) |
+| `policies.<name>.tenant.name` | `String` | `tenant_id` | Claim or header name for `TENANT` |
+| `policies.<name>.key-resolver` | `String` | `null` | Spring bean name implementing `RateLimitKeyResolver` (`key: CUSTOM`) |
+| `policies.<name>.plan-resolver` | `String` | `null` | Spring bean name implementing `PlanResolver` |
+| `policies.<name>.algorithm` | `Algorithm` | `TOKEN_BUCKET` | Default algorithm for rules omitting `algorithm` |
+| `policies.<name>.fail-mode` | `FAIL_OPEN` \| `FAIL_CLOSED` | inherits global | Store-failure mode override |
+| `policies.<name>.on-missing-key` | `OnMissingKeyStrategy` | `FALLBACK_IP` | `FALLBACK_IP`, `ANONYMOUS`, `SKIP`, or `REJECT` |
+| `policies.<name>.rules[].id` | `String` | `r1`, `r2`, &hellip; | `^[a-z0-9-]{1,32}$` unique inside policy (`V-003`) |
+| `policies.<name>.rules[].algorithm` | `Algorithm` | policy default | Algorithm override (`LEAKY_BUCKET` aliases `GCRA`) |
+| `policies.<name>.rules[].requests` | `long` | &mdash; | `1..1,000,000,000` (`<= 10,000` for `SLIDING_WINDOW_LOG`) |
+| `policies.<name>.rules[].window` | `Duration` string | &mdash; | `^\d+(ms\|s\|m\|h\|d)$`, `1ms..7d` |
+| `policies.<name>.rules[].burst` | `long` | `requests` | Allowed only on `TOKEN_BUCKET` and `GCRA` (`V-007`) |
+| `policies.<name>.concurrency.max` | `int` | &mdash; | `1..100,000` concurrent permits (`V-010`) |
+| `policies.<name>.concurrency.wait` | `Duration` string | `0ms` | Bounded wait queue duration (`0ms..30s`, `V-013`) |
+| `policies.<name>.concurrency.lease-ttl` | `Duration` string | `30s` | Concurrency lease timeout (`1s..1h`, `V-011`) |
+| `policies.<name>.plans.<tier>.*` | `requests`, `window`, `burst`, `algorithm` | `{}` | Overrides policy rate rules when resolved tier matches `<tier>` |
+| `policies.<name>.adaptive.enabled` | `boolean` | `false` | Enables per-policy AIMD rate scaling |
+| `policies.<name>.adaptive.min-multiplier` | `double` | `0.25` | Minimum scaling floor strictly in `(0, 1)` (`V-023`) |
+| `policies.<name>.adaptive.target-p95` | `Duration` string | `200ms` | Required target p95 latency (`>= 1ms`) |
+| `policies.<name>.adaptive.freeze` | `boolean` | `false` | Freezes adaptive factor in place |
+| `rules[].path` | Ant pattern | &mdash; | URL pattern relative to servlet context path (`V-018`) |
+| `rules[].method` | HTTP method \| `*` | `*` | HTTP method filter |
+| `rules[].policy` | Policy name | &mdash; | References a policy in `trafficcontrol.policies` |

@@ -1,0 +1,62 @@
+---
+title: Overview
+description: Architectural overview, request lifecycle, storage modes, and 0.1.0 scope of TrafficControl.
+---
+
+import { Aside, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import { docHref } from '../../../utils/links';
+
+**TrafficControl** is a modular, production-focused rate-limiting and concurrency-control library for **Java 21+** and **Spring Boot 3.5.x (Servlet MVC)**. It brings rate quotas, in-flight concurrency leases, identity extraction, plan overrides, AIMD adaptive shedding, and live policy management together inside a single consistent policy engine.
+
+## Design Goals
+
+1. **Zero infrastructure required to start, one config change to distribute:** Develop locally in-process (`local` mode) with Caffeine + striped locks, then switch to `store: redis` (Standalone or Cluster) via `application.yml` without touching controller code.
+2. **All-or-nothing multi-rule atomicity:** Evaluate multiple time horizons (for example, `3 req/s` burst protection *and* `50 req/m` sustained quota) alongside an optional in-flight concurrency cap in a single atomic decision step.
+3. **Framework-free core engine:** `trafficcontrol-core` contains zero Spring, Servlet, Redis, or Micrometer dependencies, making the same algorithms reusable in pure-Java daemons, workers, or gRPC interceptors.
+4. **Fail loudly on typos, degrade safely at runtime:** Startup validation (`PolicyConfigValidator` + `TrafficControlFailureAnalyzer`) rejects unknown properties and dangerous misconfigurations (`V-001`–`V-030`) with exact diagnostics, while lazy Redis proxies and a circuit breaker protect runtime availability.
+
+## Request Evaluation Flow
+
+Every incoming Spring MVC request passes through `RateLimitInterceptor`:
+
+1. Skip non-`REQUEST` Servlet dispatches (`DispatcherType.ERROR`, `FORWARD`, `INCLUDE`, resumed `ASYNC`) so error forwards and async resumes never double-charge quotas.
+2. Match the active policy by precedence: method annotation (`@RateLimit` / `@RateLimitPolicy`) &rarr; class annotation &rarr; `trafficcontrol.rules[]` (ordered by Spring `AntPathMatcher` specificity).
+3. Extract the client identity using `RateLimitKey`, trusted-proxy CIDR validation, optional SpEL `keyExpression`, or a custom `RateLimitKeyResolver`, then SHA-256 hash it (`KeyHashUtil`) before passing it to the store or logs.
+4. Resolve optional subscription tier overrides (`PlanResolver` + `plans`) and apply any active AIMD adaptive multiplier (`AdaptiveController`).
+5. Atomically evaluate up to **8 rate rules** + **1 concurrency permit lease** against `LocalRateLimitStore` or Redis Lua (`tc_decide.lua`).
+6. Write rate-limit headers (`X-RateLimit-*` and/or IETF `RateLimit-*`) or return an RFC 9457 `application/problem+json` response (`429` or `503`), and schedule automatic lease renewal/release across sync and Servlet Async lifecycles.
+
+## Storage Modes at a Glance
+
+| Mode | Configuration | Concurrency Model | Best For |
+|---|---|---|---|
+| **Local (`local`)** | Default (zero config) | Caffeine + 256 striped `ReentrantLock`s & bounded lease tracking | Single-instance services, integration tests, sidecars |
+| **Redis Standalone (`redis`)** | `store: redis` + `redis.url` + `redis.namespace` | Atomic `EVALSHA` Lua (`tc_decide.lua` / `tc_lease_extend.lua`), automatic `NOSCRIPT` reload & `CircuitBreaker` | Multi-instance microservices sharing a single Redis primary |
+| **Redis Cluster (`redis`)** | `cluster: true` + comma-separated seeds | `{hashTag}` slot pinning per client key + periodic/reactive `ClusterTopologyRefreshOptions` | Horizontally sharded Redis deployments with automatic primary failover |
+
+## Known `0.1.0` Scope & Limitations
+
+<Aside type="caution" title="Release Scope (v0.1.0)">
+Review these documented boundaries before adopting TrafficControl in specialized topologies:
+</Aside>
+
+- **Spring MVC Servlet only:** Spring WebFlux / reactive `WebFilter` support is planned post-`0.1.0`.
+- **Redis topologies:** Supports Standalone Redis (`6.2`, `7`, `8`) and Redis Cluster (`cluster: true`). Redis Sentinel URIs are not yet supported.
+- **Built-in adaptive telemetry scope:** Auto-configured `HttpAdaptiveTelemetry` aggregates one shared latency/`5xx` window across matched Servlet requests. Services enabling `adaptive.enabled: true` on *multiple* policies simultaneously should supply a policy-aware `AdaptiveSignalProvider` bean.
+- **Runtime Admin scope:** The REST Admin API manages named `trafficcontrol.policies` (`PUT`/`DELETE`/`rollback`/`audit`) dynamically; adding or changing URL Ant `trafficcontrol.rules[]` still requires a configuration update and restart.
+- **Spring baseline:** Built against Spring Boot `3.5.16` / Spring Framework `6.2.19` with dependency overrides documented in [Architecture & Modules](../modules/).
+
+## Explore Next
+
+<CardGrid>
+  <LinkCard
+    title="5-Minute Quickstart"
+    description="Copy-paste Maven/Gradle dependencies, controller annotations, curl checks, and JUnit tests."
+    href={docHref('getting-started/quickstart/')}
+  />
+  <LinkCard
+    title="Architecture & Modules"
+    description="Understand the 6 published Maven artifacts and which dependencies your app actually needs."
+    href={docHref('getting-started/modules/')}
+  />
+</CardGrid>

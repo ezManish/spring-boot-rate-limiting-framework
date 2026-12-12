@@ -1,0 +1,23 @@
+---
+title: Release Notes (0.1.0)
+description: Release highlights, artifact links, and beta history leading to TrafficControl 0.1.0.
+---
+
+## `0.1.0` (2026-12-12)
+
+First public GA release of **TrafficControl** (`io.github.ezmanish:trafficcontrol-*`), published on Maven Central alongside module CycloneDX JSON SBOMs on [GitHub Releases](https://github.com/ezManish/spring-boot-rate-limiting-framework/releases/tag/v0.1.0).
+
+### Release Highlights
+- **Spring Boot 3.5 Starter:** Auto-configured `RateLimitInterceptor`, `@RateLimit` / `@Limit` / `@RateLimitPolicy`, annotation-free YAML `rules[]`, startup diagnostic analyzer (`V-001`–`V-030`), and strict unknown-key guard (`trafficcontrol.strict=true`).
+- **Stores & Distributed Sync:** Thread-safe Caffeine `LocalRateLimitStore` plus Lettuce-based `RedisRateLimitStore` supporting Standalone Redis (`6.2`/`7`/`8`) and Redis Cluster (`{hashTag}` routing, lazy startup connections, `NOSCRIPT` auto-reload, `CircuitBreaker`).
+- **Algorithms & Concurrency:** Shared conformance-verified implementations of `TOKEN_BUCKET`, `GCRA` (`LEAKY_BUCKET`), `FIXED_WINDOW`, `SLIDING_WINDOW_COUNTER`, and `SLIDING_WINDOW_LOG` with atomic up-to-8-rule + concurrency lease evaluation.
+- **Adaptive & Observability:** Default `HttpAdaptiveTelemetry` + AIMD scaling, Micrometer metrics (`10` meters), Actuator `trafficControl` health indicator, JSON decision logs, `LEGACY`/`IETF`/`BOTH` headers, and RFC 9457 error bodies.
+- **Admin Control Plane:** Secured REST endpoints with `ETag` / `If-Match` optimistic locking, audit log history, rollback, Redis Pub/Sub invalidation, and `PolicyPollScheduler` fallback.
+
+## Pre-Release Progression (`0.1.0-beta.1` &ndash; `beta.5`)
+
+- **`0.1.0-beta.5`:** Added `HttpAdaptiveTelemetry`, adaptive kill switches and metrics, 6-node `RedisClusterVerification` expansion, JMH + live `redis:7` benchmarks, Lua `cost > burst` fast-deny alignment, `CROSSSLOT` empty-key hardening, and `V-012`/`V-022`/`V-028`/`V-019` validator fixes.
+- **`0.1.0-beta.4`:** Added 60/min Admin API `@RateLimit`, `LEAKY_BUCKET` binding/Jackson alias, `SmartLifecycle` poll ordering, and clean startup failure diagnostics.
+- **`0.1.0-beta.3`:** Added strict YAML schema checks (`V-024`), `ResilientClusterConnection`, automatic Pub/Sub reconnects, multi-instance Admin pre-sync, and pure-concurrency remaining counts.
+- **`0.1.0-beta.2`:** Hardened `@RateLimit` (`keyExpression`, `onFailure`), lazy standalone Redis connections, millisecond windows, and local fast-path performance.
+- **`0.1.0-beta.1`:** Initial Maven Central release of all 7 modules.

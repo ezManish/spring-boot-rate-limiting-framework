@@ -1,0 +1,31 @@
+---
+title: Contributing Guide
+description: Architectural invariants, Spotless formatting, test commands, and commit conventions for contributors.
+---
+
+Contributions to **TrafficControl** are welcome via pull requests on [GitHub](https://github.com/ezManish/spring-boot-rate-limiting-framework).
+
+## Architectural Invariants
+
+1. **`trafficcontrol-core` stays dependency-free:** `core` must never import Spring, Servlet APIs, Redis, Lettuce, or Micrometer classes (enforced by Maven Enforcer `bannedDependencies`).
+2. **SPI boundaries:** Store, key resolver, plan resolver, clock, failure strategy, and adaptive telemetry extensions implement SPIs in `core`.
+3. **Atomic Redis evaluation:** Distributed decisions run through one atomic Lua script (`tc_decide.lua`).
+4. **RFC 9457 rejections:** Denied HTTP requests always emit `application/problem+json`.
+5. **Formatting:** Java source files follow Google Java Format via Spotless (`mvn spotless:apply`).
+
+## Building & Running Tests Locally
+
+```bash
+# Compile, check Spotless formatting, and run all unit tests
+mvn -B spotless:check verify -DskipITs
+
+# Run unit + Testcontainers Redis integration tests (requires Docker)
+mvn -B spotless:check verify -Pintegration
+
+# Check formatting & build docs site locally
+npm --prefix website run build
+```
+
+## Commit Style
+
+Pull requests follow Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`).

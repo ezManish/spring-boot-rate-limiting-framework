@@ -1,0 +1,95 @@
+---
+title: Identity, Proxies, SpEL & Plans
+description: Built-in RateLimitKey strategies, CIDR proxy IP verification, SpEL expressions, missing-key policies, and subscription plan tiers.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Before any client identifier leaves `trafficcontrol-spring-boot-starter`, `KeyHashUtil.hash` replaces it with a truncated SHA-256 digest. Raw user names, API keys, JWT claims, and client IP addresses are never written into Redis keys, Micrometer tags, or decision logs.
+
+## Built-in Identity Keys (`RateLimitKey`)
+
+| Strategy | Source | Notes |
+|---|---|---|
+| `USER` | `request.getUserPrincipal().getName()` | Default policy key; never trusts raw spoofable headers |
+| `IP` | Trusted-proxy-aware client IP | Ignores `X-Forwarded-For` / `Forwarded` unless `trafficcontrol.trusted-proxies` matches |
+| `API_KEY` | Header named by `api-key-header` | Defaults to `X-API-Key` |
+| `JWT_CLAIM` | Spring Security `ClaimAccessor` / `claim.*` / `jwt.*` attributes | Claim defaults to `sub`; configured via `claim` |
+| `TENANT` | Claim or header named by `tenant.name` | Defaults to `CLAIM` / `tenant_id`; `tenant.source: HEADER` logs a `[V-030]` warning |
+| `ENDPOINT` | Normalized `<METHOD>:<routeTemplate>` | Uses MVC `BEST_MATCHING_PATTERN_ATTRIBUTE` so `/users/{id}` collapses safely |
+| `GLOBAL` | Constant `"global"` | Shares one global quota bucket across all callers |
+| `COMPOSITE` | 2–3 distinct strategies from `{USER, IP, API_KEY, JWT_CLAIM, TENANT, ENDPOINT}` | Encoded as `len:val\|len:val` to prevent delimiter collisions (`V-029`) |
+| `CUSTOM` | Spring bean named by `key-resolver` | Implements `RateLimitKeyResolver.resolve(RateLimitContext)` |
+
+## Trusted Reverse Proxies (`trusted-proxies`)
+
+Without `trafficcontrol.trusted-proxies`, TrafficControl **ignores `X-Forwarded-For` and RFC 7239 `Forwarded` headers** so attackers cannot forge arbitrary client IPs.
+
+When your application runs behind NGINX, Envoy, AWS ALB, or Cloudflare, declare trusted proxy CIDRs (`V-025` validates every CIDR at startup):
+
+```yaml
+trafficcontrol:
+  trusted-proxies:
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+```
+
+TrafficControl walks forwarded hops using **rightmost-trusted-hop validation**, selecting the first untrusted client IP rather than blindly trusting the leftmost header value.
+
+## Dynamic SpEL Keys (`keyExpression`)
+
+`@RateLimit` supports `keyExpression`, evaluated safely inside Spring's read-only `SimpleEvaluationContext` (`forReadOnlyDataBinding`):
+
+| Variable | Type | Value |
+|---|---|---|
+| `#principal` | `String` | Authenticated principal name, or `""` |
+| `#clientIp` | `String` | Trusted-proxy-resolved client IP, or `""` |
+| `#routeTemplate` | `String` | Spring MVC best-matching route pattern, or request URI |
+| `#httpMethod` | `String` | HTTP method (e.g. `GET`, `POST`) |
+| `#headers` | `Map<String, String>` | Lowercased HTTP request headers |
+| `#claims` | `Map<String, Object>` | Extracted JWT / `claim.*` / `jwt.*` attributes |
+
+```java
+@RateLimit(
+    requests = 20,
+    window = "1m",
+    key = RateLimitKey.CUSTOM,
+    keyExpression = "#headers['x-org-id'] + ':' + #principal",
+    onMissingKey = OnMissingKeyStrategy.FALLBACK_IP)
+```
+
+## Unresolved Identity Strategy (`on-missing-key`)
+
+- **`FALLBACK_IP` *(default)*:** Falls back to the resolved client IP (or `"anonymous"` when unavailable).
+- **`ANONYMOUS`:** Buckets all unresolvable requests into a shared `"anonymous"` key for that policy.
+- **`SKIP`:** Bypasses throttling when identity cannot be resolved (ideal for optional-auth endpoints).
+- **`REJECT`:** Immediately returns `HTTP 429` (`type = urn:trafficcontrol:problem:identity-required`).
+
+## Subscription Tier Overrides (`plans` & `PlanResolver`)
+
+Override quotas dynamically per customer plan without changing endpoints:
+
+```yaml
+trafficcontrol:
+  policies:
+    catalog:
+      key: USER
+      plan-resolver: headerOrJwtPlanResolver # optional if one PlanResolver bean exists
+      rules:
+        - id: default-tier
+          requests: 30
+          window: 1m
+      plans:
+        FREE:
+          requests: 10
+          window: 1m
+        PRO:
+          requests: 500
+          window: 1m
+          algorithm: GCRA
+          burst: 50
+```
+
+- **Zero-code JWT plans:** If no custom `PlanResolver` bean is registered, TrafficControl checks `ctx.claim("plan")` automatically.
+- **Plan-only policies:** If a policy defines `plans` with empty `rules[]` and no `concurrency` block, requests whose resolved plan does not match any tier bypass `RateLimitStore` completely without writing `X-RateLimit-Limit: 0` headers or empty Redis keys.

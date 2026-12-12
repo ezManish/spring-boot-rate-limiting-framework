@@ -1,0 +1,49 @@
+---
+title: Benchmarks & Verification
+description: Measured JMH microbenchmarks, live Redis EVALSHA roundtrip latencies, and cluster/consumer integration coverage.
+---
+
+All benchmarks below were recorded on **Arch Linux (`Linux 7.3.8-arch1-1 x86_64`)**, **OpenJDK `21.0.13.1`**, **AMD Ryzen 5 5600H**, and localhost Docker **`redis:7` (`v7.4.12`)**. Production HTTP latencies will include Spring MVC Servlet dispatch and network RTT.
+
+## JMH Microbenchmarks (`LocalRateLimitStore`)
+
+Single fork, 2 warmups (`500ms`), 5 measurement iterations (`1s`), `limit = 10,000 / 60s`:
+
+| Algorithm | Ops/us | Avg (us) | p50 (us) | p95 (us) | p99 (us) | Alloc (B/op) |
+|---|---:|---:|---:|---:|---:|---:|
+| `FIXED_WINDOW` | 4.030 ± 0.105 | 0.288 | 0.231 | 0.331 | 1.232 | 288.0 |
+| `SLIDING_WINDOW_COUNTER` | 4.036 ± 0.217 | 0.293 | 0.240 | 0.360 | 1.222 | 288.0 |
+| `TOKEN_BUCKET` | 3.991 ± 0.021 | 0.292 | 0.241 | 0.331 | 1.212 | 288.0 |
+| `GCRA` | 3.982 ± 0.021 | 0.291 | 0.240 | 0.331 | 1.222 | 296.0 |
+| `SLIDING_WINDOW_LOG` | 0.020 ± 0.001 | 52.433 | 50.560 | 57.472 | 69.760 | 249,504.4 |
+
+### Multi-Rule Evaluation (`TOKEN_BUCKET`)
+
+| Rule Count | Ops/us | Avg (us) | p50 (us) | p95 (us) | p99 (us) | Alloc (B/op) |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 rule | 3.953 ± 0.022 | 0.291 | 0.241 | 0.341 | 1.242 | 288.1 |
+| 2 rules | 2.699 ± 0.030 | 0.450 | 0.331 | 1.282 | 1.637 | 536.2 |
+| 4 rules | 1.481 ± 0.024 | 0.710 | 0.501 | 2.132 | 2.372 | 856.7 |
+
+## Live Redis `EVALSHA` (`RedisLatencyBenchmark`)
+
+Synchronous roundtrips against localhost Docker `redis:7` (`v7.4.12`), 2,000 warmups + 10,000 measured operations across 16 distinct client keys:
+
+| Scenario | Ops/s | Avg (us) | p50 (us) | p95 (us) | p99 (us) | Max (us) |
+|---|---:|---:|---:|---:|---:|---:|
+| `single/TOKEN_BUCKET` | 9,109.7 | 109.4 | 102.0 | 157.9 | 184.8 | 3,732.5 |
+| `single/GCRA` | 11,774.1 | 84.6 | 82.7 | 103.4 | 130.3 | 2,150.5 |
+| `single/FIXED_WINDOW` | 11,394.8 | 87.4 | 86.0 | 107.9 | 134.0 | 269.2 |
+| `single/SLIDING_WINDOW_COUNTER` | 11,879.9 | 84.1 | 81.7 | 104.1 | 133.0 | 271.8 |
+| `single/SLIDING_WINDOW_LOG` | 11,439.9 | 87.4 | 84.7 | 107.8 | 137.6 | 626.0 |
+| `multi/1-rule-tb` | 12,370.5 | 80.8 | 78.5 | 101.7 | 132.8 | 519.2 |
+| `multi/2-rule-tb` | 10,738.6 | 93.1 | 89.4 | 116.3 | 144.7 | 753.4 |
+| `multi/4-rule-tb` | 9,138.2 | 109.4 | 105.3 | 137.8 | 171.0 | 284.6 |
+
+## Automated Integration & Consumer Verification
+
+Every release of TrafficControl is validated across:
+- **Unit & MVC Suites (`mvn verify -DskipITs`):** `167` tests across all 7 modules + Spotless formatting check + Arch/Maven Enforcer boundaries.
+- **Testcontainers Redis Matrix (CI):** Tested on Redis `6.2`, `7`, and `8` (`RedisAdmissionIT`).
+- **6-Node Redis Cluster Suite (`RedisClusterVerification`):** Tests 3-primary routing, all 5 algorithms, empty & braced client keys, atomic rollback, concurrency `renew`/`release`/TTL expiry, `SCRIPT FLUSH` `NOSCRIPT` reload, two-instance Admin API + Pub/Sub sync, and planned `CLUSTER FAILOVER`.
+- **Standalone Maven Central Audit (`alpha-test`):** `25` Spring Boot consumer tests plus live two-instance HTTP enforcement (`:8090` + `:8091` sharing Redis state) verified against published `0.1.0` Maven Central coordinates.

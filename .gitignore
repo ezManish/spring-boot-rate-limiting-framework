@@ -67,3 +67,8 @@ secrets/
 # Local developer overrides and credentials
 application-local.*
 application-dev.*
+
+# Docs website (Astro Starlight)
+website/node_modules/
+website/dist/
+website/.astro/

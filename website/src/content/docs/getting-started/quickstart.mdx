@@ -1,0 +1,265 @@
+---
+title: 5-Minute Quickstart
+description: Add TrafficControl 0.1.0 to a Spring Boot 3.5 application and test local and Docker Redis rate limiting in minutes.
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Follow these steps to take a fresh Spring Boot Servlet application to working local and distributed Redis rate limiting using **Maven Central `0.1.0`**.
+
+<Steps>
+
+1. ### Create a Java 21 + Spring Boot `3.5.x` Project
+
+   Generate a Maven or Gradle project on [start.spring.io](https://start.spring.io) with:
+   - **Java:** `21` (or newer)
+   - **Spring Boot:** `3.5.x`
+   - **Dependencies:** `Spring Web` (`spring-boot-starter-web`) and optionally `Spring Boot Actuator` (`spring-boot-starter-actuator`)
+
+2. ### Add TrafficControl Dependencies
+
+   Import `io.github.ezmanish:trafficcontrol-bom:0.1.0` so all TrafficControl module versions stay aligned.
+
+   <Tabs syncKey="build-tool">
+     <TabItem label="Maven (pom.xml)">
+       ```xml
+       <dependencyManagement>
+         <dependencies>
+           <dependency>
+             <groupId>io.github.ezmanish</groupId>
+             <artifactId>trafficcontrol-bom</artifactId>
+             <version>0.1.0</version>
+             <type>pom</type>
+             <scope>import</scope>
+           </dependency>
+         </dependencies>
+       </dependencyManagement>
+
+       <dependencies>
+         <dependency>
+           <groupId>org.springframework.boot</groupId>
+           <artifactId>spring-boot-starter-web</artifactId>
+         </dependency>
+         <dependency>
+           <groupId>io.github.ezmanish</groupId>
+           <artifactId>trafficcontrol-spring-boot-starter</artifactId>
+         </dependency>
+
+         <!-- Optional: distributed Standalone Redis & Redis Cluster support -->
+         <dependency>
+           <groupId>io.github.ezmanish</groupId>
+           <artifactId>trafficcontrol-store-redis</artifactId>
+         </dependency>
+
+         <!-- Optional: Micrometer gauges/counters + structured JSON rejection logs -->
+         <dependency>
+           <groupId>io.github.ezmanish</groupId>
+           <artifactId>trafficcontrol-metrics</artifactId>
+         </dependency>
+         <dependency>
+           <groupId>org.springframework.boot</groupId>
+           <artifactId>spring-boot-starter-actuator</artifactId>
+         </dependency>
+       </dependencies>
+       ```
+     </TabItem>
+     <TabItem label="Gradle (build.gradle.kts)">
+       ```kotlin
+       dependencies {
+           implementation(platform("io.github.ezmanish:trafficcontrol-bom:0.1.0"))
+           implementation("org.springframework.boot:spring-boot-starter-web")
+           implementation("io.github.ezmanish:trafficcontrol-spring-boot-starter")
+
+           // Optional: distributed Redis + Micrometer metrics & Actuator
+           implementation("io.github.ezmanish:trafficcontrol-store-redis")
+           implementation("io.github.ezmanish:trafficcontrol-metrics")
+           implementation("org.springframework.boot:spring-boot-starter-actuator")
+       }
+       ```
+     </TabItem>
+   </Tabs>
+
+3. ### Protect Controller Endpoints
+
+   Use inline `@RateLimit` annotations, named `@RateLimitPolicy` references, or YAML path `rules[]`.
+
+   ```java
+   package com.example.demo;
+
+   import io.github.ezmanish.trafficcontrol.core.api.Algorithm;
+   import io.github.ezmanish.trafficcontrol.core.api.RateLimitKey;
+   import io.github.ezmanish.trafficcontrol.spring.annotation.Limit;
+   import io.github.ezmanish.trafficcontrol.spring.annotation.RateLimit;
+   import io.github.ezmanish.trafficcontrol.spring.annotation.RateLimitPolicy;
+   import java.util.Map;
+   import org.springframework.web.bind.annotation.GetMapping;
+   import org.springframework.web.bind.annotation.PostMapping;
+   import org.springframework.web.bind.annotation.RequestMapping;
+   import org.springframework.web.bind.annotation.RestController;
+
+   @RestController
+   @RequestMapping("/api")
+   public class DemoApiController {
+
+     // 1. Inline single rule: 5 requests/minute per client IP
+     @GetMapping("/orders")
+     @RateLimit(requests = 5, window = "1m", key = RateLimitKey.IP)
+     public Map<String, String> orders() {
+       return Map.of("status", "ok");
+     }
+
+     // 2. Atomic multi-rule: max 3 req/s AND 20 req/min
+     @GetMapping("/search")
+     @RateLimit(
+         key = RateLimitKey.IP,
+         rules = {
+           @Limit(id = "burst", requests = 3, window = "1s", algorithm = Algorithm.GCRA),
+           @Limit(id = "minute", requests = 20, window = "1m", algorithm = Algorithm.TOKEN_BUCKET)
+         })
+     public Map<String, String> search() {
+       return Map.of("results", "ok");
+     }
+
+     // 3. Named policy backed by application.yml below
+     @PostMapping("/login")
+     @RateLimitPolicy("login")
+     public Map<String, String> login() {
+       return Map.of("authenticated", "true");
+     }
+   }
+   ```
+
+4. ### Configure `application.yml`
+
+   <Tabs syncKey="store-mode">
+     <TabItem label="Local Mode (Zero Infra)">
+       ```yaml
+       trafficcontrol:
+         store: local
+         headers:
+           enabled: true
+           style: BOTH # emits X-RateLimit-* and IETF RateLimit-* headers
+         policies:
+           login:
+             key: IP
+             fail-mode: FAIL_CLOSED
+             rules:
+               - id: per-minute
+                 algorithm: SLIDING_WINDOW_LOG
+                 requests: 3
+                 window: 1m
+         rules:
+           - path: /api/reports/**
+             method: GET
+             policy: login
+       ```
+     </TabItem>
+     <TabItem label="Distributed Redis (Docker)">
+       First start a disposable Redis 7 container:
+       ```bash
+       docker run -d --name tc-redis -p 6379:6379 redis:7
+       ```
+       Then set `store: redis` and a unique `redis.namespace` in `application.yml`:
+       ```yaml
+       trafficcontrol:
+         store: redis
+         redis:
+           url: redis://localhost:6379
+           namespace: my-orders-service
+           # For Redis Cluster:
+           # cluster: true
+           # url: redis://10.0.0.10:7000,redis://10.0.0.11:7000,redis://10.0.0.12:7000
+         headers:
+           enabled: true
+           style: BOTH
+         policies:
+           login:
+             key: IP
+             fail-mode: FAIL_CLOSED
+             rules:
+               - id: per-minute
+                 algorithm: SLIDING_WINDOW_LOG
+                 requests: 3
+                 window: 1m
+       ```
+     </TabItem>
+   </Tabs>
+
+   <Aside type="note" title="Required in Redis mode">
+   When `trafficcontrol.store=redis`, both `trafficcontrol.redis.url` and `trafficcontrol.redis.namespace` (`[a-zA-Z0-9_.-]{1,80}`, no `{` or `}`) are strictly validated at startup (`V-022`).
+   </Aside>
+
+5. ### Run and Verify with `curl`
+
+   Launch your Spring Boot app (`mvn spring-boot:run`) and send 6 requests to `/api/orders`:
+
+   ```bash
+   for i in $(seq 1 6); do
+     curl -i -s http://localhost:8080/api/orders | head -n 8
+     echo "---"
+   done
+   ```
+
+   - Requests **1&ndash;5** return `HTTP 200 OK`:
+     ```http
+     X-RateLimit-Limit: 5
+     X-RateLimit-Remaining: 4
+     X-RateLimit-Reset: 1765500060
+     RateLimit-Limit: 5
+     RateLimit-Remaining: 4
+     RateLimit-Reset: 12
+     ```
+   - Request **6** returns `HTTP 429 Too Many Requests` with `Retry-After`, `Cache-Control: no-store`, and RFC 9457 `application/problem+json`:
+     ```json
+     {
+       "type": "urn:trafficcontrol:problem:rate-limit-exceeded",
+       "title": "Too Many Requests",
+       "status": 429,
+       "detail": "Request rate limit exceeded.",
+       "retryAfterSeconds": 12
+     }
+     ```
+
+6. ### Inspect Actuator Health & Write a JUnit Test
+
+   Expose Actuator endpoints in `application.yml`:
+
+   ```yaml
+   management:
+     endpoints:
+       web:
+         exposure:
+           include: health,info,metrics,prometheus
+     endpoint:
+       health:
+         show-details: always
+   ```
+
+   Verify health (`curl http://localhost:8080/actuator/health`) and add a deterministic Spring Boot `MockMvc` test:
+
+   ```java
+   @SpringBootTest
+   @AutoConfigureMockMvc
+   class RateLimitTest {
+
+     @Autowired MockMvc mockMvc;
+
+     @Test
+     void enforcesOrderQuota() throws Exception {
+       for (int i = 0; i < 5; i++) {
+         mockMvc.perform(get("/api/orders")).andExpect(status().isOk());
+       }
+       mockMvc
+           .perform(get("/api/orders"))
+           .andExpect(status().isTooManyRequests())
+           .andExpect(header().exists("Retry-After"))
+           .andExpect(content().contentTypeCompatibleWith("application/problem+json"));
+     }
+   }
+   ```
+
+   <Aside type="tip">
+   `MockMvc` defaults every request to `127.0.0.1`, so `RateLimitKey.IP` calls in the same test share one quota bucket unless you supply `X-Forwarded-For` with `trafficcontrol.trusted-proxies` configured or distinct paths/principals.
+   </Aside>
+
+</Steps>
