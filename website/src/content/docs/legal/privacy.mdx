@@ -8,10 +8,10 @@ description: Static documentation site privacy practices and TrafficControl zero
 This static documentation website is hosted on **GitHub Pages** and does **not**:
 
 - Set tracking cookies or advertising identifiers.
-- Run third-party analytics, session replay, or behavioral telemetry scripts (`ASTRO_TELEMETRY_DISABLED=1`).
+- Run client-side JavaScript tracking, session replay, or behavioral profiling scripts.
 - Transmit search queries to an external search SaaS—built-in documentation search (**Pagefind**) downloads static index chunks directly to your browser and executes queries locally.
 
-Basic HTTP server logs (IP address, user agent, timestamp) may be processed by GitHub Pages infrastructure according to the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+Production builds include a cookieless static **Scarf** pixel (`static.scarf.sh`) to measure aggregate documentation page views without cookies or client-side telemetry scripts. Basic HTTP server logs (IP address, user agent, timestamp) may also be processed by GitHub Pages infrastructure according to the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 ---
 

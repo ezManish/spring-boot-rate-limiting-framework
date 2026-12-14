@@ -1,5 +1,6 @@
 ---
 import DefaultFooter from '@astrojs/starlight/components/Footer.astro';
+import ScarfAnalytics from './ScarfAnalytics.astro';
 import { docHref } from '../utils/links';
 
 const { starlightRoute } = Astro.locals;
@@ -72,6 +73,8 @@ const hasHero = Boolean(starlightRoute.entry.data.hero);
     <path d="M1.5 11.5 9 4l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
   </svg>
 </button>
+
+<ScarfAnalytics />
 
 <script>
   const backToTop = document.querySelector<HTMLButtonElement>('.tc-back-to-top');
