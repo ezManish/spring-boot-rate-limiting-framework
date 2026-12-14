@@ -202,3 +202,10 @@ Full engineering specs (`00`–`22`) live under [`docs/`](docs/README.md), inclu
 ## License
 
 Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) for details.
+
+<!-- Scarf Analytics -->
+<img referrerpolicy="no-referrer-when-downgrade"
+     src="https://static.scarf.sh/a.png?x-pxid=712c1a72-3527-4ced-9ed6-4b59fdcf3c6e"
+     alt=""
+     width="1"
+     height="1" />
