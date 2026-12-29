@@ -130,6 +130,9 @@ class ConsumerAuditTest {
     static final AtomicInteger maxObservedInFlight = new AtomicInteger(0);
     static volatile CountDownLatch holdLatch = new CountDownLatch(0);
 
+    static volatile CountDownLatch burstEntered = new CountDownLatch(0);
+    static volatile CountDownLatch releaseBurst = new CountDownLatch(0);
+
     @Configuration
     @RestController
     static class AuditEndpoints {
@@ -184,7 +187,10 @@ class ConsumerAuditTest {
         @GetMapping("/audit/burst-stress")
         @RateLimitPolicy("burst-stress")
         public String burstStress() throws InterruptedException {
-            Thread.sleep(25);
+            burstEntered.countDown();
+            if (!releaseBurst.await(5, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Timed out waiting for the burst to finish");
+            }
             return "ok";
         }
 
@@ -300,32 +306,52 @@ class ConsumerAuditTest {
 
     @Test
     void concurrentBurstStressRespectsRateAndReleasesAllPermits() throws Exception {
-        int threads = 25;
-        ExecutorService pool = Executors.newFixedThreadPool(threads);
-        CountDownLatch ready = new CountDownLatch(threads);
-        CountDownLatch start = new CountDownLatch(1);
-        List<Future<Integer>> futures = new ArrayList<>();
-        for (int i = 0; i < threads; i++) {
-            futures.add(pool.submit(() -> {
-                ready.countDown();
-                start.await(5, TimeUnit.SECONDS);
-                return rest.getForEntity("/audit/burst-stress", String.class).getStatusCode().value();
-            }));
+        // Keep admitted requests in flight until every other request has been rejected.
+        // A fixed sleep can release slots before the slowest clients even reach the server.
+        try (var pool = Executors.newFixedThreadPool(25)) {
+            verifyBurst(pool, 25);
+            verifyBurst(pool, 3); // All three slots must be reusable before lease expiry.
         }
-        ready.await(5, TimeUnit.SECONDS);
-        start.countDown();
-        int ok = 0, rejected = 0, other = 0;
-        for (Future<Integer> f : futures) {
-            int code = f.get(10, TimeUnit.SECONDS);
-            if (code == 200) ok++;
-            else if (code == 429) rejected++;
-            else other++;
+        // The 22 concurrency rejections must not spend any of the ten rate tokens.
+        for (int i = 0; i < 4; i++) {
+            assertThat(rest.getForEntity("/audit/burst-stress", String.class).getStatusCode())
+                    .isEqualTo(HttpStatus.OK);
         }
-        pool.shutdownNow();
-        System.out.println("[AUDIT PROBE] 25-thread burst (rate=10, conc=3): 200=" + ok + ", 429=" + rejected + ", other=" + other);
-        assertThat(other).isZero();
-        assertThat(ok).isLessThanOrEqualTo(3);
-        assertThat(ok + rejected).isEqualTo(threads);
+        var denied = rest.getForEntity("/audit/burst-stress", String.class);
+        assertThat(denied.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(denied.getBody()).contains("rate-limit-exceeded");
+    }
+
+    private void verifyBurst(ExecutorService pool, int clients) throws Exception {
+        burstEntered = new CountDownLatch(3);
+        releaseBurst = new CountDownLatch(1);
+        var start = new CountDownLatch(1);
+        var results = new ExecutorCompletionService<ResponseEntity<String>>(pool);
+        try {
+            for (int i = 0; i < clients; i++) {
+                results.submit(() -> {
+                    start.await();
+                    return rest.getForEntity("/audit/burst-stress", String.class);
+                });
+            }
+            start.countDown();
+            assertThat(burstEntered.await(4, TimeUnit.SECONDS)).isTrue();
+            for (int i = 0; i < clients - 3; i++) {
+                var result = results.poll(4, TimeUnit.SECONDS);
+                assertThat(result).isNotNull();
+                var denied = result.get();
+                assertThat(denied.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+                assertThat(denied.getBody()).contains("concurrency-limit-exceeded");
+            }
+        } finally {
+            start.countDown();
+            releaseBurst.countDown();
+        }
+        for (int i = 0; i < 3; i++) {
+            var result = results.poll(5, TimeUnit.SECONDS);
+            assertThat(result).isNotNull();
+            assertThat(result.get().getStatusCode()).isEqualTo(HttpStatus.OK);
+        }
     }
 
     @RestController
