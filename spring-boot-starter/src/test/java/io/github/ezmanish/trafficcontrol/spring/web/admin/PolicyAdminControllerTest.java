@@ -307,4 +307,132 @@ class PolicyAdminControllerTest {
     }
     assertThat(registry.getSnapshot().version()).isEqualTo(1);
   }
+
+  @Test
+  void rollbackOnlyAcceptsOnePositiveIntegerField() {
+    for (Object value :
+        List.of(
+            "1",
+            1.0,
+            true,
+            0,
+            -1,
+            java.math.BigInteger.ONE.shiftLeft(64).add(java.math.BigInteger.ONE))) {
+      assertThat(
+              controller
+                  .rollback(Map.of("toVersion", value), "*", principal)
+                  .getStatusCode()
+                  .value())
+          .as(value.toString())
+          .isEqualTo(400);
+    }
+    assertThat(
+            controller
+                .rollback(Map.of("toVersion", 1, "extra", 2), "*", principal)
+                .getStatusCode()
+                .value())
+        .isEqualTo(400);
+    assertThat(registry.getSnapshot().version()).isOne();
+  }
+
+  @Test
+  void invalidEntityTagsCannotMutateSnapshots() {
+    for (String tag : List.of("\"\"1\"\"", "\"1", "1\"", "\"*\"", "W/\"1\"", "1,2")) {
+      assertThat(
+              controller
+                  .putPolicy(
+                      "new-policy", registry.getSnapshot().rawConfigs().get("api"), tag, principal)
+                  .getStatusCode()
+                  .value())
+          .isEqualTo(412);
+      assertThat(controller.deletePolicy("api", tag, principal).getStatusCode().value())
+          .isEqualTo(412);
+      assertThat(
+              controller.rollback(Map.of("toVersion", 1), tag, principal).getStatusCode().value())
+          .isEqualTo(412);
+    }
+    assertThat(registry.getSnapshot().version()).isOne();
+  }
+
+  @Test
+  void malformedPoliciesHaveProblemTypes() {
+    for (var json :
+        List.of(objectMapper.createObjectNode().put("bogus", 1), objectMapper.nullNode())) {
+      var response = controller.putPolicyJson("api", json, "*", principal);
+      assertThat(response.getStatusCode().value()).isEqualTo(400);
+      assertThat(((Map<?, ?>) response.getBody()).get("type"))
+          .isEqualTo("urn:trafficcontrol:problem:invalid-policy");
+    }
+  }
+
+  @Test
+  void adminErrorsUseCustomBaseUri() {
+    var custom =
+        new PolicyAdminController(
+            registry,
+            validator,
+            auditLog,
+            Optional.empty(),
+            objectMapper,
+            Optional.empty(),
+            "urn:custom:");
+    assertThat(((Map<?, ?>) custom.getPolicy("unknown").getBody()).get("type"))
+        .isEqualTo("urn:custom:policy-not-found");
+    assertThat(
+            ((Map<?, ?>) custom.putPolicy("bad", new PolicyConfig(), "*", principal).getBody())
+                .get("type"))
+        .isEqualTo("urn:custom:invalid-policy");
+  }
+
+  @Test
+  void adaptiveStateSurvivesHistoryEvictionButNotDeletion() {
+    var now = new java.util.concurrent.atomic.AtomicLong(10000);
+    var engine =
+        new io.github.ezmanish.trafficcontrol.core.api.DefaultRateLimitEngine(
+            new io.github.ezmanish.trafficcontrol.store.local.LocalRateLimitStore(now::get),
+            now::get,
+            null,
+            List.of(),
+            name ->
+                new io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignals(1, 1, 1000, 0));
+    registry.bindAdaptiveEngine(engine);
+    var adaptive = new PolicyConfig();
+    var rule = new RuleConfig();
+    rule.setRequests(100);
+    rule.setWindow("1s");
+    adaptive.setRules(List.of(rule));
+    adaptive.getAdaptive().setEnabled(true);
+    assertThat(controller.putPolicy("busy", adaptive, "*", principal).getStatusCode().value())
+        .isEqualTo(201);
+    java.util.function.LongSupplier limit =
+        () ->
+            engine
+                .evaluate(
+                    io.github.ezmanish.trafficcontrol.core.api.RequestContext.of("client", "busy"),
+                    registry.getSnapshot().namedPolicies().get("busy").policy())
+                .limit();
+    assertThat(limit.getAsLong()).isEqualTo(100);
+    now.addAndGet(5000);
+    assertThat(limit.getAsLong()).isEqualTo(70);
+    for (int i = 0; i < 21; i++) {
+      var other = new PolicyConfig();
+      var r = new RuleConfig();
+      r.setWindow("10s");
+      r.setRequests(20 + i);
+      other.setRules(List.of(r));
+      assertThat(
+              controller
+                  .putPolicy("other", other, "*", principal)
+                  .getStatusCode()
+                  .is2xxSuccessful())
+          .isTrue();
+    }
+    assertThat(auditLog.getRetainedSnapshot(2)).isEmpty();
+    assertThat(limit.getAsLong()).isEqualTo(70);
+    assertThat(controller.deletePolicy("busy", "*", principal).getStatusCode().value())
+        .isEqualTo(204);
+    assertThat(controller.putPolicy("busy", adaptive, "*", principal).getStatusCode().value())
+        .isEqualTo(201);
+    assertThat(limit.getAsLong()).isEqualTo(100);
+  }
 }

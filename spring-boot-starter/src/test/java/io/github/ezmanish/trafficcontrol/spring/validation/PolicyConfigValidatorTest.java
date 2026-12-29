@@ -479,4 +479,21 @@ class PolicyConfigValidatorTest {
         .extracting(e -> e.code())
         .contains("V-008", "V-023");
   }
+
+  @Test
+  void nullPathRulesHaveIndexedDiagnostics() {
+    properties.setRules(java.util.Arrays.asList(null, new PathRuleConfig(), null));
+    io.github.ezmanish.trafficcontrol.spring.web.policy.PolicyRegistry.forStartup(properties);
+    assertThat(validator.validate(properties).formatReport())
+        .contains("[V-018] rules[0]:", "[V-018] rules[2]:");
+  }
+
+  @Test
+  void warnsBeforeApplyingPollFloor() {
+    properties.getAdmin().setPollInterval(java.time.Duration.ofMillis(200));
+    assertThat(validator.validate(properties).getWarnings())
+        .anyMatch(w -> w.path().equals("trafficcontrol.admin.poll-interval"));
+    properties.getAdmin().setPollInterval(java.time.Duration.ofSeconds(1));
+    assertThat(validator.validate(properties).getWarnings()).isEmpty();
+  }
 }

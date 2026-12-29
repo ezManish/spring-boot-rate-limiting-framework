@@ -38,10 +38,14 @@ every T:
 Effective limits: `R_eff = max(1, floor(R × m))`, `B_eff = max(1, floor(B × m))`; window unchanged. Applied by the engine when building the rule arguments; no Redis state is rewritten.
 
 ## 5. Safeguards
+In 1.0.1 the current snapshot owns the adaptive controllers. A policy keeps its multiplier and cooldown across equivalent recompilations, unrelated updates and freeze changes. Removal, disabling, or a change to the minimum multiplier or target p95 retires its controller. A rollback uses the current state of matching controllers and does not restore historical telemetry.
+
+Standalone engines keep the 4,096 most recently used unmanaged controller keys. Use `synchronizeAdaptivePolicies` with the full active set on each revision to retain active controllers independently of that limit.
+
 Kill switch: `trafficcontrol.adaptive.enabled=false` (global) or per policy; `adaptive.freeze=true` pins the current `m`. Multiplier is never below `m_min` or above 1.0. A missing/NaN signal is treated as neutral and counted in `trafficcontrol.adaptive.signal_errors`.
 
 ## 6. Observability
-Gauges: `trafficcontrol.adaptive.factor{policy}`, `trafficcontrol.adaptive.signal{name}`; counters: `...adaptive.decreases`, `...adaptive.increases`. See the [meter reference](11_OBSERVABILITY.md).
+Gauges: `trafficcontrol.adaptive.factor{policy}`, `trafficcontrol.adaptive.signal{policy,name}`; counters: `...adaptive.decreases`, `...adaptive.increases`. See the [meter reference](11_OBSERVABILITY.md).
 
 ## 7. Test targets
 TC-090..093 plus: deterministic replay of a signal trace → expected multiplier trace (golden file); no oscillation under constant load at the threshold (cooldown + hysteresis); frozen/disabled behaviour identical to static.

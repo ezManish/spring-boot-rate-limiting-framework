@@ -121,6 +121,15 @@ public class PolicyConfigValidator {
       validateUnknownKeys(environment, props.isStrict(), result);
     }
 
+    if (props.getAdmin() != null
+        && props.getAdmin().getPollInterval() != null
+        && props.getAdmin().getPollInterval().compareTo(Duration.ofSeconds(1)) < 0) {
+      result.addWarning(
+          "W-001",
+          "trafficcontrol.admin.poll-interval",
+          "Policy polling uses a minimum interval of 1s");
+    }
+
     // V-027: admin.enabled requires a security filter chain on the admin path
     if (props.getAdmin() != null && props.getAdmin().isEnabled()) {
       if (!hasAdminSecurity) {
@@ -610,6 +619,10 @@ public class PolicyConfigValidator {
       PathRuleConfig pr = pathRules.get(i);
       String path = "rules[" + i + "]";
 
+      if (pr == null) {
+        result.addError("V-018", path, "Path rule cannot be null");
+        continue;
+      }
       if (pr.getPath() == null || pr.getPath().isBlank()) {
         result.addError("V-018", path + ".path", "Path pattern cannot be empty");
       }
@@ -637,7 +650,9 @@ public class PolicyConfigValidator {
       for (int j = i + 1; j < pathRules.size(); j++) {
         PathRuleConfig r1 = pathRules.get(i);
         PathRuleConfig r2 = pathRules.get(j);
-        if (r1.getPath() == null
+        if (r1 == null
+            || r2 == null
+            || r1.getPath() == null
             || r1.getPath().isBlank()
             || r2.getPath() == null
             || r2.getPath().isBlank()) {

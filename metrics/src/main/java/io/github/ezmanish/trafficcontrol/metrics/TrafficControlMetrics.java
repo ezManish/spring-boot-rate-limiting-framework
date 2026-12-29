@@ -32,7 +32,10 @@ public class TrafficControlMetrics {
   private final ConcurrentMap<String, Timer> latencyTimers = new ConcurrentHashMap<>();
   private final ConcurrentMap<String, AtomicReference<Double>> adaptiveFactors =
       new ConcurrentHashMap<>();
-  private final ConcurrentMap<String, AtomicReference<Double>> adaptiveSignals =
+
+  private record SignalKey(String policy, String name) {}
+
+  private final ConcurrentMap<SignalKey, AtomicReference<Double>> adaptiveSignals =
       new ConcurrentHashMap<>();
   private final ConcurrentMap<String, Counter> adaptiveDecreases = new ConcurrentHashMap<>();
   private final ConcurrentMap<String, Counter> adaptiveIncreases = new ConcurrentHashMap<>();
@@ -142,10 +145,10 @@ public class TrafficControlMetrics {
         .set(multiplier);
 
     if (signals != null) {
-      updateSignalGauge("cpu", signals.cpu());
-      updateSignalGauge("inflight_ratio", signals.inflightRatio());
-      updateSignalGauge("p95_ms", signals.p95Ms());
-      updateSignalGauge("err5xx", signals.err5xx());
+      updateSignalGauge(safePolicy, "cpu", signals.cpu());
+      updateSignalGauge(safePolicy, "inflight_ratio", signals.inflightRatio());
+      updateSignalGauge(safePolicy, "p95_ms", signals.p95Ms());
+      updateSignalGauge(safePolicy, "err5xx", signals.err5xx());
     }
   }
 
@@ -194,14 +197,15 @@ public class TrafficControlMetrics {
         .increment();
   }
 
-  private void updateSignalGauge(String name, double value) {
+  private void updateSignalGauge(String policy, String name, double value) {
     adaptiveSignals
         .computeIfAbsent(
-            name,
-            n -> {
+            new SignalKey(policy, name),
+            key -> {
               var ref = new AtomicReference<>(value);
               Gauge.builder("trafficcontrol.adaptive.signal", ref, AtomicReference::get)
-                  .tag("name", n)
+                  .tag("policy", key.policy())
+                  .tag("name", key.name())
                   .strongReference(true)
                   .register(registry);
               return ref;

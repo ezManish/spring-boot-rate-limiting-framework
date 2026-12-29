@@ -101,4 +101,30 @@ class ClientIpResolverTest {
     assertThat(matcher.matches("2001:db8::1")).isTrue();
     assertThat(matcher.matches("2001:db9::1")).isFalse();
   }
+
+  @Test
+  void equivalentForwardingAddressesAgreeWithoutChangingTheSelectedKey() {
+    var resolver = new ClientIpResolver(List.of("10.0.0.0/8"));
+    var request = new MockHttpServletRequest();
+    request.setRemoteAddr("10.0.0.1");
+    request.addHeader("X-Forwarded-For", "2001:db8::1");
+    request.addHeader("Forwarded", "for=\"[2001:DB8:0:0::1]:443\"");
+    assertThat(resolver.resolveClientIp(request)).isEqualTo("2001:db8::1");
+    request.removeHeader("Forwarded");
+    request.addHeader("Forwarded", "for=\"[2001:db8::2]\"");
+    assertThat(resolver.resolveClientIp(request)).isEqualTo("10.0.0.1");
+  }
+
+  @Test
+  void forwardedPortMustBeInRangeOrObfuscated() {
+    var resolver = new ClientIpResolver(List.of("10.0.0.0/8"));
+    for (String port : List.of("0", "65535", "_node", "65536", "99999")) {
+      var request = new MockHttpServletRequest();
+      request.setRemoteAddr("10.0.0.1");
+      request.addHeader("Forwarded", "for=\"198.51.100.9:" + port + "\"");
+      assertThat(resolver.resolveClientIp(request))
+          .as(port)
+          .isEqualTo(List.of("65536", "99999").contains(port) ? "10.0.0.1" : "198.51.100.9");
+    }
+  }
 }

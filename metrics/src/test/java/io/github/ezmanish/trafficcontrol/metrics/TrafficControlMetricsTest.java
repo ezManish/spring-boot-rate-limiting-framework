@@ -170,4 +170,23 @@ class TrafficControlMetricsTest {
                 .count())
         .isEqualTo(1.0);
   }
+
+  @Test
+  void adaptiveSignalGaugesArePerPolicy() {
+    for (String policy : java.util.List.of("alpha", "beta", "alpha")) {
+      metrics.recordAdaptiveSample(
+          policy,
+          new io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignals(
+              policy.equals("alpha") ? 0.2 : 0.7, 0, 0, 0),
+          1);
+    }
+    assertThat(meterRegistry.find("trafficcontrol.adaptive.signal").gauges()).hasSize(8);
+    assertThat(
+            meterRegistry
+                .get("trafficcontrol.adaptive.signal")
+                .tags("name", "cpu", "policy", "beta")
+                .gauge()
+                .value())
+        .isEqualTo(0.7);
+  }
 }

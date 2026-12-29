@@ -243,4 +243,51 @@ class DefaultRateLimitEngineTest {
     assertThat(decision.remaining()).isEqualTo(2L);
     assertThat(decision.limit()).isEqualTo(3L);
   }
+
+  @Test
+  void freezePreservesTheCurrentFactorAndRecoverySurvivesRecompilation() {
+    var store = mock(RateLimitStore.class);
+    when(store.tryConsume(anyString(), anyString(), any(), anyLong(), any(), anyString()))
+        .thenAnswer(
+            call -> {
+              List<RateRule> rules = call.getArgument(2);
+              return StoreResult.allow(1, 0, rules.getFirst().requests(), 0, null);
+            });
+    var clock = new FakeClock();
+    var healthy = new java.util.concurrent.atomic.AtomicBoolean();
+    var engine =
+        new DefaultRateLimitEngine(
+            store,
+            clock,
+            null,
+            List.of(),
+            name ->
+                new io.github.ezmanish.trafficcontrol.core.adaptive.AdaptiveSignals(
+                    healthy.get() ? 0.2 : 1, 0, 10, 0));
+    var ctx = RequestContext.of("u", "busy");
+    var policy = Policy.builder("busy").rules(List.of(RateRule.of(100, Duration.ofSeconds(1))));
+    var tuning = new AdaptiveConfig(true, 0.25, Duration.ofMillis(100));
+    var active = policy.adaptive(tuning).build();
+    engine.synchronizeAdaptivePolicies(List.of(active));
+    for (int i = 0; i < 15; i++) {
+      clock.advance(5000);
+      engine.evaluate(ctx, active);
+    }
+    assertThat(engine.evaluate(ctx, active).limit()).isEqualTo(25);
+    var frozen =
+        policy.adaptive(new AdaptiveConfig(true, 0.25, Duration.ofMillis(100), true)).build();
+    engine.synchronizeAdaptivePolicies(List.of(frozen));
+    healthy.set(true);
+    for (int i = 0; i < 7; i++) {
+      clock.advance(5000);
+      assertThat(engine.evaluate(ctx, frozen).limit()).isEqualTo(25);
+    }
+    for (int i = 0; i < 90; i++) {
+      clock.advance(5000);
+      var rebuilt = policy.adaptive(tuning).build();
+      engine.synchronizeAdaptivePolicies(List.of(rebuilt));
+      engine.evaluate(ctx, rebuilt);
+    }
+    assertThat(engine.evaluate(ctx, active).limit()).isEqualTo(100);
+  }
 }

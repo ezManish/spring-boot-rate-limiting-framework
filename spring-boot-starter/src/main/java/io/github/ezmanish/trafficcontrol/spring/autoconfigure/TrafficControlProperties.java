@@ -236,8 +236,16 @@ public class TrafficControlProperties {
 
     public void setTopologyRefreshPeriod(java.time.Duration period) {
       if (period == null || period.compareTo(java.time.Duration.ofSeconds(1)) < 0) {
-        throw new IllegalArgumentException(
-            "trafficcontrol.redis.topology-refresh-period must be at least 1s");
+        var result = new io.github.ezmanish.trafficcontrol.spring.validation.ValidationResult();
+        result.addError(
+            "V-022",
+            "trafficcontrol.redis.topology-refresh-period",
+            "Refresh period must be at least 1s");
+        var error =
+            new io.github.ezmanish.trafficcontrol.spring.validation.InvalidConfigurationException(
+                result);
+        // Preserve the setter's exception contract and expose structured diagnostics to Boot.
+        throw new IllegalArgumentException(error.getMessage(), error);
       }
       this.topologyRefreshPeriod = period;
     }

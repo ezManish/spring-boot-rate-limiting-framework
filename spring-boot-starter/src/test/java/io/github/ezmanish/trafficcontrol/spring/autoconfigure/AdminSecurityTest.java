@@ -23,4 +23,27 @@ class AdminSecurityTest {
           .isTrue();
     }
   }
+
+  @Test
+  void coverageNormalizesBaseAndChecksRollback() {
+    for (boolean rollback : new boolean[] {true, false}) {
+      try (var context = new GenericApplicationContext()) {
+        context.registerBean(
+            DefaultSecurityFilterChain.class,
+            () ->
+                new DefaultSecurityFilterChain(
+                    r ->
+                        java.util.List.of(
+                                    "/admin/policies", "/admin/policies/example", "/admin/audit")
+                                .contains(r.getServletPath())
+                            || (rollback && "/admin/rollback".equals(r.getServletPath())),
+                    new SecurityContextHolderAwareRequestFilter()));
+        context.refresh();
+        assertThat(TrafficControlAutoConfiguration.AdminSecurity.covers(context, "/admin/"))
+            .isEqualTo(rollback);
+        assertThat(TrafficControlAutoConfiguration.AdminSecurity.covers(context, "/admin"))
+            .isEqualTo(rollback);
+      }
+    }
+  }
 }

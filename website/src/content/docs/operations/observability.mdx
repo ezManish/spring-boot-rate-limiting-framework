@@ -15,7 +15,7 @@ Include `io.github.ezmanish:trafficcontrol-metrics` alongside `spring-boot-start
 | `trafficcontrol.breaker.state` | Gauge | `store` (`redis`) | `0` = `CLOSED`, `1` = `HALF_OPEN`, `2` = `OPEN` |
 | `trafficcontrol.policy.version` | Gauge | &mdash; | Active policy snapshot version |
 | `trafficcontrol.adaptive.factor` | Gauge | `policy` | Current AIMD multiplier (`minMultiplier..1.0`) |
-| `trafficcontrol.adaptive.signal` | Gauge | `name` (`cpu`, `inflight_ratio`, `p95_ms`, `err5xx`) | Latest sampled adaptive telemetry metric |
+| `trafficcontrol.adaptive.signal` | Gauge | `policy` (1.0.1+), `name` (`cpu`, `inflight_ratio`, `p95_ms`, `err5xx`) | Latest sampled adaptive telemetry metric |
 | `trafficcontrol.adaptive.decreases` | Counter | `policy` | Number of AIMD multiplicative scale-downs |
 | `trafficcontrol.adaptive.increases` | Counter | `policy` | Number of AIMD additive recoveries |
 | `trafficcontrol.adaptive.signal_errors` | Counter | `signal` | Invalid/NaN or failing signal intervals |

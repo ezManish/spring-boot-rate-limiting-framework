@@ -11,11 +11,13 @@ import io.github.ezmanish.trafficcontrol.core.spi.RateLimitStore;
 import io.github.ezmanish.trafficcontrol.core.spi.StoreResult;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.WeakHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
@@ -23,8 +25,47 @@ import java.util.concurrent.locks.LockSupport;
 public class DefaultRateLimitEngine implements RateLimitEngine {
 
   private final AdaptiveSignalProvider signalProvider;
-  // Weak keys release state when the owning policy snapshot is retired.
-  private final Map<Policy, AdaptiveState> adaptiveStates = new WeakHashMap<>();
+
+  // A freeze pins the current factor. Only the controller's tuning defines its identity.
+  private record AdaptiveKey(String name, double minimum, Duration target) {
+    AdaptiveKey(Policy p) {
+      this(p.name(), p.adaptive().minMultiplier(), p.adaptive().targetP95());
+    }
+  }
+
+  private final Map<AdaptiveKey, AdaptiveState> activeStates = new HashMap<>();
+  // Standalone callers can supply arbitrary policies without a registry lifecycle.
+  private static final int MAX_UNMANAGED_STATES = 4096;
+  private final LinkedHashMap<AdaptiveKey, AdaptiveState> unmanagedStates =
+      new LinkedHashMap<>(16, 0.75f, true);
+
+  /** Reconcile named adaptive controllers with the current snapshot, including removals. */
+  public void synchronizeAdaptivePolicies(Collection<Policy> policies) {
+    if (!globalAdaptiveEnabled || signalProvider == null) return;
+    synchronized (activeStates) {
+      var next = new HashMap<AdaptiveKey, AdaptiveState>();
+      for (Policy policy : policies) {
+        if (!policy.adaptive().enabled()) continue;
+        var key = new AdaptiveKey(policy);
+        var state = activeStates.get(key);
+        next.put(key, state != null ? state : new AdaptiveState(policy.adaptive()));
+        unmanagedStates.remove(key);
+      }
+      activeStates.clear();
+      activeStates.putAll(next);
+    }
+  }
+
+  private AdaptiveState adaptiveState(Policy policy) {
+    var key = new AdaptiveKey(policy);
+    synchronized (activeStates) {
+      var active = activeStates.get(key);
+      if (active != null) return active;
+      var state = unmanagedStates.computeIfAbsent(key, k -> new AdaptiveState(policy.adaptive()));
+      if (unmanagedStates.size() > MAX_UNMANAGED_STATES) unmanagedStates.pollFirstEntry();
+      return state;
+    }
+  }
 
   private static final class AdaptiveState {
     final AdaptiveController controller;
@@ -154,10 +195,7 @@ public class DefaultRateLimitEngine implements RateLimitEngine {
     if (!globalAdaptiveEnabled || !policy.adaptive().enabled()) return rules;
     if (signalProvider == null)
       throw new IllegalStateException("Adaptive policy requires an AdaptiveSignalProvider");
-    AdaptiveState state;
-    synchronized (adaptiveStates) {
-      state = adaptiveStates.computeIfAbsent(policy, p -> new AdaptiveState(p.adaptive()));
-    }
+    AdaptiveState state = adaptiveState(policy);
     synchronized (state) {
       state.controller.setFrozen(policy.adaptive().freeze());
       long now = clock.nowMillis();

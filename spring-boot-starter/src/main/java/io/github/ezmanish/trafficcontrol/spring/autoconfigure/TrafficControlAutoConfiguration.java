@@ -539,10 +539,7 @@ public class TrafficControlAutoConfiguration {
     return new io.github.ezmanish.trafficcontrol.spring.web.admin.PolicyAuditLog();
   }
 
-  @Bean
-  @ConditionalOnMissingBean
-  @ConditionalOnProperty(prefix = "trafficcontrol.admin", name = "enabled", havingValue = "true")
-  @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+  /** Preserves the 1.0.0 factory signature for callers using the default problem URI. */
   public io.github.ezmanish.trafficcontrol.spring.web.admin.PolicyAdminController
       trafficControlPolicyAdminController(
           PolicyRegistry policyRegistry,
@@ -555,9 +552,42 @@ public class TrafficControlAutoConfiguration {
           Optional<ObjectMapper> objectMapper,
           Optional<io.github.ezmanish.trafficcontrol.spring.web.policy.update.PolicyPollScheduler>
               pollScheduler) {
+    return trafficControlPolicyAdminController(
+        new TrafficControlProperties(),
+        policyRegistry,
+        validator,
+        auditLog,
+        broadcaster,
+        objectMapper,
+        pollScheduler);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  @ConditionalOnProperty(prefix = "trafficcontrol.admin", name = "enabled", havingValue = "true")
+  @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+  public io.github.ezmanish.trafficcontrol.spring.web.admin.PolicyAdminController
+      trafficControlPolicyAdminController(
+          TrafficControlProperties properties,
+          PolicyRegistry policyRegistry,
+          PolicyConfigValidator validator,
+          io.github.ezmanish.trafficcontrol.spring.web.admin.PolicyAuditLog auditLog,
+          Optional<
+                  io.github.ezmanish.trafficcontrol.spring.web.policy.update
+                      .PolicyUpdateBroadcaster>
+              broadcaster,
+          Optional<ObjectMapper> objectMapper,
+          Optional<io.github.ezmanish.trafficcontrol.spring.web.policy.update.PolicyPollScheduler>
+              pollScheduler) {
     Optional<Runnable> preSync = pollScheduler.map(s -> s::syncNow);
     return new io.github.ezmanish.trafficcontrol.spring.web.admin.PolicyAdminController(
-        policyRegistry, validator, auditLog, broadcaster, objectMapper.orElse(null), preSync);
+        policyRegistry,
+        validator,
+        auditLog,
+        broadcaster,
+        objectMapper.orElse(null),
+        preSync,
+        properties.getProblem() == null ? null : properties.getProblem().getBaseUri());
   }
 
   @Bean
@@ -769,6 +799,10 @@ public class TrafficControlAutoConfiguration {
       }
 
       registry.ensureInitialSnapshotCompiled();
+      if (applicationContext.getBean(RateLimitEngine.class)
+          instanceof DefaultRateLimitEngine engine) {
+        registry.bindAdaptiveEngine(engine);
+      }
       for (HandlerMethod hm : discoveredHandlers) {
         registry.registerReferences(hm);
       }
@@ -793,7 +827,9 @@ public class TrafficControlAutoConfiguration {
               .toList();
       if (chains.isEmpty()) return false;
       var proxy = new org.springframework.security.web.FilterChainProxy(chains);
-      for (String route : java.util.List.of("/policies", "/policies/example", "/audit")) {
+      prefix = prefix.replaceFirst("/+$", "");
+      for (String route :
+          java.util.List.of("/policies", "/policies/example", "/audit", "/rollback")) {
         var filters = proxy.getFilters(prefix + route);
         if (filters == null || filters.isEmpty()) return false;
       }

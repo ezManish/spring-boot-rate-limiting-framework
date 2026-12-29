@@ -319,4 +319,16 @@ class ResilienceAndAutoConfigTest {
               assertThat(ctx.getStartupFailure().getMessage()).contains(code);
             });
   }
+
+  @Test
+  void topologyRefreshHasStructuredDiagnostics() {
+    runner
+        .withPropertyValues("trafficcontrol.redis.topology-refresh-period=500ms")
+        .run(
+            ctx -> {
+              assertThat(ctx.getStartupFailure())
+                  .hasRootCauseInstanceOf(InvalidConfigurationException.class)
+                  .hasStackTraceContaining("[V-022] trafficcontrol.redis.topology-refresh-period");
+            });
+  }
 }

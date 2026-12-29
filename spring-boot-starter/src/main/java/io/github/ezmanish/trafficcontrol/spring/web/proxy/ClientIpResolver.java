@@ -37,7 +37,11 @@ public class ClientIpResolver {
     if (!hasXff && !hasForwarded) return remoteAddr;
     String client = walk(hasXff ? xff : forwarded, !hasXff, remoteAddr);
     // Never let a client-supplied second header family override the proxy's chain.
-    if (hasXff && hasForwarded && !client.equals(walk(forwarded, true, remoteAddr))) {
+    if (hasXff
+        && hasForwarded
+        && !java.util.Arrays.equals(
+            CidrMatcher.parseLiteral(client),
+            CidrMatcher.parseLiteral(walk(forwarded, true, remoteAddr)))) {
       return remoteAddr;
     }
     return client;
@@ -87,7 +91,7 @@ public class ClientIpResolver {
 
   private static final java.util.regex.Pattern NODE =
       java.util.regex.Pattern.compile(
-          "(?:\\[([0-9a-fA-F.]*:[0-9a-fA-F:.]*)\\]|([0-9.]+))(?::(?:[0-9]{1,5}|_[\\w.-]+))?");
+          "(?:\\[([0-9a-fA-F.]*:[0-9a-fA-F:.]*)\\]|([0-9.]+))(?::([0-9]{1,5}|_[\\w.-]+))?");
 
   private static String forwardedFor(String element) {
     String ip = null;
@@ -102,6 +106,8 @@ public class ClientIpResolver {
       }
       var node = NODE.matcher(value);
       if (!node.matches()) return null;
+      String port = node.group(3);
+      if (port != null && !port.startsWith("_") && Integer.parseInt(port) > 65535) return null;
       ip = node.group(1) != null ? node.group(1) : node.group(2);
     }
     return ip;

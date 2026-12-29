@@ -48,6 +48,8 @@ Test all methods as anonymous, ordinary and privileged users. Changing URL mappi
 
 In the 1.0.0 release, policy PUT rejects unknown fields, including nested fields, with `400`. Startup checks for nonempty security chains on representative admin read paths. Configure authorization for every admin method. The interceptor also checks the principal and configured role on each request.
 
+The 1.0.1 candidate accepts only a positive JSON integer as `toVersion` and rejects extra rollback fields with 400. Send the current quoted ETag in `If-Match`. Malformed tags return 412. The wildcard and bare numeric version remain supported. Admin problem types use `trafficcontrol.problem.base-uri`. Startup checks also cover the rollback path. A polling interval below one second produces a `W-001` warning and uses one second.
+
 Redis retains the latest 20 revisions. Older revisions return `404`. Redis audit history retains up to 10,000 entries and clamps the requested `limit` to 1–100 (default 50). Policy changes expose `before` and `after` as JSON objects or null. Rollback entries describe the source versions as text.
 
 ## Multi-Instance Synchronization

@@ -39,6 +39,7 @@ import org.springframework.web.bind.annotation.*;
     algorithm = Algorithm.SLIDING_WINDOW_LOG)
 public class PolicyAdminController {
 
+  private final String problemBaseUri;
   private final PolicyRegistry policyRegistry;
   private final PolicyConfigValidator validator;
   private final PolicyAuditLog auditLog;
@@ -63,6 +64,21 @@ public class PolicyAdminController {
       Optional<PolicyUpdateBroadcaster> broadcaster,
       ObjectMapper objectMapper,
       Optional<Runnable> preOperationSync) {
+    this(policyRegistry, validator, auditLog, broadcaster, objectMapper, preOperationSync, null);
+  }
+
+  public PolicyAdminController(
+      PolicyRegistry policyRegistry,
+      PolicyConfigValidator validator,
+      PolicyAuditLog auditLog,
+      Optional<PolicyUpdateBroadcaster> broadcaster,
+      ObjectMapper objectMapper,
+      Optional<Runnable> preOperationSync,
+      String problemBaseUri) {
+    this.problemBaseUri =
+        problemBaseUri != null
+            ? problemBaseUri
+            : new TrafficControlProperties.ProblemConfig().getBaseUri();
     this.policyRegistry = Objects.requireNonNull(policyRegistry, "policyRegistry cannot be null");
     this.validator = validator != null ? validator : new PolicyConfigValidator();
     this.auditLog = auditLog != null ? auditLog : new PolicyAuditLog();
@@ -107,7 +123,7 @@ public class PolicyAdminController {
           .contentType(MediaType.APPLICATION_PROBLEM_JSON)
           .body(
               createProblem(
-                  "urn:trafficcontrol:problem:policy-not-found",
+                  "policy-not-found",
                   "Policy Not Found",
                   404,
                   "Policy '" + name + "' does not exist"));
@@ -136,18 +152,15 @@ public class PolicyAdminController {
                   com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
               .readValue(body);
     } catch (java.io.IOException invalid) {
+      config = null;
+    }
+    if (config == null) {
       return ResponseEntity.badRequest()
           .contentType(MediaType.APPLICATION_PROBLEM_JSON)
           .body(
-              Map.of(
-                  "status",
-                  400,
-                  "title",
-                  "Invalid policy",
-                  "detail",
-                  "Unknown or invalid policy field."));
+              createProblem(
+                  "invalid-policy", "Invalid policy", 400, "Unknown or invalid policy field."));
     }
-    if (config == null) return ResponseEntity.badRequest().build();
     return putPolicy(name, config, ifMatch, principal);
   }
 
@@ -159,27 +172,8 @@ public class PolicyAdminController {
     String actor = principal != null ? principal.getName() : "unknown";
 
     // 1. Concurrency control: If-Match check
-    if (ifMatch == null || ifMatch.isBlank()) {
-      return ResponseEntity.status(428)
-          .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-          .body(
-              createProblem(
-                  "urn:trafficcontrol:problem:precondition-required",
-                  "Precondition Required",
-                  428,
-                  "Header If-Match is required"));
-    }
-    String cleanIfMatch = ifMatch.replace("\"", "").trim();
-    if (!"*".equals(cleanIfMatch) && !String.valueOf(current.version()).equals(cleanIfMatch)) {
-      return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED)
-          .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-          .body(
-              createProblem(
-                  "urn:trafficcontrol:problem:version-mismatch",
-                  "Precondition Failed",
-                  412,
-                  "If-Match version mismatch. Current version: " + current.version()));
-    }
+    var precondition = checkVersion(ifMatch, current.version());
+    if (precondition != null) return precondition;
 
     // 2. Validate policy via PolicyConfigValidator
     TrafficControlProperties validationProps = new TrafficControlProperties();
@@ -191,7 +185,7 @@ public class PolicyAdminController {
     ValidationResult validation = validator.validate(validationProps);
     if (validation.hasErrors()) {
       Map<String, Object> problem = new LinkedHashMap<>();
-      problem.put("type", "urn:trafficcontrol:problem:invalid-policy");
+      problem.put("type", problemBaseUri + "invalid-policy");
       problem.put("title", "Invalid policy");
       problem.put("status", 422);
       List<Map<String, String>> errorList = new ArrayList<>();
@@ -269,34 +263,15 @@ public class PolicyAdminController {
     PolicySnapshot current = policyRegistry.getSnapshot();
     String actor = principal != null ? principal.getName() : "unknown";
 
-    if (ifMatch == null || ifMatch.isBlank()) {
-      return ResponseEntity.status(428)
-          .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-          .body(
-              createProblem(
-                  "urn:trafficcontrol:problem:precondition-required",
-                  "Precondition Required",
-                  428,
-                  "Header If-Match is required"));
-    }
-    String cleanIfMatch = ifMatch.replace("\"", "").trim();
-    if (!"*".equals(cleanIfMatch) && !String.valueOf(current.version()).equals(cleanIfMatch)) {
-      return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED)
-          .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-          .body(
-              createProblem(
-                  "urn:trafficcontrol:problem:version-mismatch",
-                  "Precondition Failed",
-                  412,
-                  "If-Match version mismatch. Current version: " + current.version()));
-    }
+    var precondition = checkVersion(ifMatch, current.version());
+    if (precondition != null) return precondition;
 
     if (!current.rawConfigs().containsKey(name)) {
       return ResponseEntity.status(HttpStatus.NOT_FOUND)
           .contentType(MediaType.APPLICATION_PROBLEM_JSON)
           .body(
               createProblem(
-                  "urn:trafficcontrol:problem:policy-not-found",
+                  "policy-not-found",
                   "Policy Not Found",
                   404,
                   "Policy '" + name + "' does not exist"));
@@ -309,7 +284,7 @@ public class PolicyAdminController {
             .contentType(MediaType.APPLICATION_PROBLEM_JSON)
             .body(
                 createProblem(
-                    "urn:trafficcontrol:problem:policy-in-use",
+                    "policy-in-use",
                     "Policy In Use",
                     409,
                     "Policy '" + name + "' is referenced by path rule: " + pr.getPath()));
@@ -353,44 +328,27 @@ public class PolicyAdminController {
     PolicySnapshot current = policyRegistry.getSnapshot();
     String actor = principal != null ? principal.getName() : "unknown";
 
-    if (ifMatch == null || ifMatch.isBlank()) {
-      return ResponseEntity.status(428)
-          .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-          .body(
-              createProblem(
-                  "urn:trafficcontrol:problem:precondition-required",
-                  "Precondition Required",
-                  428,
-                  "Header If-Match is required"));
-    }
-    String cleanIfMatch = ifMatch.replace("\"", "").trim();
-    if (!"*".equals(cleanIfMatch) && !String.valueOf(current.version()).equals(cleanIfMatch)) {
-      return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED)
-          .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-          .body(
-              createProblem(
-                  "urn:trafficcontrol:problem:version-mismatch",
-                  "Precondition Failed",
-                  412,
-                  "If-Match version mismatch. Current: " + current.version()));
-    }
+    var precondition = checkVersion(ifMatch, current.version());
+    if (precondition != null) return precondition;
 
-    Object targetVerObj = request.get("toVersion");
-    long toVersion;
-    try {
-      toVersion = Long.parseLong(String.valueOf(targetVerObj));
-      if (toVersion < 1) throw new NumberFormatException();
-    } catch (NumberFormatException invalid) {
+    Object value = request.get("toVersion");
+    if (request.size() != 1
+        || !(value instanceof Integer
+            || value instanceof Long
+            || value instanceof java.math.BigInteger)
+        || (value instanceof java.math.BigInteger big && big.bitLength() > 63)
+        || ((Number) value).longValue() < 1) {
       return ResponseEntity.badRequest()
           .contentType(MediaType.APPLICATION_PROBLEM_JSON)
           .body(
               createProblem(
-                  "urn:trafficcontrol:problem:invalid-version",
+                  "invalid-version",
                   "Invalid version",
                   400,
-                  "toVersion must be a positive integer"));
+                  "Expected only toVersion, a positive integer."));
     }
 
+    long toVersion = ((Number) value).longValue();
     Optional<PolicySnapshot> targetSnapshotOpt =
         sharedHistory
             .map(
@@ -402,7 +360,7 @@ public class PolicyAdminController {
           .contentType(MediaType.APPLICATION_PROBLEM_JSON)
           .body(
               createProblem(
-                  "urn:trafficcontrol:problem:version-not-retained",
+                  "version-not-retained",
                   "Version Not Retained",
                   404,
                   "Version "
@@ -456,7 +414,7 @@ public class PolicyAdminController {
           .contentType(MediaType.APPLICATION_PROBLEM_JSON)
           .body(
               createProblem(
-                  "urn:trafficcontrol:problem:invalid-references",
+                  "invalid-references",
                   "Conflict",
                   409,
                   "Policy references an unavailable plan resolver, missing adaptive signal provider, or active route"));
@@ -466,7 +424,7 @@ public class PolicyAdminController {
           .contentType(MediaType.APPLICATION_PROBLEM_JSON)
           .body(
               createProblem(
-                  "urn:trafficcontrol:problem:version-mismatch",
+                  "version-mismatch",
                   "Precondition Failed",
                   412,
                   "If-Match version mismatch. Current version: "
@@ -479,7 +437,7 @@ public class PolicyAdminController {
               .contentType(MediaType.APPLICATION_PROBLEM_JSON)
               .body(
                   createProblem(
-                      "urn:trafficcontrol:problem:version-mismatch",
+                      "version-mismatch",
                       "Precondition Failed",
                       412,
                       "Distributed revision commit conflicted with another writer"));
@@ -489,7 +447,7 @@ public class PolicyAdminController {
             .contentType(MediaType.APPLICATION_PROBLEM_JSON)
             .body(
                 createProblem(
-                    "urn:trafficcontrol:problem:store-unavailable",
+                    "store-unavailable",
                     "Service Unavailable",
                     503,
                     "Unable to persist policy revision to Redis: " + unavailable.getMessage()));
@@ -501,10 +459,7 @@ public class PolicyAdminController {
           .contentType(MediaType.APPLICATION_PROBLEM_JSON)
           .body(
               createProblem(
-                  "urn:trafficcontrol:problem:version-mismatch",
-                  "Precondition Failed",
-                  412,
-                  "If-Match version mismatch"));
+                  "version-mismatch", "Precondition Failed", 412, "If-Match version mismatch"));
     }
     auditLog.retainSnapshot(next);
     auditLog.record(entry);
@@ -513,7 +468,7 @@ public class PolicyAdminController {
 
   private Map<String, Object> createProblem(String type, String title, int status, String detail) {
     Map<String, Object> map = new LinkedHashMap<>();
-    map.put("type", type);
+    map.put("type", problemBaseUri + type);
     map.put("title", title);
     map.put("status", status);
     map.put("detail", detail);
@@ -543,5 +498,30 @@ public class PolicyAdminController {
       }
     }
     return view;
+  }
+
+  private ResponseEntity<?> checkVersion(String ifMatch, long version) {
+    if (ifMatch == null || ifMatch.isBlank()) {
+      return ResponseEntity.status(428)
+          .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+          .body(
+              createProblem(
+                  "precondition-required",
+                  "Precondition Required",
+                  428,
+                  "Header If-Match is required"));
+    }
+    String tag = ifMatch.trim();
+    // Keep accepting the unquoted version used by existing clients.
+    if (tag.equals("*") || tag.equals(Long.toString(version)) || tag.equals("\"" + version + "\""))
+      return null;
+    return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED)
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(
+            createProblem(
+                "version-mismatch",
+                "Precondition Failed",
+                412,
+                "If-Match version mismatch. Current version: " + version));
   }
 }

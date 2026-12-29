@@ -381,6 +381,8 @@ trafficcontrol:
 | `POST` | `/trafficcontrol/admin/rollback` | `If-Match: "<v>"`, `{"toVersion": 1}` | `200 OK` + `ETag`, `400`, `404`, `409`, `412`, `428` |
 | `GET` | `/trafficcontrol/admin/audit?limit=50` | — | `200 OK` `{entries: [...]}` |
 
+The 1.0.1 candidate accepts only a positive JSON integer as `toVersion` and rejects extra rollback fields with 400. Send the current quoted ETag in `If-Match`. Malformed tags return 412. The wildcard and bare numeric version remain supported. Admin problem types use `trafficcontrol.problem.base-uri`. Startup checks also cover the rollback path. A polling interval below one second produces a `W-001` warning and uses one second.
+
 In Redis mode, commits run an atomic Lua compare-and-set on `tc:{namespace}:policies` + `tc:{namespace}:policies:audit` (`LRANGE` capped history) and publish invalidations via Redis Pub/Sub (`tc:{namespace}:policies:channel`) backed by `PolicyPollScheduler`. Pre-operation `pollAndSync()` ensures even secondary instances reject stale `If-Match` headers accurately.
 
 > `"LEAKY_BUCKET"` is accepted seamlessly as a JSON alias for `Algorithm.GCRA` in both YAML configuration and Admin API payloads.
@@ -399,7 +401,7 @@ With `trafficcontrol-metrics` and a Micrometer registry, the starter registers t
 | `trafficcontrol.breaker.state` | Gauge | `store` (`redis`) | `0` (`CLOSED`), `1` (`HALF_OPEN`), `2` (`OPEN`) |
 | `trafficcontrol.policy.version` | Gauge | — | Current active policy snapshot version |
 | `trafficcontrol.adaptive.factor` | Gauge | `policy` | Current AIMD rate multiplier (`m_min..1.0`) |
-| `trafficcontrol.adaptive.signal` | Gauge | `name` (`cpu`, `inflight_ratio`, `p95_ms`, `err5xx`) | Latest sampled adaptive telemetry value |
+| `trafficcontrol.adaptive.signal` | Gauge | `policy` (1.0.1+), `name` (`cpu`, `inflight_ratio`, `p95_ms`, `err5xx`) | Latest sampled adaptive telemetry value |
 | `trafficcontrol.adaptive.decreases` | Counter | `policy` | Adaptive step-down count |
 | `trafficcontrol.adaptive.increases` | Counter | `policy` | Adaptive step-up recovery count |
 | `trafficcontrol.adaptive.signal_errors` | Counter | `signal` | Invalid/NaN/failing adaptive signal intervals |

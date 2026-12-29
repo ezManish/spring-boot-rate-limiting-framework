@@ -1,5 +1,6 @@
 package io.github.ezmanish.trafficcontrol.spring.web.policy;
 
+import io.github.ezmanish.trafficcontrol.core.api.DefaultRateLimitEngine;
 import io.github.ezmanish.trafficcontrol.core.api.FailMode;
 import io.github.ezmanish.trafficcontrol.spring.annotation.RateLimit;
 import io.github.ezmanish.trafficcontrol.spring.annotation.RateLimitPolicy;
@@ -58,7 +59,8 @@ public class PolicyRegistry {
       // errors.
       this.initialCompileFailure = ex;
       initial =
-          new PolicySnapshot(1L, "deferred", Instant.now(), "system", Map.of(), rules, Map.of());
+          new PolicySnapshot(
+              1L, "deferred", Instant.now(), "system", Map.of(), List.of(), Map.of());
     }
     this.snapshotRef = new AtomicReference<>(initial);
   }
@@ -137,6 +139,21 @@ public class PolicyRegistry {
             .allMatch(rule -> candidate.namedPolicies().containsKey(rule.getPolicy()));
   }
 
+  private DefaultRateLimitEngine adaptiveEngine;
+
+  /** Serialize controller lifecycle changes with publication of local and Redis snapshots. */
+  public synchronized void bindAdaptiveEngine(DefaultRateLimitEngine engine) {
+    adaptiveEngine = engine;
+    synchronizeAdaptivePolicies(snapshotRef.get());
+  }
+
+  private void synchronizeAdaptivePolicies(PolicySnapshot snapshot) {
+    if (adaptiveEngine != null) {
+      adaptiveEngine.synchronizeAdaptivePolicies(
+          snapshot.namedPolicies().values().stream().map(CompiledPolicy::policy).toList());
+    }
+  }
+
   public PolicySnapshot getSnapshot() {
     return snapshotRef.get();
   }
@@ -145,7 +162,7 @@ public class PolicyRegistry {
    * Atomically swaps the active snapshot if the new snapshot's version is strictly greater.
    * Monotonically increasing version check ensures stale or duplicate updates are ignored (TC-074).
    */
-  public boolean updateSnapshot(PolicySnapshot newSnapshot) {
+  public synchronized boolean updateSnapshot(PolicySnapshot newSnapshot) {
     Objects.requireNonNull(newSnapshot, "newSnapshot cannot be null");
     if (!referencesValid(newSnapshot)) {
       log.warn(
@@ -153,26 +170,25 @@ public class PolicyRegistry {
           newSnapshot.version());
       return false;
     }
-    while (true) {
-      PolicySnapshot current = snapshotRef.get();
-      if (newSnapshot.version() <= current.version()) {
-        log.warn(
-            "Ignored policy update with version {} because current version is {}",
-            newSnapshot.version(),
-            current.version());
-        return false;
-      }
-
-      if (snapshotRef.compareAndSet(current, newSnapshot)) {
-        methodCache.clear();
-        classCache.clear();
-        log.info(
-            "Successfully swapped policy snapshot to version {} (checksum={})",
-            newSnapshot.version(),
-            newSnapshot.checksum());
-        return true;
-      }
+    PolicySnapshot current = snapshotRef.get();
+    if (newSnapshot.version() <= current.version()) {
+      log.warn(
+          "Ignored policy update with version {} because current version is {}",
+          newSnapshot.version(),
+          current.version());
+      return false;
     }
+
+    // Writers are serialized. Prepare the controllers before exposing the snapshot to readers.
+    synchronizeAdaptivePolicies(newSnapshot);
+    snapshotRef.set(newSnapshot);
+    methodCache.clear();
+    classCache.clear();
+    log.info(
+        "Successfully swapped policy snapshot to version {} (checksum={})",
+        newSnapshot.version(),
+        newSnapshot.checksum());
+    return true;
   }
 
   public PolicySnapshot compileSnapshot(
