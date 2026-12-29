@@ -2,11 +2,23 @@
 
 29 December 2026 · Spring Boot 3.5.16 · Java 21 · Redis 7
 
+## Published artifacts
+
+The [release workflow](https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/runs/52527553995) published seven Maven coordinates. Checks against [Maven Central](https://repo.maven.apache.org/maven2/io/github/ezmanish/trafficcontrol-bom/1.0.0/) confirmed seven POMs and five sets of binary, source and Javadoc JARs. The 22 files matched Central's SHA-1 checksums and had detached signature files. All seven [CycloneDX SBOMs](https://github.com/ezManish/spring-boot-rate-limiting-framework/releases/tag/v1.0.0) identified the expected components and version.
+
+The standalone consumer passed all 25 tests with strict Maven checksums and a separate repository containing no preinstalled TrafficControl artifacts. See the [download and test summary](../bench/verification/results/recheck/2026-12-29/central.txt).
+
 ## Candidate build checks
 
 The Linux Java 21 build with Maven coordinates `1.0.0` passed Spotless and 210 tests, including nine integration tests with Redis 7. All 25 tests in the standalone consumer passed with the locally installed BOM and libraries. Neither suite skipped tests. See the [Maven summary](../bench/verification/results/recheck/2026-12-29/candidate.txt) and [release checklist](18_CI_CD.md#4-release).
 
 The [Windows Server 2022 verification](https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/runs/52520425506) passed on Temurin 21. Windows PowerShell built the demo and verified health, five approvals, two HTTP 429 responses with Retry-After and problem details, and a successful search. The temporary branch was deleted after verification.
+
+### Consumer burst check
+
+The original `v1.0.0` consumer test compared the total successes during a burst with the maximum number of simultaneous requests. The first two Linux attempts saw six and five successes respectively. A controller sleep of 25 ms allowed slots to become available before every client had arrived.
+
+The corrected check holds three requests inside the controller until the other 22 receive concurrency rejections. It then verifies that three simultaneous requests can enter again, four further approvals consume the remaining rate budget and the next request receives a rate rejection. It passed four targeted runs and a full consumer suite locally. The [release workflow](https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/runs/52527553995) compares the tested tree with the tag, except for the standalone consumer test and release orchestration, before checking out the tagged sources for packaging.
 
 The HTTP, partition and profiling results below were collected before the version change. They describe the development build used in each run. No distributed workload was repeated for the version change.
 

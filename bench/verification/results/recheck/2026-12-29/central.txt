@@ -1,0 +1,17 @@
+29 December 2026 | Java 21 | TrafficControl 1.0.0 | independent consumer
+Maven -B -C -U clean verify, separate repository with only third-party dependencies cached.
+
+[INFO] Downloaded from central: https://repo.maven.apache.org/maven2/io/github/ezmanish/trafficcontrol-bom/1.0.0/trafficcontrol-bom-1.0.0.pom
+[INFO] Downloaded from central: https://repo.maven.apache.org/maven2/io/github/ezmanish/trafficcontrol-spring-boot-starter/1.0.0/trafficcontrol-spring-boot-starter-1.0.0.pom
+[INFO] Downloaded from central: https://repo.maven.apache.org/maven2/io/github/ezmanish/trafficcontrol-parent/1.0.0/trafficcontrol-parent-1.0.0.pom
+[INFO] Downloaded from central: https://repo.maven.apache.org/maven2/io/github/ezmanish/trafficcontrol-metrics/1.0.0/trafficcontrol-metrics-1.0.0.pom
+[INFO] Downloaded from central: https://repo.maven.apache.org/maven2/io/github/ezmanish/trafficcontrol-store-redis/1.0.0/trafficcontrol-store-redis-1.0.0.pom
+[INFO] Downloaded from central: https://repo.maven.apache.org/maven2/io/github/ezmanish/trafficcontrol-core/1.0.0/trafficcontrol-core-1.0.0.pom
+[INFO] Downloaded from central: https://repo.maven.apache.org/maven2/io/github/ezmanish/trafficcontrol-store-local/1.0.0/trafficcontrol-store-local-1.0.0.pom
+[INFO] Downloaded from central: https://repo.maven.apache.org/maven2/io/github/ezmanish/trafficcontrol-spring-boot-starter/1.0.0/trafficcontrol-spring-boot-starter-1.0.0.jar
+[INFO] Downloaded from central: https://repo.maven.apache.org/maven2/io/github/ezmanish/trafficcontrol-metrics/1.0.0/trafficcontrol-metrics-1.0.0.jar
+[INFO] Downloaded from central: https://repo.maven.apache.org/maven2/io/github/ezmanish/trafficcontrol-core/1.0.0/trafficcontrol-core-1.0.0.jar
+[INFO] Downloaded from central: https://repo.maven.apache.org/maven2/io/github/ezmanish/trafficcontrol-store-local/1.0.0/trafficcontrol-store-local-1.0.0.jar
+[INFO] Downloaded from central: https://repo.maven.apache.org/maven2/io/github/ezmanish/trafficcontrol-store-redis/1.0.0/trafficcontrol-store-redis-1.0.0.jar
+[INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS

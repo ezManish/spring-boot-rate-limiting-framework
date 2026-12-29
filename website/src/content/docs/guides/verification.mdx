@@ -7,6 +7,8 @@ The December 2026 tests used Java 21, Spring Boot 3.5.16 and Redis 7. Rates are 
 
 The [Windows Server 2022 verification](https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/runs/52520425506) passed on Temurin 21. Windows PowerShell built the demo and verified health, five approvals, two HTTP 429 responses with Retry-After and problem details, and a successful search. The temporary branch was deleted after verification.
 
+After [publication](https://github.com/ezManish/spring-boot-rate-limiting-framework/releases/tag/v1.0.0), the consumer downloaded TrafficControl 1.0.0 from Maven Central and passed all 25 tests. See the [release verification report](https://github.com/ezManish/spring-boot-rate-limiting-framework/blob/main/docs/28_VERIFICATION.md) for the corrected concurrency test and artifact checks.
+
 ## Single-application endurance on 29 December
 
 One Redis-backed application on a single host enforced all **1,440,000 requests** over two hours at 200 requests/s. Every minute recorded 12,000 successful responses with the expected remaining quota. There were no skips or errors. All 120 separate quota probes returned five approvals followed by HTTP 429.
