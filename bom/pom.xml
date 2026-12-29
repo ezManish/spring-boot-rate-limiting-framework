@@ -4,18 +4,51 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <parent>
-        <groupId>io.github.ezmanish</groupId>
-        <artifactId>trafficcontrol-parent</artifactId>
-        <version>0.1.0-SNAPSHOT</version>
-        <relativePath>../pom.xml</relativePath>
-    </parent>
-
+    <!-- Keep consumer dependency management independent of the build parent. -->
+    <groupId>io.github.ezmanish</groupId>
     <artifactId>trafficcontrol-bom</artifactId>
+    <version>1.0.0</version>
     <packaging>pom</packaging>
 
     <name>TrafficControl BOM</name>
     <description>Bill of Materials for TrafficControl modules</description>
+
+    <url>https://github.com/ezmanish/spring-boot-rate-limiting-framework</url>
+
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <developers>
+        <developer>
+            <id>ezmanish</id>
+            <name>Manish Kumar</name>
+            <url>https://github.com/ezManish</url>
+            <roles>
+                <role>Co-creator</role>
+                <role>Maintainer</role>
+            </roles>
+        </developer>
+        <developer>
+            <id>Ishita-Katiyar-06</id>
+            <name>Ishita Katiyar</name>
+            <url>https://github.com/Ishita-Katiyar-06</url>
+            <roles>
+                <role>Co-creator</role>
+                <role>Maintainer</role>
+            </roles>
+        </developer>
+    </developers>
+
+    <scm>
+        <connection>scm:git:git://github.com/ezmanish/spring-boot-rate-limiting-framework.git</connection>
+        <developerConnection>scm:git:ssh://github.com:ezmanish/spring-boot-rate-limiting-framework.git</developerConnection>
+        <url>https://github.com/ezmanish/spring-boot-rate-limiting-framework</url>
+    </scm>
 
     <dependencyManagement>
         <dependencies>
@@ -46,4 +79,67 @@
             </dependency>
         </dependencies>
     </dependencyManagement>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>com.diffplug.spotless</groupId>
+                <artifactId>spotless-maven-plugin</artifactId>
+                <version>2.44.2</version>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <profile>
+            <id>release</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.cyclonedx</groupId>
+                        <artifactId>cyclonedx-maven-plugin</artifactId>
+                        <version>2.9.3</version>
+                        <configuration>
+                            <skipAttach>true</skipAttach>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>generate-sbom</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>makeBom</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <version>3.2.7</version>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>sign</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>0.12.0</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <autoPublish>false</autoPublish>
+                            <checksums>required</checksums>
+                            <waitUntil>validated</waitUntil>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

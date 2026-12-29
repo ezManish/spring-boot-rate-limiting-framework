@@ -1,6 +1,7 @@
 ---
 import DefaultFooter from '@astrojs/starlight/components/Footer.astro';
 import ScarfAnalytics from './ScarfAnalytics.astro';
+import CreatorCredit from './CreatorCredit.astro';
 import { docHref } from '../utils/links';
 
 const { starlightRoute } = Astro.locals;
@@ -39,8 +40,10 @@ const hasHero = Boolean(starlightRoute.entry.data.hero);
         <ul>
           <li><a href="https://github.com/ezManish/spring-boot-rate-limiting-framework">GitHub Repository</a></li>
           <li><a href="https://central.sonatype.com/artifact/io.github.ezmanish/trafficcontrol-bom">Maven Central</a></li>
-          <li><a href={docHref('guides/release-notes/')}>Release Notes (0.1.0)</a></li>
+          <li><a href={docHref('project/creators/')}>Creators &amp; Maintainers</a></li>
+          <li><a href={docHref('guides/release-notes/')}>Release Notes</a></li>
           <li><a href={docHref('guides/benchmarks/')}>Benchmarks</a></li>
+          <li><a href={docHref('guides/verification/')}>Distributed Test Results</a></li>
         </ul>
       </div>
 
@@ -57,7 +60,10 @@ const hasHero = Boolean(starlightRoute.entry.data.hero);
     </div>
 
     <div class="tc-footer-bottom">
-      <span>&copy; 2026 TrafficControl Contributors. Released under the Apache License, Version 2.0.</span>
+      <div>
+        <CreatorCredit />
+        <span>&copy; 2026 TrafficControl Contributors. Released under the Apache License, Version 2.0.</span>
+      </div>
       <nav class="tc-footer-legal-links" aria-label="Legal">
         <a href={docHref('legal/privacy/')}>Privacy</a>
         <a href={docHref('legal/security/')}>Security</a>

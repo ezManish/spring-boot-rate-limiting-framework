@@ -322,7 +322,7 @@ class PolicyConfigValidatorTest {
         .addLast(
             new MapPropertySource(
                 StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME,
-                Map.of("trafficcontrol.version", "0.1.0-SNAPSHOT")));
+                Map.of("trafficcontrol.version", "1.0.0")));
     assertThat(validator.validate(properties, false, sysPropEnv).hasErrors()).isFalse();
   }
 
@@ -463,5 +463,20 @@ class PolicyConfigValidatorTest {
         key = RateLimitKey.CUSTOM,
         keyExpression = "#headers['x-user']")
     public void validKeyExpression() {}
+  }
+
+  @Test
+  void rejectsUnsafeGcraAndNan() {
+    PolicyConfig policy = new PolicyConfig();
+    var rule = createRule("r1", 7, "604799999ms");
+    rule.setAlgorithm(Algorithm.GCRA);
+    rule.setBurst(1000003);
+    policy.getRules().add(rule);
+    policy.getAdaptive().setEnabled(true);
+    policy.getAdaptive().setMinMultiplier(Double.NaN);
+    properties.getPolicies().put("api", policy);
+    assertThat(validator.validate(properties).getErrors())
+        .extracting(e -> e.code())
+        .contains("V-008", "V-023");
   }
 }

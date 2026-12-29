@@ -12,7 +12,13 @@ local has_conc = tonumber(ARGV[3])
 local cost = tonumber(ARGV[4])
 local event_id = ARGV[5]
 
-if n < 0 or n > 8 or (has_conc ~= 0 and has_conc ~= 1) or cost < 1 then
+local function integer(value, minimum)
+    return value and value >= minimum and value < math.huge and value == math.floor(value)
+end
+
+if not integer(n, 0) or n > 8 or (has_conc ~= 0 and has_conc ~= 1)
+    or not integer(cost, 1) or not event_id or event_id == ''
+    or #KEYS ~= n + has_conc or #ARGV ~= 5 + 5 * n + 3 * has_conc then
     return redis.error_reply("TC_ERR_ARGS invalid base arguments")
 end
 
@@ -41,6 +47,10 @@ for i = 1, n do
     -- ARGV[arg_idx + 4] is reserved
     arg_idx = arg_idx + 5
 
+    if not integer(requests, 1) or not integer(window_ms, 1) or not integer(burst, 1)
+        or math.max(requests, burst) * window_ms > 4e15 then
+        return redis.error_reply("TC_ERR_ARGS invalid rule")
+    end
     local key = KEYS[i]
     local allowed = 0
     local remaining = 0
@@ -63,7 +73,7 @@ for i = 1, n do
 
         local elapsed = math.min(math.max(0, now_ms - ts), math.ceil(cap / requests))
         t = math.min(cap, t + elapsed * requests)
-        ts = now_ms
+        ts = math.max(ts, now_ms)
 
         local need = cost * window_ms
         if cost > burst then
@@ -78,12 +88,12 @@ for i = 1, n do
                 retry_after_ms = 0
             else
                 allowed = 0
-                retry_after_ms = math.ceil((need - t) / requests)
+                retry_after_ms = ts - now_ms + math.ceil((need - t) / requests)
             end
 
             remaining = math.floor(t / window_ms)
-            reset_at_ms = now_ms + math.ceil((cap - t) / requests)
-            ttl_ms = math.ceil(cap / requests) + 1000
+            reset_at_ms = ts + math.ceil((cap - t) / requests)
+            ttl_ms = ts - now_ms + math.ceil(cap / requests) + 1000
 
             local final_t = t
             local final_ts = ts
@@ -105,6 +115,9 @@ for i = 1, n do
             local T = math.ceil(w_us / requests)
             local tau = burst * T
 
+            if tau > 4e15 then
+                return redis.error_reply("TC_ERR_ARGS unsafe GCRA burst tolerance")
+            end
             local raw_tat = redis.call('GET', key)
             local tat = now_us
             if raw_tat then
@@ -112,25 +125,25 @@ for i = 1, n do
             end
 
             local tat0 = math.max(tat, now_us)
-            local new_tat = tat0 + cost * T
+            local debt = tat0 - now_us + cost * T
 
-            if new_tat - now_us <= tau then
+            if debt <= tau then
                 allowed = 1
-                tat = new_tat
+                tat = now_us + debt
                 retry_after_ms = 0
             else
                 allowed = 0
-                retry_after_ms = math.ceil((new_tat - tau - now_us) / 1000)
+                retry_after_ms = math.ceil((debt - tau) / 1000)
             end
 
-            local final_tat = (allowed == 1) and new_tat or tat0
+            local final_tat = (allowed == 1) and tat or tat0
             remaining = math.max(0, math.floor((tau - (final_tat - now_us)) / T))
             reset_at_ms = math.ceil(final_tat / 1000)
             ttl_ms = math.ceil(math.max(final_tat - now_us, 0) / 1000) + 1000
 
             local to_write_tat = tat
             write_fn = function()
-                redis.call('SET', key, to_write_tat)
+                redis.call('SET', key, string.format('%.0f', to_write_tat))
                 redis.call('PEXPIRE', key, ttl_ms)
             end
         end
@@ -192,6 +205,9 @@ for i = 1, n do
             local m = requests - curr - cost
             if m >= 0 and prev > 0 then
                 retry_after_ms = math.max(1, (window_ms - math.ceil((m + 1) * window_ms / prev) + 1) - e)
+            elseif cost <= requests and curr > 0 then
+                local decay = window_ms - math.ceil((requests - cost + 1) * window_ms / curr) + 1
+                retry_after_ms = ws_now + window_ms - now_ms + math.max(0, decay)
             else
                 retry_after_ms = ws_now + window_ms - now_ms
             end
@@ -219,12 +235,12 @@ for i = 1, n do
             retry_after_ms = 0
         else
             allowed = 0
-            local k = count + cost - requests
-            local scores = redis.call('ZRANGE', key, k - 1, k - 1, 'WITHSCORES')
-            if #scores >= 2 then
-                retry_after_ms = tonumber(scores[2]) + window_ms - now_ms
-            else
+            if cost > requests then
                 retry_after_ms = window_ms
+            else
+                local k = count + cost - requests
+                local scores = redis.call('ZRANGE', key, k - 1, k - 1, 'WITHSCORES')
+                retry_after_ms = tonumber(scores[2]) + window_ms - now_ms
             end
         end
 
@@ -277,6 +293,11 @@ if has_conc == 1 then
     conc_lease_ttl = tonumber(ARGV[arg_idx + 1])
     conc_key_ttl = tonumber(ARGV[arg_idx + 2])
     conc_key = KEYS[n + 1]
+
+    if not integer(conc_max, 1) or not integer(conc_lease_ttl, 1)
+        or not integer(conc_key_ttl, conc_lease_ttl) or conc_key_ttl > 4e15 then
+        return redis.error_reply("TC_ERR_ARGS invalid concurrency arguments")
+    end
 
     -- Maintenance: reap expired leases
     redis.call('ZREMRANGEBYSCORE', conc_key, '-inf', now_ms)

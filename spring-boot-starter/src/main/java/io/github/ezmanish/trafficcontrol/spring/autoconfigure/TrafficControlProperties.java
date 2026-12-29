@@ -227,6 +227,21 @@ public class TrafficControlProperties {
 
   public static class RedisConfig {
     private boolean cluster;
+    private java.time.Duration topologyRefreshPeriod = java.time.Duration.ofSeconds(30);
+
+    /** Periodic Redis Cluster discovery when an unreachable primary cannot send redirects. */
+    public java.time.Duration getTopologyRefreshPeriod() {
+      return topologyRefreshPeriod;
+    }
+
+    public void setTopologyRefreshPeriod(java.time.Duration period) {
+      if (period == null || period.compareTo(java.time.Duration.ofSeconds(1)) < 0) {
+        throw new IllegalArgumentException(
+            "trafficcontrol.redis.topology-refresh-period must be at least 1s");
+      }
+      this.topologyRefreshPeriod = period;
+    }
+
     private CircuitBreakerConfig circuitBreaker = new CircuitBreakerConfig();
 
     public boolean isCluster() {

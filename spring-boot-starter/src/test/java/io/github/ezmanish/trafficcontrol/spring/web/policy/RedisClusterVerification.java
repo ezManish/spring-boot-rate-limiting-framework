@@ -326,8 +326,11 @@ class RedisClusterVerification {
   @Configuration(proxyBeanMethods = false)
   static class AdminSecurityStubConfig {
     @Bean("securityFilterChain")
-    Object securityFilterChain() {
-      return new Object();
+    org.springframework.security.web.SecurityFilterChain securityFilterChain() {
+      return new org.springframework.security.web.DefaultSecurityFilterChain(
+          org.springframework.security.web.util.matcher.AnyRequestMatcher.INSTANCE,
+          new org.springframework.security.web.servletapi
+              .SecurityContextHolderAwareRequestFilter());
     }
   }
 }

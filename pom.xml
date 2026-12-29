@@ -6,7 +6,7 @@
 
     <groupId>io.github.ezmanish</groupId>
     <artifactId>trafficcontrol-parent</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>1.0.0</version>
     <packaging>pom</packaging>
 
     <name>TrafficControl Parent</name>
@@ -24,11 +24,21 @@
     <developers>
         <developer>
             <id>ezmanish</id>
-            <name>Manish</name>
+            <name>Manish Kumar</name>
+            <url>https://github.com/ezManish</url>
+            <roles>
+                <role>Co-creator</role>
+                <role>Maintainer</role>
+            </roles>
         </developer>
         <developer>
             <id>Ishita-Katiyar-06</id>
             <name>Ishita Katiyar</name>
+            <url>https://github.com/Ishita-Katiyar-06</url>
+            <roles>
+                <role>Co-creator</role>
+                <role>Maintainer</role>
+            </roles>
         </developer>
     </developers>
 
@@ -94,6 +104,18 @@
                 <groupId>org.apache.tomcat.embed</groupId>
                 <artifactId>tomcat-embed-jasper</artifactId>
                 <version>${tomcat-embed.version}</version>
+            </dependency>
+            <!-- Testcontainers transitively uses Commons Compress in the Redis test suites. -->
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-compress</artifactId>
+                <version>1.28.0</version>
+            </dependency>
+            <!-- Commons Compress uses Lang in the Redis test classpath. -->
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-lang3</artifactId>
+                <version>3.20.0</version>
             </dependency>
             <!-- Import patched runtime families ahead of the Boot BOM. -->
             <dependency>

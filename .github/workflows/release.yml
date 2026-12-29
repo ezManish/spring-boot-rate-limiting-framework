@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g. 0.1.0)'
+        description: 'Version to submit to Maven Central (e.g. 1.0.0)'
         required: true
         type: string
 
@@ -15,7 +15,15 @@ permissions:
   contents: write
 
 jobs:
+  verify:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/release-checks.yml
+    with:
+      version: ${{ inputs.version || github.ref_name }}
+
   publish:
+    needs: verify
     runs-on: ubuntu-latest
     env:
       MAVEN_ARGS: "-Daether.connector.http.maxRetries=5 -Dmaven.artifact.threads=2"
@@ -54,17 +62,12 @@ jobs:
 
       - name: Determine release version
         id: version
+        env:
+          REQUESTED_VERSION: ${{ inputs.version || github.ref_name }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            REL_VERSION="${{ inputs.version }}"
-          else
-            REL_VERSION="${GITHUB_REF_NAME#v}"
-          fi
+          REL_VERSION="${REQUESTED_VERSION#v}"
           echo "value=$REL_VERSION" >> "$GITHUB_OUTPUT"
-          mvn -B versions:set -DnewVersion="$REL_VERSION" -DgenerateBackupPoms=false
-
-      - name: Verify formatting, build, and tests
-        run: mvn -B spotless:check verify -Pintegration
+          mvn -B versions:set -DprocessAllModules=true -DnewVersion="$REL_VERSION" -DgenerateBackupPoms=false
 
       - name: Publish signed bundle to Sonatype Central Portal
         env:
@@ -77,16 +80,18 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_VERSION: ${{ steps.version.outputs.value }}
         run: |
           mkdir -p release-sboms
-          cp target/bom.json "release-sboms/trafficcontrol-parent-${{ steps.version.outputs.value }}-cyclonedx.json"
+          cp target/bom.json "release-sboms/trafficcontrol-parent-${RELEASE_VERSION}-cyclonedx.json"
           for mod in bom core store-local store-redis metrics spring-boot-starter; do
-            cp "$mod/target/bom.json" "release-sboms/trafficcontrol-${mod}-${{ steps.version.outputs.value }}-cyclonedx.json"
+            cp "$mod/target/bom.json" "release-sboms/trafficcontrol-${mod}-${RELEASE_VERSION}-cyclonedx.json"
           done
-          if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
-            gh release upload "${{ github.ref_name }}" release-sboms/*.json --clobber
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" release-sboms/*.json --clobber
           else
-            gh release create "${{ github.ref_name }}" release-sboms/*.json \
-              --title "${{ github.ref_name }}" \
+            gh release create "$GITHUB_REF_NAME" release-sboms/*.json \
+              --title "$GITHUB_REF_NAME" \
+              --notes 'Created and maintained by [Manish Kumar](https://github.com/ezManish) and [Ishita Katiyar](https://github.com/Ishita-Katiyar-06).' \
               --generate-notes
           fi

@@ -1,0 +1,32 @@
+profile local1 Sampled bytes 48395623656 cpu samples 1832
+RateLimitInterceptor. 884978976
+RateLimitHeaderWriter. 136843832
+RedisRateLimitStore. 0
+ClientIpResolver. 172906608
+LocalRateLimitStore. 130751024
+TrafficControlAutoConfiguration 0
+JFR stage HTTP 200 377925 errors 0 missed 22075
+retest local1 Sampled bytes 46671820288 cpu samples 1695
+RateLimitInterceptor. 169926600
+RateLimitHeaderWriter. 10390144
+RedisRateLimitStore. 0
+ClientIpResolver. 306791456
+LocalRateLimitStore. 15418352
+TrafficControlAutoConfiguration 0
+JFR stage HTTP 200 384565 errors 0 missed 15435
+profile redis1 Sampled bytes 56503731952 cpu samples 2005
+RateLimitInterceptor. 1146615800
+RateLimitHeaderWriter. 97921600
+RedisRateLimitStore. 455043040
+ClientIpResolver. 277408168
+LocalRateLimitStore. 0
+TrafficControlAutoConfiguration 13796230144
+JFR stage HTTP 200 349692 errors 0 missed 50308
+retest redis1 Sampled bytes 56444444568 cpu samples 1781
+RateLimitInterceptor. 91739496
+RateLimitHeaderWriter. 55943336
+RedisRateLimitStore. 445298744
+ClientIpResolver. 229540552
+LocalRateLimitStore. 0
+TrafficControlAutoConfiguration 4372568768
+JFR stage HTTP 200 365090 errors 0 missed 34910

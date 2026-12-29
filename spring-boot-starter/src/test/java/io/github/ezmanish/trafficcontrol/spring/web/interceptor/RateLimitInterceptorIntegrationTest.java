@@ -59,6 +59,21 @@ class RateLimitInterceptorIntegrationTest {
   }
 
   @Test
+  void expressionOverridesSimpleKeyAndCanReadHeadersAndClaims() throws Exception {
+    for (String org : java.util.List.of("a", "b")) {
+      mockMvc
+          .perform(get("/api/by-org").header("X-Org", org).requestAttr("claim.group", "read"))
+          .andExpect(status().isOk());
+    }
+    mockMvc
+        .perform(get("/api/by-org").header("X-Org", "a").requestAttr("claim.group", "write"))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(get("/api/by-org").header("X-Org", "a").requestAttr("claim.group", "read"))
+        .andExpect(status().isTooManyRequests());
+  }
+
+  @Test
   void yamlWorksBelowContextRoot() throws Exception {
     mockMvc
         .perform(get("/prefix/api/yaml").contextPath("/prefix"))
@@ -272,6 +287,16 @@ class RateLimitInterceptorIntegrationTest {
 
   @RestController
   static class TestEndpoints {
+
+    @GetMapping("/api/by-org")
+    @RateLimit(
+        requests = 1,
+        window = "1m",
+        key = RateLimitKey.IP,
+        keyExpression = "#headers['x-org'] + ':' + #claims['group']")
+    public String byOrg() {
+      return "ok";
+    }
 
     @GetMapping("/api/yaml")
     public String yaml() {

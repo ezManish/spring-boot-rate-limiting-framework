@@ -39,6 +39,11 @@ import org.springframework.web.util.UrlPathHelper;
  */
 public class RateLimitInterceptor implements AsyncHandlerInterceptor, AutoCloseable {
 
+  private static final boolean HAS_CLAIM_ACCESSOR =
+      org.springframework.util.ClassUtils.isPresent(
+          "org.springframework.security.oauth2.core.ClaimAccessor",
+          RateLimitInterceptor.class.getClassLoader());
+
   public static final String PERMIT_ID_ATTR = "trafficcontrol.permit.id";
   public static final String PERMIT_KEY_ATTR = "trafficcontrol.permit.key";
   public static final String PERMIT_POLICY_ATTR = "trafficcontrol.permit.policy";
@@ -159,7 +164,7 @@ public class RateLimitInterceptor implements AsyncHandlerInterceptor, AutoClosea
     Policy corePolicy = compiled.policy();
 
     // Build neutral RateLimitContext
-    RateLimitContext rlContext = buildRateLimitContext(request);
+    RateLimitContext rlContext = buildRateLimitContext(request, compiled);
 
     // Resolve subscription plan
     String plan = resolvePlan(compiled, rlContext);
@@ -338,22 +343,44 @@ public class RateLimitInterceptor implements AsyncHandlerInterceptor, AutoClosea
     }
   }
 
-  private RateLimitContext buildRateLimitContext(HttpServletRequest request) {
-    String principal =
-        request.getUserPrincipal() != null ? request.getUserPrincipal().getName() : null;
+  RateLimitContext buildRateLimitContext(HttpServletRequest request, CompiledPolicy policy) {
+    var user = request.getUserPrincipal();
+    String principal = user != null ? user.getName() : null;
     String clientIp = clientIpResolver.resolveClientIp(request);
 
     Object bestPattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
     String routeTemplate = bestPattern instanceof String s ? s : request.getRequestURI();
 
-    Map<String, String> headers = new HashMap<>();
-    Enumeration<String> headerNames = request.getHeaderNames();
-    if (headerNames != null) {
-      while (headerNames.hasMoreElements()) {
-        String name = headerNames.nextElement();
-        headers.put(name.toLowerCase(), request.getHeader(name));
+    // Simple built-in keys only need the default plan claim. Keep the complete snapshot
+    // for extensions, expressions, authenticated users and claim-based identities.
+    if (usesSimpleKey(policy)) {
+      if (user == null
+          && request.getAttribute("claim.plan") == null
+          && request.getAttribute("jwt.plan") == null) {
+        return new RateLimitContext(
+            null, clientIp, routeTemplate, request.getMethod(), Map.of(), Map.of(), Map.of());
       }
+      return new RateLimitContext(
+          principal,
+          clientIp,
+          routeTemplate,
+          request.getMethod(),
+          Map.of(),
+          readClaims(request, user),
+          Map.of());
     }
+    return new RateLimitContext(
+        principal,
+        clientIp,
+        routeTemplate,
+        request.getMethod(),
+        readHeaders(request),
+        readClaims(request, user),
+        Map.of());
+  }
+
+  private static Map<String, Object> readClaims(
+      HttpServletRequest request, java.security.Principal user) {
 
     Map<String, Object> claims = new HashMap<>();
     // Extract claims from request attributes if JWT/OAuth2 populated them
@@ -367,18 +394,36 @@ public class RateLimitInterceptor implements AsyncHandlerInterceptor, AutoClosea
       }
     }
 
-    if (org.springframework.util.ClassUtils.isPresent(
-        "org.springframework.security.oauth2.core.ClaimAccessor", getClass().getClassLoader())) {
-      AuthenticatedClaims.copy(request.getUserPrincipal(), claims);
+    if (HAS_CLAIM_ACCESSOR) {
+      AuthenticatedClaims.copy(user, claims);
     }
-    return RateLimitContext.builder()
-        .principal(principal)
-        .clientIp(clientIp)
-        .routeTemplate(routeTemplate)
-        .httpMethod(request.getMethod())
-        .headers(headers)
-        .claims(claims)
-        .build();
+    return claims;
+  }
+
+  private boolean usesSimpleKey(CompiledPolicy policy) {
+    if (policy.planResolverBean() != null
+        || policy.keyResolverBean() != null
+        || (policy.keyExpression() != null && !policy.keyExpression().isBlank())
+        || keyResolverService.getClass() != CompositeKeyResolverService.class
+        || policy.keyType() == null) {
+      return false;
+    }
+    return switch (policy.keyType()) {
+      case IP, USER, GLOBAL, ENDPOINT -> true;
+      default -> false;
+    };
+  }
+
+  private static Map<String, String> readHeaders(HttpServletRequest request) {
+    Map<String, String> headers = new HashMap<>();
+    Enumeration<String> headerNames = request.getHeaderNames();
+    if (headerNames != null) {
+      while (headerNames.hasMoreElements()) {
+        String name = headerNames.nextElement();
+        headers.put(name.toLowerCase(Locale.ROOT), request.getHeader(name));
+      }
+    }
+    return headers;
   }
 
   private static class AuthenticatedClaims {
@@ -391,16 +436,13 @@ public class RateLimitInterceptor implements AsyncHandlerInterceptor, AutoClosea
     }
   }
 
-  private String resolvePlan(CompiledPolicy compiled, RateLimitContext ctx) {
+  String resolvePlan(CompiledPolicy compiled, RateLimitContext ctx) {
     if (compiled.planResolverBean() != null
         && planResolvers.containsKey(compiled.planResolverBean())) {
       return planResolvers.get(compiled.planResolverBean()).resolvePlan(ctx).orElse(null);
     }
     if (compiled.planResolverBean() != null)
       throw new IllegalStateException("Unknown plan resolver: " + compiled.planResolverBean());
-    if (planResolvers.size() == 1) {
-      return planResolvers.values().iterator().next().resolvePlan(ctx).orElse(null);
-    }
     return ctx.claim("plan").map(Object::toString).orElse(null);
   }
 }

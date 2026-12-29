@@ -1,24 +1,18 @@
 ---
 title: Privacy Policy
-description: Static documentation site privacy practices and TrafficControl zero-PII identity hashing.
+description: How documentation requests, search queries and application identities are handled.
 ---
 
-## Documentation Website
+## Documentation website
 
-This static documentation website is hosted on **GitHub Pages** and does **not**:
+GitHub Pages serves this site and may process request data under the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). Pagefind downloads a static search index and runs queries in your browser.
 
-- Set tracking cookies or advertising identifiers.
-- Run client-side JavaScript tracking, session replay, or behavioral profiling scripts.
-- Transmit search queries to an external search SaaS—built-in documentation search (**Pagefind**) downloads static index chunks directly to your browser and executes queries locally.
+The creators page loads profile images from GitHub’s avatar service. These requests expose your IP address and browser information to GitHub and omit the referring page.
 
-Production builds include a cookieless static **Scarf** pixel (`static.scarf.sh`) to measure aggregate documentation page views without cookies or client-side telemetry scripts. Basic HTTP server logs (IP address, user agent, timestamp) may also be processed by GitHub Pages infrastructure according to the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+Production pages load a cookieless Scarf image from `static.scarf.sh` to count page views. That request can disclose your IP address, user agent and referring page to Scarf, depending on browser settings.
 
----
+## Library runtime
 
-## TrafficControl Library Runtime
+The starter derives client keys from the first eight bytes of a SHA-256 digest. A stable digest can link requests and may be guessable for predictable inputs. Treat decision logs and Redis keys as pseudonymous data. When using the core directly, choose your own safe client keys.
 
-When integrated into your Spring Boot application:
-
-- **Zero external phone-home:** `trafficcontrol-*` modules never connect to any external service outside your configured Redis endpoints.
-- **No raw PII storage or logging:** Resolved client keys (principals, IPs, API keys, JWT claims) are hashed with SHA-256 truncation via `KeyHashUtil` inside `trafficcontrol-spring-boot-starter` before keys leave for Redis, Micrometer metrics, or structured JSON decision logs (`key_hash`).
-- **Response headers:** Error responses obey `trafficcontrol.problem.expose-details` (`false` by default) so internal policy and rule names are omitted unless explicitly enabled.
+Restrict access to policy history and audit records, which can contain operator identities and policy details. Keep credentials out of policy names and request IDs. Review [observability settings](../../operations/observability/) before exporting logs.

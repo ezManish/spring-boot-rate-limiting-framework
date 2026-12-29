@@ -1,0 +1,51 @@
+Shared Redis    24/24 intervals   21,600,000 enforced
+Shared checks   24/24 probes passed   0 missed   0 errors   last update 2026-12-29T15:06:14+0530
+Endurance   120/120 min   1,440,000 enforced   120/120 quota probes passed
+JVM RSS     299.6 -> 320.9 MiB   peak 346.5 MiB
+Minute p99  median 1.439 ms   worst 3.154 ms
+Mode     Stage         Scheduled       200        429     Miss    Error   p99 ms
+local1   warmup          600,000   598,145          0    1,855        0    246.5
+local1   warm-repeat     600,000   600,000          0        0        0      0.9
+local1   control         600,000   600,000          0        0        0      0.7
+local1   trial-1       3,000,000 3,000,000          0        0        0      0.9
+local1   trial-2       3,000,000 3,000,000          0        0        0      0.9
+local1   trial-3       3,000,000 3,000,000          0        0        0      1.1
+local1   trial-4       3,000,000 3,000,000          0        0        0      0.9
+local1   trial-5       3,000,000 3,000,000          0        0        0      0.9
+local1   skew            600,000   134,410    465,590        0        0      1.2
+local1   spike         1,800,000 1,438,470    361,530        0        0     51.7
+redis1   warmup          600,000   596,016          0    3,984        0    256.1
+redis1   warm-repeat     600,000   600,000          0        0        0      2.0
+redis1   control         600,000   600,000          0        0        0      0.9
+redis1   trial-1       3,000,000 3,000,000          0        0        0      1.6
+redis1   trial-2       3,000,000 3,000,000          0        0        0      1.7
+redis1   trial-3       3,000,000 3,000,000          0        0        0      1.7
+redis1   trial-4       3,000,000 3,000,000          0        0        0      1.4
+redis1   trial-5       3,000,000 3,000,000          0        0        0      1.8
+redis1   skew            600,000   134,410    465,590        0        0      2.1
+redis1   spike         1,800,000 1,438,744    330,914   30,342        0    253.6
+redis3   warmup          600,000   575,418          0   24,582        0    266.9
+redis3   warm-repeat     600,000   600,000          0        0        0      1.6
+redis3   control         600,000   600,000          0        0        0      0.9
+redis3   trial-1       3,000,000 3,000,000          0        0        0      1.6
+redis3   trial-2       3,000,000 3,000,000          0        0        0      1.4
+redis3   trial-3       3,000,000 3,000,000          0        0        0      1.3
+redis3   trial-4       3,000,000 3,000,000          0        0        0      1.9
+redis3   trial-5       3,000,000 3,000,000          0        0        0      1.4
+redis3   skew            600,000   134,410    465,590        0        0      1.8
+redis3   spike         1,800,000 1,437,999    357,467    4,534        0    251.2
+redis5   warmup          600,000   537,246          0   62,754        0    279.7
+redis5   warm-repeat     600,000   600,000          0        0        0      3.2
+redis5   control         600,000   600,000          0        0        0      1.4
+redis5   trial-1       3,000,000 3,000,000          0        0        0      2.8
+redis5   trial-2       3,000,000 3,000,000          0        0        0      1.8
+redis5   trial-3       3,000,000 3,000,000          0        0        0      2.4
+redis5   trial-4       3,000,000 3,000,000          0        0        0      2.2
+redis5   trial-5       3,000,000 3,000,000          0        0        0      1.8
+redis5   skew            600,000   134,410    465,590        0        0     10.7
+redis5   spike         1,800,000 1,340,068     60,150  399,782        0    258.3
+Miss = arrival skipped after 250 ms. Error includes missing quota headers.
+local1   5/5 trials   15,000,000 decisions   median p99 0.9 ms
+redis1   5/5 trials   15,000,000 decisions   median p99 1.7 ms
+redis3   5/5 trials   15,000,000 decisions   median p99 1.4 ms
+redis5   5/5 trials   15,000,000 decisions   median p99 2.2 ms

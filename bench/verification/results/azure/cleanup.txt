@@ -1,0 +1,4 @@
+2026-12-28T20:12:05+05:30  Independent Azure CLI verification, Central India
+Resource group tc-distributed-14ee1fc4dd76 exists: false
+Regional vCPUs: 0/6
+Standard Bsv2 family: 0/10

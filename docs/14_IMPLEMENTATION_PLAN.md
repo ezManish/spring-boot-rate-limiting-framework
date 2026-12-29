@@ -1,5 +1,7 @@
 # 14 — Implementation Plan
 
+> Original planning record. Priorities and milestones describe the intended scope. For shipped changes see the [changelog](../CHANGELOG.md). For measured behavior see the [verification report](28_VERIFICATION.md).
+
 **110 days of planned work, 6 phases, plus 2–3 weeks buffer** (≈ 4–4.5 months calendar). Mirrors `01_PRD.md §15`.
 
 ## Cut order if behind (pre-agreed)
@@ -7,6 +9,7 @@
 **Never cut:** correctness tests, atomicity tests, the evaluation suite.
 
 ## Timeline
+
 | Phase | Days | Name | Output |
 |---|---|---|---|
 | 1 | 1–14 | Core Engine | Core API, Algorithm SPI, token bucket, fixed window, local store, conformance suite |
@@ -18,12 +21,12 @@
 
 ## Phase Detail
 ### Phase 1 (D1–14)
-**Days 1–3 repository bootstrap (everything in `18` and `22`):** verify the namespace and name, parent POM with frozen versions, module skeleton and dependency-direction rules, Spotless, `ci.yml` with the quality gates (they start failing the build from day 1), README/LICENSE/CONTRIBUTING, issue/PR templates.
+**Days 1–3 repository bootstrap (see the actual checks in [CI](18_CI_CD.md) and [repository policy](22_REPOSITORY_AND_DEPENDENCY_POLICY.md)):** verify the namespace and name, parent POM with frozen versions, module skeleton and dependency-direction rules, Spotless, `ci.yml` with the planned quality gates, README/LICENSE/CONTRIBUTING, issue/PR templates.
 Maven multi-module skeleton + CI; core model; `RateLimitAlgorithm` and `RateLimitStore` SPIs; token bucket and fixed window; local store; fake `Clock`; **shared conformance suite** every algorithm must pass (limit respected, refill/rollover, boundaries, concurrency, no overshoot). Tests TC-001..006, TC-110..114.
 **Exit:** core has no Spring/Redis deps (enforced by build rule).
 
 ### Phase 2 (D15–35)
-Starter, auto-config, annotations, interceptor, key resolvers (USER/IP/API key/JWT/composite + SPI), problem+json, headers, trusted-proxy handling, demo v0. In parallel (core engineer): sliding window counter, GCRA, local concurrency semaphore.
+Starter, auto-config, annotations, interceptor, key resolvers (USER/IP/API key/JWT/composite + SPI), problem+json, headers, trusted-proxy handling, demo v0. In parallel (core engineer): sliding window counter, GCRA, local expiring permits.
 **Also in Phase 2:** configuration validation V-001..V-030 and the failure report (TC-150..155), key-resolution behavior (TC-160..163), final HTTP contract (TC-120..126), `QUICKSTART.md` validated end to end.
 **Exit:** US-01, 02, 03, 05, 11, 12; onboarding < 5 min; TC-010..018.
 
@@ -38,14 +41,15 @@ Absorbs Lua/Cluster debugging.
 YAML policies, path rules, plans, startup validation; concurrency acquired in the same Lua script; live updates (snapshot, pub/sub, poll fallback, atomic swap); minimal secured admin API + audit.
 **Exit:** TC-014..016, 050..054, 070..075; E6, E7 first results.
 
-### Phase 5 (D71–91) [COMPLETED]
+### Phase 5 (D71–91)
 Micrometer binder, logs, health indicator, dashboards; adaptive controller with kill switch; sliding window log local + Lua.
-**Exit:** TC-080..084, 090..093, 115. All implemented and verified.
+**Exit:** TC-080..084, 090..093, 115.
 
-### Phase 6 (D92–110) [COMPLETED]
-Run E1–E9, benchmarks (JMH), security tests SEC-01..05, demo application showcase, docs, evaluation report (24_EVALUATION_REPORT.md). v1.0 Release Candidate ready.
+### Phase 6 (D92–110)
+Run E1–E9, benchmarks (JMH), security tests SEC-01..05, demo application showcase, docs, evaluation report (24_EVALUATION_REPORT.md). Planned deliverable: v1.0 release candidate.
 
 ## Team Split (3 people; with 2, merge B+C and cut earlier)
+
 | Role | Primary | Secondary |
 |---|---|---|
 | A: Core & algorithms | core, algorithms, conformance suite, adaptive | benchmarks |

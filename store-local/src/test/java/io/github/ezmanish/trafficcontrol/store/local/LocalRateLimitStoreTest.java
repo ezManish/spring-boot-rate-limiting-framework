@@ -184,4 +184,41 @@ class LocalRateLimitStoreTest {
     assertThat(afterRelease.allowed()).isTrue();
     assertThat(afterRelease.remaining()).isEqualTo(0L);
   }
+
+  @Test
+  void subSecondExpiryReclaimsAllIdentitiesWithoutEvictingRenewedLease() {
+    var bounded = new LocalRateLimitStore(5, null, null, clock);
+    var lease = new ConcurrencyRule(1, Duration.ZERO, Duration.ofMillis(100));
+    for (int i = 0; i < 5; i++) bounded.tryConsume("old" + i, "p", List.of(), 1, lease, "a");
+    assertThat(bounded.renew("old0", "p", "a", 500)).isTrue();
+    clock.advance(Duration.ofMillis(100));
+    for (int i = 0; i < 4; i++)
+      assertThat(bounded.tryConsume("new" + i, "p", List.of(), 1, lease, "b").allowed()).isTrue();
+    assertThat(bounded.tryConsume("old0", "p", List.of(), 1, lease, "c").allowed()).isFalse();
+    clock.advance(Duration.ofMillis(400));
+    for (int i = 0; i < 5; i++)
+      assertThat(bounded.tryConsume("last" + i, "p", List.of(), 1, lease, "d").allowed()).isTrue();
+  }
+
+  @Test
+  void distinctStandaloneIdentitiesAndAlgorithmsHaveSeparateState() {
+    var fixed = RateRule.of("r1", Algorithm.FIXED_WINDOW, 1, Duration.ofMinutes(1));
+    var token = RateRule.of("r1", Algorithm.TOKEN_BUCKET, 1, Duration.ofMinutes(1));
+    var lease = ConcurrencyRule.of(1);
+    assertThat(store.tryConsume("a:b", "c", List.of(fixed), 1, lease, "first").allowed()).isTrue();
+    assertThat(store.tryConsume("a", "b:c", List.of(fixed), 1, lease, "second").allowed()).isTrue();
+    assertThat(store.tryConsume("a:b", "c", List.of(token), 1, null, null).allowed()).isTrue();
+    assertThat(store.tryConsume("a:b", "c", List.of(fixed), 1, null, null).allowed()).isFalse();
+  }
+
+  @Test
+  void directStoreCallsRejectNonpositiveCost() {
+    for (long cost : new long[] {0, -1}) {
+      org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
+          .isThrownBy(
+              () ->
+                  store.tryConsume(
+                      "u", "p", List.of(RateRule.of(1, Duration.ofSeconds(1))), cost, null, "evt"));
+    }
+  }
 }

@@ -1,11 +1,13 @@
 # Product Requirements Document (PRD)
 
+> Original planning record. Priorities and milestones describe the intended scope. For shipped changes see the [changelog](../CHANGELOG.md). For measured behavior see the [verification report](28_VERIFICATION.md).
+
 ## Declarative Distributed API Traffic Control Framework for Java / Spring Boot
 
 | Field | Value |
 |---|---|
 | Working title | Declarative Distributed API Traffic Control Framework |
-| Codename | `trafficcontrol` (verify Maven Central / GitHub name availability in week 1; groupId `io.github.ezmanish`; verify the namespace in the Central Portal) |
+| Codename | `trafficcontrol` (groupId `io.github.ezmanish`) |
 | Document type | PRD v1.1 (final year project), aligned with `16_DECISION_LOG.md` |
 | Team size | 2-3 students |
 | Delivery plan | 110-day build plan (6 phases) plus 2-3 weeks of buffer; evaluation and report run alongside, within the academic year |
@@ -225,25 +227,25 @@ Do not start a "Could" item until all "Must" items have passing tests and benchm
 | FR-42 | Path/method matching rules in YAML (annotation-free protection). | Should |
 | FR-43 | Multiple rules per policy (per second, per minute, per hour). | Must |
 | FR-44 | Plan-based limits: a `PlanResolver` SPI resolves the subscription plan and selects the limit set (plan is not a key type). | Should |
-| FR-45 | Policy resolution order is deterministic and documented (annotation > path rule > default). | Must |
+| FR-45 | Policy resolution order is deterministic and documented (annotation > path rule > unthrottled). | Must |
 | FR-46 | Startup validation of policies with clear error messages. | Must |
 
 ### 8.6 HTTP Behavior
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-50 | Return `429 Too Many Requests` when rejected. | Must |
-| FR-51 | Set `Retry-After` on 429. | Must |
+| FR-50 | Return `429 Too Many Requests` for quota denials. See FR-94 for store failures. | Must |
+| FR-51 | Set `Retry-After` for quota rejections. Identity-required responses omit it. | Must |
 | FR-52 | Set `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` (Unix epoch seconds) on responses (configurable on/off). `Retry-After` carries relative delta-seconds. | Must |
 | FR-53 | Configurable response body/handler; default body is RFC 9457 `application/problem+json`. | Must |
-| FR-54 | Rate limiting executes **before** controller logic, and configurable relative to authentication (see Section 13). | Must |
-| FR-55 | `headers.style` option: `LEGACY` (default, `X-RateLimit-*`), `IETF` (`RateLimit` and `RateLimit-Policy` fields from draft-ietf-httpapi-ratelimit-headers, still an Internet-Draft), or `BOTH`. | Could |
+| FR-54 | MVC admission executes before controller logic. Servlet authentication filters run earlier. See Section 13 for pre-authentication protection. | Must |
+| FR-55 | Support LEGACY, IETF or BOTH header families as defined in the [HTTP contract](05_API_SPECIFICATION.md#2-http-contract). | Should |
 
 ### 8.7 Concurrency Limiting
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-60 | Limit concurrent in-flight requests per key/policy (local semaphore). | Must (v1.0) |
+| FR-60 | Limit concurrent in-flight requests per key/policy (local expiring permits). | Must (v1.0) |
 | FR-61 | Distributed concurrency limiting using leases with TTL in Redis so crashed instances do not leak permits. Permit acquisition happens inside the same atomic Lua script as the rate rules. Release is a separate call. | Must (3rd in the pre-agreed cut order) |
 | FR-62 | Permit is always released in a `finally` path, including on exceptions and client aborts. | Must |
 | FR-63 | Configurable behavior when the limit is hit: reject immediately or wait up to a timeout. | Should |
@@ -277,7 +279,7 @@ Do not start a "Could" item until all "Must" items have passing tests and benchm
 | FR-91 | Store operations have short, configurable timeouts. | Must |
 | FR-92 | Circuit-breaker style protection around the Redis store so a slow Redis does not stall requests. | Should |
 | FR-93 | Failure events are counted and exported as metrics. | Must |
-| FR-94 | `FAIL_CLOSED` rejections return HTTP 429 (status configurable via `fail-closed-status`) with problem `type` `.../store-unavailable`, so clients and dashboards can tell an outage from a quota rejection. | Must |
+| FR-94 | `FAIL_CLOSED` rejections return HTTP 429 (status configurable via `fail-closed-status`) with problem `type` `urn:trafficcontrol:problem:store-unavailable`, so clients and dashboards can tell an outage from a quota rejection. | Must |
 
 ### 8.11 Observability
 
@@ -327,7 +329,7 @@ Do not start a "Could" item until all "Must" items have passing tests and benchm
 <dependency>
     <groupId>io.github.ezmanish</groupId>
     <artifactId>trafficcontrol-spring-boot-starter</artifactId>
-    <version>1.0.0</version>
+    <version>0.1.0</version>
 </dependency>
 ```
 
@@ -360,6 +362,9 @@ public List<Result> search(...) { ... }
 trafficcontrol:
   enabled: true
   store: redis              # local | redis
+  redis:
+    url: redis://localhost:6379
+    namespace: example-api
   fail-mode: FAIL_OPEN      # default when store is unavailable
   fail-closed-status: 429   # status returned by FAIL_CLOSED policies
   trusted-proxies: ["10.0.0.0/8"]
@@ -406,17 +411,9 @@ trafficcontrol:
       policy: heavy-report
 ```
 
-### 10.4 Programmatic (Plain Java, No Spring)
+### 10.4 Plain Java
 
-```java
-RateLimiter limiter = RateLimiter.builder()
-    .store(new LocalMemoryStore())
-    .policy(Policy.of("api", Rule.of(100, Duration.ofMinutes(1))))
-    .build();
-
-RateLimitDecision d = limiter.check(RateLimitContext.forKey("user-123", "api"));
-if (!d.allowed()) { /* reject, d.retryAfter() */ }
-```
+Use the [standalone example](USER_GUIDE.md#12-using-trafficcontrol-core-standalone-pure-java) with the core and local store artifacts. Evaluate each request through `RateLimitEngine.evaluate` and inspect the returned decision.
 
 ### 10.5 HTTP Contract
 
@@ -444,61 +441,21 @@ Content-Type: application/problem+json
  "detail":"Request rate limit exceeded.","retryAfterSeconds":23}
 ```
 
-When several rules exist, headers describe the most restrictive rule (lowest remaining ratio). This must be documented.
+On approval, headers describe the rule with the lowest remaining ratio. On rate denial they describe the failing rule with the longest retry delay.
 
-Header semantics (decision D11): `X-RateLimit-Reset` is a Unix epoch timestamp in seconds (GitHub convention), while `Retry-After` is relative delta-seconds. The IETF draft instead expresses reset as delta-seconds in a parameter of the `RateLimit` field; it is optional via `headers.style`.
+Header semantics (decision D11): `X-RateLimit-Reset` is a Unix epoch timestamp in seconds (GitHub convention), while `Retry-After` is relative delta-seconds. The IETF and BOTH settings emit `RateLimit-Reset` as delta-seconds.
 
-Policy and rule names are omitted by default (`problem.expose-details` opts in); the exact contract is in `05_API_SPECIFICATION.md §2`. Fail-closed (store outage) example: same 429 status, `Retry-After` set to the breaker wait time, problem `type` `urn:trafficcontrol:problem:store-unavailable`.
+Policy and rule names are omitted by default (`problem.expose-details` opts in); the exact contract is in `05_API_SPECIFICATION.md §2`. Fail-closed (store outage) example: same 429 status, `Retry-After` rounded up to at least one second, problem `type` `urn:trafficcontrol:problem:store-unavailable`.
 
-### 10.6 Core SPIs (Sketch)
+### 10.6 Core SPIs
 
-```java
-public interface RateLimitAlgorithm {
-    RateLimitDecision evaluate(RateLimitContext ctx, List<Rule> rules, RateLimitStore store);
-}
-
-public interface RateLimitStore {
-    // Atomic multi-rule evaluation; implementations must guarantee all-or-nothing consumption.
-    StoreResult tryConsume(String key, List<RuleState> rules, long cost, TimeSource time);
-}
-
-public interface RateLimitKeyResolver {
-    Optional<String> resolve(RateLimitContext ctx);
-}
-
-public interface PolicyProvider {
-    PolicySnapshot current();
-    void subscribe(Consumer<PolicySnapshot> listener);
-}
-```
-
-Design note: the store SPI is deliberately **atomic and multi-rule** rather than `get`/`save`, because a get-then-save interface cannot be made race-free across instances.
-
----
+The [store SPI](../core/src/main/java/io/github/ezmanish/trafficcontrol/core/spi/RateLimitStore.java) admits a request in one operation across all rules and the concurrency cap. A read followed by an independent write would race across replicas. See [extension interfaces](05_API_SPECIFICATION.md#4-extension-interfaces) for the shipped types.
 
 ## 11. System Architecture
 
 ### 11.1 Module Structure
 
-```
-trafficcontrol/
-├── trafficcontrol-core/            # no Spring, no Redis client
-│   ├── api/                     # RateLimiter, Decision, Context, Rule, Policy
-│   ├── algorithm/               # TokenBucket, FixedWindow, SlidingWindow
-│   ├── concurrency/             # ConcurrencyLimiter (local)
-│   ├── adaptive/                # LoadSignal, AdaptiveController
-│   └── spi/                     # Algorithm, Store, KeyResolver, PolicyProvider
-├── trafficcontrol-store-local/     # in-memory store (bounded, TTL)
-├── trafficcontrol-store-redis/     # Redis store, Lua scripts, policy pub/sub
-├── trafficcontrol-spring-boot-starter/
-│   ├── annotation/              # @RateLimit, @RateLimitPolicy, @Limit
-│   ├── web/                     # interceptor/filter, response handler, resolvers
-│   ├── autoconfigure/           # properties, conditional beans
-│   └── admin/                   # policy management REST API
-├── trafficcontrol-metrics/         # Micrometer binding
-├── trafficcontrol-bench/           # JMH + k6/Gatling + Docker Compose
-└── trafficcontrol-demo/            # demo Spring Boot app
-```
+See the [module inventory](22_REPOSITORY_AND_DEPENDENCY_POLICY.md#2-modules-and-artifacts) and [architecture](03_ARCHITECTURE.md). The standalone consumer resolves Maven artifacts separately from the reactor.
 
 ### 11.2 Request Flow
 
@@ -508,7 +465,7 @@ Client
   ▼
 Servlet Filter / Interceptor
   │
-  ├─► Policy Resolver ──► (annotation > path rule > default)
+  ├─► Policy Resolver ──► (annotation > path rule > unthrottled)
   │
   ├─► Key Resolver ─────► IP / user / API key / composite
   │
@@ -520,13 +477,13 @@ Servlet Filter / Interceptor
   ▼
 Decision
   ├─ ALLOW ─► Controller ─► (finally: release permit) ─► Response + headers
-  └─ REJECT ─► 429 + Retry-After + headers
+  └─ REJECT ─► problem response (429 or 503)
   │
   ▼
 Metrics / Logs / Events
 ```
 
-Ordering decision (D6): rate rules and the concurrency permit are evaluated in one atomic Lua script, so a rejection by either consumes nothing and no token refund logic exists. The permit is released after the response completes in a `finally` path (separate call); lease TTL reclaims it if the release never arrives. In local mode the same all-or-nothing contract is implemented with one lock per key.
+Ordering decision (D6): rate rules and the concurrency permit are evaluated in one atomic Lua script, so a rejection by either consumes nothing and no token refund logic exists. The permit is released after the response completes through completion callbacks; lease TTL reclaims it if the release never arrives. In local mode the same all-or-nothing contract is implemented with striped locks.
 
 ### 11.3 Algorithm Specifications
 
@@ -535,6 +492,7 @@ Ordering decision (D6): rate rules and the concurrency permit are evaluated in o
 | Token Bucket | `tokens`, `lastRefill` | Refill at rate `r`, capacity `b`; allow if tokens ≥ cost | Supports bursts, O(1) state | Burst size must be reasoned about |
 | Fixed Window | `count`, `windowStart` | Count per aligned window | Simplest, cheap | Up to 2× burst at window boundaries |
 | Sliding Window Counter | `prevCount`, `currCount`, `windowStart` | Weighted estimate: `prev × overlap + curr` | Smooths boundary bursts, O(1) | Approximate (bounded error) |
+| GCRA | Theoretical arrival time | Enforce a rounded emission interval and burst allowance | Constant state | Microsecond precision limit |
 | Sliding Window Log | Timestamp list / sorted set | Exact count of events in last `W` | Exact | O(n) memory per key |
 
 ### 11.4 Redis Design
@@ -542,97 +500,40 @@ Ordering decision (D6): rate rules and the concurrency permit are evaluated in o
 **Key layout** (hash tag keeps all data for a client in one cluster slot):
 
 ```
-tc:{<clientKeyHash>}:<policy>:<ruleId>        # per-rule state (hash)
-tc:{<clientKeyHash>}:<policy>:conc            # concurrency leases (sorted set: leaseId -> expiry)
-tc:policies                                   # policy store (hash) + version
-tc:policies:channel                           # pub/sub channel for updates
+<namespace>:tc:{<clientKeyHash>}:<policy>:rule:<ALGORITHM>:<ruleId>
+<namespace>:tc:{<clientKeyHash>}:<policy>:conc
+tc:{<namespace>}:policies
+tc:{<namespace>}:policies:audit
+tc:{<namespace>}:policies:channel
 ```
 
-**Key design notes:** the prefix `tc` is configurable. The hash tag is the client hash only, so all rules and policies of one client share a slot and can be evaluated by one script. Policy-store and channel keys are untagged. A single extremely hot client maps to one slot (documented limitation, Section 20).
+The deployment namespace is configurable. Admission keys for one client share a slot. The policy hash and audit list use the namespace as their tag. A hot client can concentrate traffic on a single primary.
 
-**Atomic multi-rule evaluation (one round trip):** a single Lua script receives all rules for the key. It (1) reads Redis `TIME`, (2) computes the would-be state of each rule, (3) if **all** pass, commits all updates, otherwise commits nothing, (4) returns `allowed`, the binding rule, `remaining`, and `retryAfterMs`. Keys get a TTL slightly longer than the rule window so idle keys expire.
+A normal Redis admission evaluates all rules and any concurrency permit with one invocation of `tc_decide`. Expiry maintenance can occur on denial. The [Lua contract](20_REDIS_LUA_CONTRACT.md) describes all eight return fields and retry handling.
 
-Pseudo-logic:
+### 11.5 Dynamic policy propagation
 
-```lua
-local now = redis.call('TIME')            -- authoritative clock
-for each rate rule: compute token refill / window rollover / GCRA theoretical arrival time / log trim (per algorithm), tentative new state
-concurrency rule: reap expired leases, check cardinality, tentative lease add
-if any rule would exceed its limit:
-    return {0, bindingRule, remaining, retryAfterMs}   -- no writes
-for each rule: persist tentative state, set PEXPIRE (and ZADD the lease)
-return {1, tightestRule, remaining, 0}
-```
+A successful Redis commit publishes the new version. Replicas fetch the revision and swap their local snapshot. Polling provides a fallback for missed notifications. See [policy retention](07_DATA_MODEL.md#4-policy-retention).
 
-**Concurrency leases:** acquire runs inside the same atomic script as the rate rules (it adds `leaseId` with expiry `now + leaseTTL` after removing expired leases and checking cardinality, and only if every rate rule also passes); release removes the lease; a periodic heartbeat extends long-running leases. A crashed instance's leases expire automatically.
+### 11.6 Adaptive controller
 
-### 11.5 Dynamic Policy Propagation
+Per-policy opt-in controls rate scaling. See the [controller specification](21_ADAPTIVE_SPECIFICATION.md) for signals, thresholds and safeguards. The proposed comparison against a static policy is experiment E8.
 
-```
-Admin API ──► validate ──► write new PolicySnapshot (version n+1) to policy store
-                                   │
-                                   ├─► publish "version n+1" on channel
-                                   ▼
-Instances: receive notification (or poll every T seconds)
-        ──► fetch snapshot ──► validate ──► atomic reference swap
-        ──► in-flight requests finish under the old snapshot
-```
+### 11.7 Failure modes
 
-Requirements: immutable snapshots, version numbers to ignore stale/duplicate messages, last-known-good policy retained if the store is unreachable, audit record per change.
-
-### 11.6 Adaptive Controller
-
-Signals: CPU utilization, in-flight requests / queue depth, p95 latency, 5xx rate. Control law (proposal):
-
-```
-every T seconds:
-    if overloaded(signals):           m = max(m_min, m × β)        # multiplicative decrease, β ≈ 0.7
-    else if healthy for K intervals:  m = min(1.0, m + α)          # additive increase, α ≈ 0.05
-effective_limit = configured_limit × m
-```
-
-Safeguards: hysteresis thresholds, cooldown after each decrease, floor `m_min`, per-policy opt-in, and a kill switch. The controller is **local per instance** in v1 (each instance protects itself); a global controller is future scope.
-
-### 11.7 Failure Modes and Behavior
-
-| Failure | Detection | Behavior |
-|---|---|---|
-| Redis unreachable / timeout | Client timeout, breaker opens | Per-policy `FAIL_OPEN` (allow) or `FAIL_CLOSED` (reject with 429 + `store-unavailable` problem type); optional degrade to local store with a divided limit |
-| Redis slow | Latency above threshold | Breaker opens, use fail mode, half-open probes |
-| Clock skew between nodes | N/A | Avoided by using Redis `TIME` |
-| Instance crash holding permits | Lease TTL | Leases expire |
-| Invalid policy update | Validation | Rejected; last-known-good stays active |
-| Key cardinality explosion | Metrics on key count | Bounded local store, TTLs, per-policy key cap, sampling of key labels |
-
----
+The [resilience guide](12_RESILIENCE.md) describes failure handling and the circuit breaker. The [HTTP contract](05_API_SPECIFICATION.md#2-http-contract) specifies the response for each denial.
 
 ## 12. Observability
 
-| Metric | Type | Labels |
-|---|---|---|
-| `trafficcontrol_requests_total` | Counter | `policy`, `result` (allowed / rejected), `algorithm`, `reason` (rate / concurrency / store), `degraded` |
-| `trafficcontrol_rejections_total` | Counter | `policy`, `rule` |
-| `trafficcontrol_decision_seconds` | Timer / histogram | `policy`, `store` |
-| `trafficcontrol_remaining_ratio` | Gauge / summary | `policy` |
-| `trafficcontrol_store_errors_total` | Counter | `store`, `mode` |
-| `trafficcontrol_concurrency_inflight` | Gauge | `policy` |
-| `trafficcontrol_concurrency_rejections_total` | Counter | `policy` |
-| `trafficcontrol_adaptive_multiplier` | Gauge | `policy` |
-| `trafficcontrol_policy_version` | Gauge | none |
-
-Rules: never use raw user IDs or IPs as metric labels (unbounded cardinality and privacy risk). "Top throttled clients" is served from logs or a bounded top-K structure, not labels.
-
-Dashboards: request rate, rejection rate by policy, decision latency percentiles, store errors, in-flight concurrency, adaptive multiplier over time.
-
----
+Track request outcomes, degraded decisions, latency, policy version and adaptive changes. Use the [observability guide](11_OBSERVABILITY.md) for available meters and logging levels. Measure service-level latency independently from engine latency.
 
 ## 13. Security Considerations
 
 | Concern | Mitigation |
 |---|---|
 | `X-Forwarded-For` spoofing | Only honor forwarded headers from configured trusted proxies. |
-| Limit-then-authenticate vs authenticate-then-limit | Make ordering explicit: apply an IP-based limit before authentication (brute-force protection) and identity-based limits after. Document both. |
-| Memory exhaustion via unique keys | Bounded local store, key TTLs, optional max-keys-per-policy. |
+| Limit-then-authenticate vs authenticate-then-limit | Use an upstream IP limit for pre-authentication protection. The MVC interceptor can then apply authenticated identity limits. |
+| Memory exhaustion via unique keys | Store-wide local key bound, expiry and upstream controls on cardinality. |
 | Admin API abuse | Authentication and role check required; disabled by default; audit log for every change. |
 | PII in Redis and logs | Hash keys, avoid raw identifiers in metrics and logs by default. |
 | Redis access | Support authentication and TLS in configuration. |

@@ -1,0 +1,33 @@
+29 December 2026 | Linux | Java 21 | Redis 7 on loopback | Maven offline cache
+Local build of 1.0.0. No publication or signing.
+
+mvn -B -Pintegration spotless:check install
+[INFO] Building TrafficControl BOM 1.0.0                                  [1/9]
+[INFO] Building TrafficControl Parent 1.0.0                               [2/9]
+[INFO] Building TrafficControl Core 1.0.0                                 [3/9]
+[INFO] Tests run: 54, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building TrafficControl Store Local 1.0.0                          [4/9]
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building TrafficControl Store Redis 1.0.0                          [5/9]
+[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building TrafficControl Metrics 1.0.0                              [6/9]
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building TrafficControl Spring Boot Starter 1.0.0                  [7/9]
+[INFO] Tests run: 107, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building TrafficControl Benchmarks 1.0.0                           [8/9]
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building TrafficControl Demo Application 1.0.0                     [9/9]
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+mvn -B -f integration-tests/consumer/pom.xml -Dtrafficcontrol.version=1.0.0 verify
+[INFO] Building TrafficControl Consumer Integration Tests 1.0.0
+[INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+Windows Server 2022 | Temurin 21 | Windows PowerShell
+https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/runs/52520425506
+Temporary source commit 4af05611ba40677334f076b8b9dea6ae0b483485
+demo/run-showcase.ps1 -Port 18080
+Health UP, HTTP 200 x 5, HTTP 429 x 2 with Retry-After and application/problem+json, search successful.

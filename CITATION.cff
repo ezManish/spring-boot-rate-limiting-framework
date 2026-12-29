@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use TrafficControl in your research, please cite this software and include the version you used."
+type: software
+title: TrafficControl
+version: "1.0.0"
+authors:
+  - given-names: Manish
+    family-names: Kumar
+    website: https://github.com/ezManish
+  - given-names: Ishita
+    family-names: Katiyar
+    website: https://github.com/Ishita-Katiyar-06
+repository-code: https://github.com/ezManish/spring-boot-rate-limiting-framework
+url: https://ezmanish.github.io/spring-boot-rate-limiting-framework/
+license: Apache-2.0

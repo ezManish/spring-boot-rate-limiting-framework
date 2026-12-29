@@ -1,9 +1,12 @@
 # 08 — Test Plan
 
+> This is a verification plan. Entries describe targets and test ideas. Check the [recorded results](28_VERIFICATION.md) and [CI workflow](18_CI_CD.md) for evidence of execution.
+
 ## 1. Objectives
 Prove (a) correctness of limits, (b) atomic multi-rule behavior, (c) distributed consistency, (d) resilience behavior, (e) HTTP contract, (f) observability output. Correctness and evaluation are never cut (see plan buffer rule).
 
 ## 2. Test Levels
+
 | Level | Tooling | Scope |
 |---|---|---|
 | Unit | JUnit 5 | core: all algorithms, parsing, policy validation, key resolvers, decision logic with fake `Clock` |
@@ -22,6 +25,7 @@ Prove (a) correctness of limits, (b) atomic multi-rule behavior, (c) distributed
 | Observability | MeterRegistry assertions | metrics emitted per decision |
 
 ## 3. Test Areas & Risk
+
 | Area | Risk | Depth |
 |---|---|---|
 | Atomic multi-rule (rate + concurrency) | Partial token/permit loss | High (property + stress) |
@@ -48,7 +52,7 @@ Synthetic identities (users `u1..uN`), plan fixtures (free/pro), fixed seeds for
 Sev-1 (wrong limit/over-admission, crash) blocks merge; Sev-2 fix within phase; Sev-3 backlog.
 
 ## 8. Traceability
-Each case in `09_TEST_CASES.md` references FR/US IDs.
+Use [case IDs](09_TEST_CASES.md) to connect tests to requirements. Some entries describe future targets and have no automated test yet.
 
 ## 9. Schedule
 Tests written alongside each phase (Phase 1 unit → Phase 3 distributed → Phase 6 full regression + benchmarks).

@@ -18,16 +18,16 @@ trafficcontrol:
       key: USER
       concurrency:
         max: 2          # max simultaneous permits per client key (1..100,000)
-        wait: 2s        # optional bounded queue with backoff 5ms..50ms (0ms..30s)
+        wait: 2s        # bounded wait with backoff 5ms..50ms (0ms..30s)
         lease-ttl: 2m   # automatic crash expiry safety net (1s..1h, default 30s)
 ```
 
 ### Lifecycle Guarantees
 
 - **Atomic acquisition:** Acquired together with all rate rules in one `tc_decide.lua` call or per-key striped lock.
-- **Bounded waiting:** When `wait > 0`, rejected requests poll with exponential backoff (`5ms`..`50ms`) until a permit frees up or the wait deadline expires.
+- With `wait > 0`, concurrency contention blocks the caller and retries the full decision with 5–50 ms backoff until the deadline. Rate denials return immediately.
 - **Automatic cleanup:** Permits release on normal controller completion (`afterCompletion`), async Servlet completion, async timeouts, and async errors (`AsyncListener`). Non-`REQUEST` Servlet dispatches (`ERROR`, `FORWARD`, `INCLUDE`, resumed `ASYNC`) never double-acquire.
-- **Background renewal:** For long-running handlers, `RateLimitInterceptor` schedules periodic `renew()` lease extensions every `leaseTtl / 3`, capped at `10` minutes.
+- **Background renewal:** For long-running handlers, `RateLimitInterceptor` schedules periodic `renew()` lease extensions every `leaseTtl / 3`, with a ten-minute renewal budget. If renewal fails, the lease can expire while the handler is still running.
 - **Timeout check (`V-012`):** If `concurrency.lease-ttl` is shorter than `spring.mvc.async.request-timeout` or `server.tomcat.connection-timeout`, startup emits a `[V-012]` warning.
 
 ---
@@ -50,13 +50,13 @@ trafficcontrol:
       adaptive:
         enabled: true
         min-multiplier: 0.25 # floor strictly in (0, 1) -> min 25 req/min
-        target-p95: 150ms    # required (>= 1ms) when adaptive.enabled=true
+        target-p95: 150ms    # default 200ms, minimum 1ms
         freeze: false        # set true to lock current multiplier mid-incident
 ```
 
 ### Default Telemetry & Custom Signals
 
-- **Auto-configured `HttpAdaptiveTelemetry`:** In Servlet apps, TrafficControl measures JVM process CPU (`EWMA alpha = 0.3`), Tomcat/Servlet inflight concurrency ratio against `server.tomcat.threads.max` (`EWMA alpha = 0.3`, default `200`), interval HTTP `p95_ms`, and `err5xx` (ignoring low-traffic intervals with `< 20` requests).
+- **Auto-configured `HttpAdaptiveTelemetry`:** In Servlet apps, TrafficControl measures JVM process CPU (`EWMA alpha = 0.3`), Tomcat/Servlet inflight concurrency ratio against `server.tomcat.threads.max` (`EWMA alpha = 0.3`, default `200`), HTTP `p95_ms` from a bounded sample of the interval in the 1.0.0 candidate, and `err5xx` (ignoring low-traffic intervals with `< 20` requests).
 - **Custom signals:** Define an `@Bean AdaptiveSignalProvider` to drive scaling from database pool saturation, queue depth, or downstream RPC latency.
 
 ### AIMD Control Law (5-Second Sample Interval)
@@ -67,6 +67,6 @@ trafficcontrol:
   - Recovers additively: `m = min(1.0, m + 0.05)`
 - Effective rate limits become `max(1, floor(requests * m))` and `max(1, floor(burst * m))`. Concurrency `max` is **not** scaled.
 
-<Aside type="caution" title="Multi-Policy Telemetry Caveat (0.1.0)">
+<Aside type="caution" title="Multi-policy telemetry">
 Built-in `HttpAdaptiveTelemetry` shares a single interval sample buffer across all Servlet requests. If you enable `adaptive.enabled: true` on multiple distinct policies simultaneously, register a policy-aware `AdaptiveSignalProvider` bean.
 </Aside>

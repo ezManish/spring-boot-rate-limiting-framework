@@ -20,6 +20,13 @@ public record RateRule(String id, Algorithm algorithm, long requests, Duration w
     return windowMillis > 0 && quantity > MAX_PRODUCT / windowMillis;
   }
 
+  public static boolean exceedsGcraBound(long requests, long burst, long windowMs) {
+    return requests > 0
+        && windowMs > 0
+        && windowMs <= Duration.ofDays(7).toMillis()
+        && exceedsProductBound(burst, Math.ceilDiv(windowMs * 1000, requests));
+  }
+
   public RateRule {
     Objects.requireNonNull(id, "Rule id cannot be null");
     Objects.requireNonNull(algorithm, "Algorithm cannot be null");
@@ -33,6 +40,8 @@ public record RateRule(String id, Algorithm algorithm, long requests, Duration w
         || exceedsProductBound(burst, window.toMillis())) {
       throw new IllegalArgumentException("Rule quantity exceeds safe arithmetic bound for window");
     }
+    if (algorithm == Algorithm.GCRA && exceedsGcraBound(requests, burst, window.toMillis()))
+      throw new IllegalArgumentException("GCRA burst tolerance exceeds safe microsecond bound");
     if (algorithm == Algorithm.SLIDING_WINDOW_LOG && requests > 10_000)
       throw new IllegalArgumentException("Sliding window log exceeds 10000 entries");
     if (requests <= 0) {

@@ -15,7 +15,7 @@ TrafficControl validates every YAML policy, annotation, proxy CIDR, Redis config
 | `V-004` | E | `requests` must be `1..1,000,000,000` |
 | `V-005`, `V-006` | E | `window` must match `^\d+(ms\|s\|m\|h\|d)$` in range `1ms..7d` |
 | `V-007` | E | `burst >= 1` is allowed only on `TOKEN_BUCKET` & `GCRA`; `requests * windowMs` and `burst * windowMs` must be `<= 4e15` |
-| `V-008` | E | `GCRA` emission interval must be `>= 1 us` (`requests <= windowMs * 1000`) |
+| `V-008` | E | `GCRA` emission interval must be `>= 1 us` (`requests <= windowMs * 1000`). Burst times the rounded-up emission interval must be at most 4 × 10¹⁵ microseconds. |
 | `V-009` | E | `SLIDING_WINDOW_LOG` capped at `<= 10,000` requests per window |
 | `V-010`, `V-011`, `V-013` | E | `concurrency.max` in `1..100,000`; `lease-ttl` in `1s..1h`; `wait` in `0ms..30s` |
 | `V-012` | W | `concurrency.lease-ttl` is shorter than `spring.mvc.async.request-timeout` or `server.tomcat.connection-timeout` |
@@ -26,9 +26,9 @@ TrafficControl validates every YAML policy, annotation, proxy CIDR, Redis config
 | `V-018` | E | Path rules require non-blank pattern, unique `(method, path)`, and an existing `policy` name |
 | `V-019` | W | Distinct path rules with identical Ant specificity overlap (e.g., `/api/*/items` vs `/api/v1/*`) |
 | `V-020`, `V-021` | E | `@RateLimitPolicy` points to an unknown policy, or `@RateLimit` and `@RateLimitPolicy` appear on the same class/method |
-| `V-022` | E | Invalid `store`, invalid/missing `redis.url` / `redis.namespace`, or negative timeouts |
+| `V-022` | E | Invalid `store`, invalid/missing `redis.url` / `redis.namespace`, invalid timeouts or, in the workspace build, a topology refresh period below one second |
 | `V-023` | E | Adaptive `min-multiplier` must lie in `(0, 1)` and `target-p95` must be `>= 1ms` |
-| `V-024` | E/W | Unknown `trafficcontrol.*` property or invalid `schema-version` (error when `strict: true`, warning when `strict: false`) |
+| `V-024` | E/W | Unknown properties become warnings with `strict: false`. Unsupported schema versions always fail startup. |
 | `V-025`, `V-026` | E | Malformed CIDR in `trusted-proxies`, or invalid `headers.style` |
 | `V-027` | E | `admin.enabled=true` requires a Spring Security `SecurityFilterChain` bean protecting the admin path |
 | `V-028` | W | Duplicate identical rules defined inside one policy |
@@ -38,7 +38,7 @@ TrafficControl validates every YAML policy, annotation, proxy CIDR, Redis config
 ## Common Troubleshooting
 
 - **Startup fails with `[V-024] Unknown configuration key`:** Fix typos flagged in the `"did you mean ...?"` hint (e.g., `fail-mode` instead of `on-failure`), or set `trafficcontrol.strict=false` temporarily while migrating config files.
-- **All users behind a proxy share one rate limit bucket:** Set `trafficcontrol.trusted-proxies` to your proxy/load-balancer CIDR (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) so `RateLimitKey.IP` trusts `X-Forwarded-For` hops.
-- **`PUT /trafficcontrol/admin/policies/{name}` returns `412 Precondition Failed`:** Fetch the latest `ETag` from `GET /policies` or `GET /policies/{name}` and retry with `If-Match: "<version>"`.
+- **Users share an IP quota behind a proxy.** Check the immediate peer and configure only the actual proxy addresses in `trafficcontrol.trusted-proxies`. Have the edge strip untrusted forwarding headers.
+- **`PUT /trafficcontrol/admin/policies/{name}` returns `412 Precondition Failed`:** Fetch the latest `ETag` from `GET /policies` or `GET /policies/{name}` and reconcile the latest changes before retrying with `If-Match: "<version>"`.
 - **`PUT /trafficcontrol/admin/policies/{name}` returns `403 Forbidden`:** Confirm the authenticated principal holds `ROLE_TRAFFICCONTROL_ADMIN` (matching `trafficcontrol.admin.role`).
 - **Redis Cluster rejects with `CROSSSLOT`:** Verify `trafficcontrol.redis.namespace` contains no `{` or `}` characters and avoid passing unformatted keys directly to Redis commands outside `RedisRateLimitStore`.

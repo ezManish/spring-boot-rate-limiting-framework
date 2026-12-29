@@ -1,0 +1,62 @@
+name: Verify release candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Candidate Maven version (no publication)
+        required: true
+        type: string
+        default: '1.0.0'
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    name: Candidate on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set the reactor version in this checkout
+        shell: bash
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          version="${REQUESTED_VERSION#v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9][A-Za-z0-9.-]*)?$ ]]; then
+            echo "Expected a version such as 1.0.0 or 1.0.0-RC1" >&2
+            exit 1
+          fi
+          echo "CANDIDATE_VERSION=$version" >> "$GITHUB_ENV"
+          mvn -B versions:set -DprocessAllModules=true -DnewVersion="$version" -DgenerateBackupPoms=false
+
+      - name: Install the candidate and verify its standalone consumer
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mvn -B spotless:check install -Pintegration
+          test -f "$HOME/.m2/repository/io/github/ezmanish/trafficcontrol-bom/$CANDIDATE_VERSION/trafficcontrol-bom-$CANDIDATE_VERSION.pom"
+          mvn -B -f integration-tests/consumer/pom.xml -Dtrafficcontrol.version="$CANDIDATE_VERSION" verify
+
+      - name: Verify the packaged demo with Windows PowerShell
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\demo\run-showcase.ps1 -Port 18080

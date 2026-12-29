@@ -117,4 +117,17 @@ class ProblemDetailsResponseWriterTest {
     assertThat(json.get("status").asInt()).isEqualTo(503);
     assertThat(json.get("title").asText()).isEqualTo("Service Unavailable");
   }
+
+  @Test
+  void replacesOversizedInstanceId() throws Exception {
+    var config = new ProblemConfig();
+    config.setIncludeInstance(true);
+    var request = new MockHttpServletRequest();
+    request.addHeader("X-Request-Id", "a".repeat(4096));
+    var response = new MockHttpServletResponse();
+    new ProblemDetailsResponseWriter(mapper, config)
+        .writeProblem(request, response, "store-unavailable", 503, 1L, null, null);
+    assertThat(mapper.readTree(response.getContentAsString()).path("instance").asText())
+        .hasSize(45);
+  }
 }

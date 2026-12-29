@@ -36,7 +36,7 @@ import { docHref } from '../utils/links';
       </svg>
     </div>
     <h3>Atomic Multi-Rule</h3>
-    <p>Evaluate up to eight rate rules alongside a concurrency permit inside a single atomic local lock or Redis Lua commit.</p>
+    <p>Evaluate up to eight rate rules alongside a concurrency permit under a local lock or in a single Redis Lua evaluation.</p>
   </a>
 
   <a href={docHref('reference/algorithms/')} class="tc-spring-card">
@@ -63,7 +63,7 @@ import { docHref } from '../utils/links';
       </svg>
     </div>
     <h3>Concurrency Leases</h3>
-    <p>Cap parallel executions per client with bounded wait queues, background lease renewals, and automatic Servlet async release.</p>
+    <p>Cap parallel executions per client with bounded waits, background lease renewals, and automatic Servlet async release.</p>
   </a>
 
   <a href={docHref('operations/redis-and-cluster/')} class="tc-spring-card">
@@ -124,6 +124,6 @@ import { docHref } from '../utils/links';
       </svg>
     </div>
     <h3>Observability &amp; RFC</h3>
-    <p>Ship IETF and legacy headers, RFC 9457 JSON errors, ten Micrometer meters, Actuator health, and SHA-256 hashed logs.</p>
+    <p>Inspect quota headers, problem responses, Micrometer metrics, Actuator health and decision logs with hashed client keys.</p>
   </a>
 </div>

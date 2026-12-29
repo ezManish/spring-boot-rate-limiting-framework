@@ -94,4 +94,17 @@ class AdaptiveControllerTest {
     controller.setEnabled(false);
     assertThat(controller.scaleRequests(100)).isEqualTo(100); // Unscaled when disabled
   }
+
+  @Test
+  void rejectsNonFiniteAndRequiresNewOverloadPair() {
+    org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
+        .isThrownBy(() -> new AdaptiveController(Double.NaN, 100, true));
+    org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
+        .isThrownBy(() -> controller.setMultiplier(Double.NaN));
+    var overload = new AdaptiveSignals(0.9, 0, 0, 0);
+    for (long time : new long[] {0, 5000, 20000}) controller.evaluateInterval(overload, time);
+    assertThat(controller.getMultiplier()).isEqualTo(0.7);
+    controller.evaluateInterval(overload, 25000);
+    assertThat(controller.getMultiplier()).isCloseTo(0.49, within(0.001));
+  }
 }

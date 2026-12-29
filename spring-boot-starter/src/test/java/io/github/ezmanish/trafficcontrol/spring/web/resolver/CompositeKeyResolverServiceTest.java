@@ -247,4 +247,38 @@ class CompositeKeyResolverServiceTest {
     assertThat(k2).contains(KeyHashUtil.hash("bob"));
     assertThat(kFallback).contains(KeyHashUtil.hash("192.0.2.10"));
   }
+
+  @Test
+  void blockedExpressionFollowsMissingKeyPolicy() {
+    var ctx = RateLimitContext.builder().clientIp("192.0.2.10").build();
+    for (var expression : List.of("T(java.lang.Runtime)", "1 / 0", "#claims['missing'].id")) {
+      assertThat(
+              resolver.resolveKey(
+                  ctx,
+                  RateLimitKey.CUSTOM,
+                  List.of(),
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  OnMissingKeyStrategy.FALLBACK_IP,
+                  expression))
+          .contains(KeyHashUtil.hash("192.0.2.10"));
+      org.assertj.core.api.Assertions.assertThatThrownBy(
+              () ->
+                  resolver.resolveKey(
+                      ctx,
+                      RateLimitKey.CUSTOM,
+                      List.of(),
+                      null,
+                      null,
+                      null,
+                      null,
+                      null,
+                      OnMissingKeyStrategy.REJECT,
+                      expression))
+          .isInstanceOf(MissingIdentityException.class);
+    }
+  }
 }

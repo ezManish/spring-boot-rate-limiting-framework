@@ -1,0 +1,13 @@
+Region: Central India
+Subscription: Azure for Students
+Quota before test: 0/6 regional vCPUs and 0/10 Standard Bsv2 vCPUs
+VM size: 3 x Standard_B2s_v2, 2 vCPU and 8 GiB each
+Availability set: managed, three fault domains
+tc-store  FD 1  UD 1  Redis 7.0.15 with authentication and protected mode, load driver
+tc-one    FD 2  UD 2  Ubuntu 24.04, OpenJDK 21.0.13.1, Spring Boot QA application
+tc-two    FD 0  UD 0  Ubuntu 24.04, OpenJDK 21.0.13.1, Spring Boot QA application
+QA jar SHA-256 on both app VMs: e7baf371a28a7abe275dcd4150e01acd32d340eb55328028fd100a9e8c7f8b39
+Workload: 96 Go workers on the Redis VM, round-robin over private IPs, 65536 rotating identities.
+Rate: 1000/s combined for 60s cold, 24 x 300s uniform, 60s skew and 3000/s combined for 60s spike.
+Each interval begins with a six-request cross-application quota probe for one fresh identity.
+The driver and Redis share resources. The 2-hour run uses a single Redis server, not a Redis Cluster.

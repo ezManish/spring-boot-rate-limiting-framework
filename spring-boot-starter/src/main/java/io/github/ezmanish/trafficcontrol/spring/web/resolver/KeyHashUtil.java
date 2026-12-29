@@ -7,27 +7,32 @@ import java.security.NoSuchAlgorithmException;
 /** Hashes client identity strings to avoid leaking raw identifiers/PII into Redis keys or logs. */
 public final class KeyHashUtil {
 
+  // Only clone the untouched prototype. Never share digest state between requests.
+  private static final MessageDigest PROTOTYPE = newDigest();
+
   private KeyHashUtil() {}
+
+  private static MessageDigest newDigest() {
+    try {
+      return MessageDigest.getInstance("SHA-256");
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException("SHA-256 not available", e);
+    }
+  }
+
+  private static MessageDigest requestDigest() {
+    try {
+      return (MessageDigest) PROTOTYPE.clone();
+    } catch (CloneNotSupportedException unsupported) {
+      return newDigest();
+    }
+  }
 
   public static String hash(String rawKey) {
     if (rawKey == null) {
       return "anon";
     }
-    try {
-      MessageDigest digest = MessageDigest.getInstance("SHA-256");
-      byte[] encodedhash = digest.digest(rawKey.getBytes(StandardCharsets.UTF_8));
-      StringBuilder hexString = new StringBuilder();
-      // Truncated to 16 hex characters (64 bits) for compact, cluster-friendly hash tags
-      for (int i = 0; i < Math.min(8, encodedhash.length); i++) {
-        String hex = Integer.toHexString(0xff & encodedhash[i]);
-        if (hex.length() == 1) {
-          hexString.append('0');
-        }
-        hexString.append(hex);
-      }
-      return hexString.toString();
-    } catch (NoSuchAlgorithmException e) {
-      throw new IllegalStateException("SHA-256 not available", e);
-    }
+    byte[] digest = requestDigest().digest(rawKey.getBytes(StandardCharsets.UTF_8));
+    return java.util.HexFormat.of().formatHex(digest, 0, 8);
   }
 }

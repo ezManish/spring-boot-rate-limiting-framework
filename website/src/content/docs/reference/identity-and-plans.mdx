@@ -5,7 +5,7 @@ description: Built-in RateLimitKey strategies, CIDR proxy IP verification, SpEL 
 
 import { Aside } from '@astrojs/starlight/components';
 
-Before any client identifier leaves `trafficcontrol-spring-boot-starter`, `KeyHashUtil.hash` replaces it with a truncated SHA-256 digest. Raw user names, API keys, JWT claims, and client IP addresses are never written into Redis keys, Micrometer tags, or decision logs.
+The starter uses the first eight bytes of a SHA-256 digest as the client key. Treat this stable value as pseudonymous. Direct core callers supply their own keys. Composite keys group requests by the tuple and do not impose independent quotas on its parts.
 
 ## Built-in Identity Keys (`RateLimitKey`)
 
@@ -30,12 +30,10 @@ When your application runs behind NGINX, Envoy, AWS ALB, or Cloudflare, declare 
 ```yaml
 trafficcontrol:
   trusted-proxies:
-    - 10.0.0.0/8
-    - 172.16.0.0/12
-    - 192.168.0.0/16
+    - 192.0.2.10/32 # replace with your trusted proxy address
 ```
 
-TrafficControl walks forwarded hops using **rightmost-trusted-hop validation**, selecting the first untrusted client IP rather than blindly trusting the leftmost header value.
+Configure the edge proxy to strip untrusted forwarding headers and supply the actual client address. TrafficControl reads repeated lines in order and walks the chain from right to left until the first untrusted IP. It accepts literal IPs in `X-Forwarded-For` and RFC 7239 `Forwarded` parameters such as `for="[2001:db8::1]:443"`. An invalid hop on the trusted side or disagreement between the two header families falls back to the immediate peer.
 
 ## Dynamic SpEL Keys (`keyExpression`)
 
@@ -55,15 +53,17 @@ TrafficControl walks forwarded hops using **rightmost-trusted-hop validation**, 
     requests = 20,
     window = "1m",
     key = RateLimitKey.CUSTOM,
-    keyExpression = "#headers['x-org-id'] + ':' + #principal",
+    keyExpression = "#claims['tenant_id']",
     onMissingKey = OnMissingKeyStrategy.FALLBACK_IP)
 ```
+
+Populate claims only from verified authentication data. Blocked or failing expressions follow the same missing-key strategy as an empty result. Import `io.github.ezmanish.trafficcontrol.spring.web.resolver.OnMissingKeyStrategy` for annotation use.
 
 ## Unresolved Identity Strategy (`on-missing-key`)
 
 - **`FALLBACK_IP` *(default)*:** Falls back to the resolved client IP (or `"anonymous"` when unavailable).
 - **`ANONYMOUS`:** Buckets all unresolvable requests into a shared `"anonymous"` key for that policy.
-- **`SKIP`:** Bypasses throttling when identity cannot be resolved (ideal for optional-auth endpoints).
+- **`SKIP`:** Bypasses throttling when identity cannot be resolved (use only when unthrottled access is intentional).
 - **`REJECT`:** Immediately returns `HTTP 429` (`type = urn:trafficcontrol:problem:identity-required`).
 
 ## Subscription Tier Overrides (`plans` & `PlanResolver`)
@@ -75,7 +75,7 @@ trafficcontrol:
   policies:
     catalog:
       key: USER
-      plan-resolver: headerOrJwtPlanResolver # optional if one PlanResolver bean exists
+      # plan-resolver: headerOrJwtPlanResolver # name the bean explicitly to use it
       rules:
         - id: default-tier
           requests: 30
@@ -91,5 +91,5 @@ trafficcontrol:
           burst: 50
 ```
 
-- **Zero-code JWT plans:** If no custom `PlanResolver` bean is registered, TrafficControl checks `ctx.claim("plan")` automatically.
+- **Resolver behavior in 1.0.0.** Name any custom resolver bean explicitly. If the policy omits `plan-resolver`, TrafficControl checks `ctx.claim("plan")` automatically.
 - **Plan-only policies:** If a policy defines `plans` with empty `rules[]` and no `concurrency` block, requests whose resolved plan does not match any tier bypass `RateLimitStore` completely without writing `X-RateLimit-Limit: 0` headers or empty Redis keys.

@@ -20,6 +20,9 @@ public class DecisionLoggerListener implements DecisionListener {
       return;
     }
 
+    boolean info = !decision.allowed() || decision.degraded();
+    if (info ? !log.isInfoEnabled() : !log.isDebugEnabled()) return;
+
     String policy = decision.policyName() != null ? decision.policyName() : "unknown";
     String outcome = decision.allowed() ? "allow" : "reject";
     String rule = decision.ruleId() != null ? decision.ruleId() : "none";
@@ -31,6 +34,7 @@ public class DecisionLoggerListener implements DecisionListener {
 
     String json =
         String.format(
+            java.util.Locale.ROOT,
             "{\"event\":\"rate_limit\",\"policy\":\"%s\",\"outcome\":\"%s\",\"rule\":\"%s\","
                 + "\"key_hash\":\"%s\",\"remaining\":%d,\"retry_after_ms\":%d,\"degraded\":%s}",
             escapeJson(policy),
@@ -41,9 +45,9 @@ public class DecisionLoggerListener implements DecisionListener {
             retryAfterMs,
             degraded);
 
-    if (!decision.allowed() || degraded) {
+    if (info) {
       log.info(json);
-    } else if (log.isDebugEnabled()) {
+    } else {
       log.debug(json);
     }
   }

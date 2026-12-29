@@ -1,0 +1,15 @@
+total=33330137352
+framework=9487212384
+KeyHashUtil.hash:17=5793416912
+CidrMatcher.parseLiteral:48=2227360848
+DecisionLoggerListener.onDecision:33=335628544
+CidrMatcher.parseLiteral:44=171595016
+RateLimitInterceptor.buildRateLimitContext:360=139441920
+RateLimitInterceptor.buildRateLimitContext:354=116211688
+RateLimitInterceptor.buildRateLimitContext:353=89146312
+DecisionLoggerListener.escapeJson:72=85937656
+KeyHashUtil.hash:18=77308112
+LocalRateLimitStore.evaluateSingleRule:261=71030400
+RateLimitInterceptor.buildRateLimitContext:343=67393968
+ClientIpResolver.resolveClientIp:34=59840120
+KeyHashUtil.hash:28=46581600

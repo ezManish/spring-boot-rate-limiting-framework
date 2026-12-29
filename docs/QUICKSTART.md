@@ -2,9 +2,11 @@
 
 This tutorial takes you from an empty Spring Boot application to working local and Redis-backed rate limiting, complete with headers, RFC 9457 error responses, health checks, and tests.
 
-> **Using Maven Central `0.1.0`:** All snippets below pull published coordinates directly from Maven Central.
+> **Using Maven Central `0.1.0`:** The dependency examples use released artifacts. The [upgrade notes](../CHANGELOG.md#100-candidate) describe subsequent changes.
 
 ---
+
+To try the 1.0.0 candidate before publication, run `mvn -B install` from the repository root. Use BOM version `1.0.0` in the application below. Gradle also needs `mavenLocal()` for this local build. See the [consumer checks](../integration-tests/consumer/README.md).
 
 ## Step 1: Create a Spring Boot Project
 
@@ -58,7 +60,7 @@ dependencies {
 
 ### Option B — Add Distributed Redis & Prometheus Observability
 
-Add these optional dependencies (versions are managed by `trafficcontrol-bom`):
+Add the optional dependencies below. The TrafficControl BOM manages TrafficControl modules. Use Spring Boot dependency management for Actuator and the Prometheus registry.
 
 ```xml
 <!-- Distributed Standalone Redis & Redis Cluster enforcement -->
@@ -141,7 +143,7 @@ public class DemoApiController {
 
 ### Local Mode (No Redis needed)
 
-With `@RateLimit`, TrafficControl works even with **empty** `application.yml`. To add named policies (`login`), custom headers, or annotation-free URL path rules:
+Inline limits can run with the defaults. The controller above also references a named login policy, so add this configuration before starting the application.
 
 ```yaml
 trafficcontrol:
@@ -158,19 +160,23 @@ trafficcontrol:
           algorithm: SLIDING_WINDOW_LOG
           requests: 3
           window: 1m
+    reports:
+      key: IP
+      rules:
+        - { requests: 20, window: 1m }
   rules:
     - path: /api/reports/**
       method: GET
-      policy: login
+      policy: reports
 ```
 
 ### Distributed Redis Mode (Standalone or Cluster)
 
 1. Start a local Redis container:
    ```bash
-   docker run -d --name tc-redis -p 6379:6379 redis:7
+   docker run --rm -d --name tc-redis -p 127.0.0.1:6379:6379 redis:7
    ```
-2. Switch `store: redis` and set a **unique `redis.namespace`** for your application (required in Redis mode so multiple services sharing one Redis do not collide):
+2. Keep the headers, policies and path rules above. Change the existing store setting and add the Redis block under the same `trafficcontrol` key. Set a **unique `redis.namespace`** for your application (required in Redis mode so multiple services sharing one Redis do not collide):
    ```yaml
    trafficcontrol:
      store: redis
@@ -190,7 +196,7 @@ Start your Spring Boot application (`mvn spring-boot:run`) and call `/api/orders
 
 ```bash
 for i in $(seq 1 6); do
-  curl -i -s http://localhost:8080/api/orders | head -n 6
+  curl -i -sS http://localhost:8080/api/orders
   echo "---"
 done
 ```
@@ -202,8 +208,9 @@ done
   X-RateLimit-Reset: 1765500060
   RateLimit-Limit: 5
   RateLimit-Remaining: 4
-  RateLimit-Reset: 60        # delta seconds under IETF style
+  RateLimit-Reset: 12        # after request 1, one token needs replenishing
   ```
+- After five rapid requests, full refill takes about 60 seconds. The next token takes about 12 seconds.
 - Request `6` returns **`HTTP 429 Too Many Requests`**, `Retry-After`, `Cache-Control: no-store`, and RFC 9457 `application/problem+json`:
   ```json
   {
@@ -219,7 +226,7 @@ done
 
 ## Step 6: Inspect Actuator Health & Prometheus Metrics
 
-Expose Actuator endpoints in `application.yml`:
+For this local exercise, add Actuator and the metrics dependencies from Step 2. Restrict access to these endpoints before deploying. This example exposes health details to all callers.
 
 ```yaml
 management:
@@ -243,8 +250,19 @@ management:
 
 ## Step 7: Test Rate Limits in JUnit
 
+Add `spring-boot-starter-test` in test scope. Place this test in the application package under `src/test/java`. Use a fresh local application context so existing Redis counters cannot affect the check.
+
 ```java
-@SpringBootTest
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest(properties = "trafficcontrol.store=local")
 @AutoConfigureMockMvc
 class RateLimitTest {
 
@@ -268,12 +286,14 @@ class RateLimitTest {
 
 ---
 
+If you started the disposable Redis container, stop it with `docker stop tc-redis`.
+
 ## Next Steps
 
 Read the complete **[User Guide](USER_GUIDE.md)** for full details on:
 - All 9 identity keys (`USER`, `JWT_CLAIM`, `TENANT`, `COMPOSITE`, `CUSTOM`, SpEL `keyExpression`) & trusted proxy CIDR configuration
 - Subscription `plans` & custom `PlanResolver`
-- In-flight `concurrency` caps, bounded wait queues, and background lease renewal
+- In-flight `concurrency` caps, bounded waits, and background lease renewal
 - Adaptive AIMD load-shedding (`HttpAdaptiveTelemetry`, `adaptive.freeze`, `AdaptiveSignalProvider`)
 - Runtime policy updates & rollback via the secured Admin REST API
 - Startup validation codes `V-001`..`V-030` and troubleshooting

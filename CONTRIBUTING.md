@@ -26,6 +26,8 @@ mvn clean verify -DskipITs
 mvn clean verify -Pintegration
 ```
 
+The [consumer tests](integration-tests/consumer/README.md) have an independent Maven build. Run them against your locally installed artifacts when changing published dependencies, the BOM or starter behavior. The [demo](demo/) remains part of the root build.
+
 ## Commit Conventions
 
 Use Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`).

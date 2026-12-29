@@ -30,7 +30,7 @@ public class FixedWindowAlgorithm implements RateLimitAlgorithm {
 
     long resetAtMs = ws + w;
 
-    if (count + cost <= r) {
+    if (cost <= r - count) {
       long newCount = count + cost;
       long remaining = Math.max(0L, r - newCount);
       FixedWindowState newState = new FixedWindowState(newCount, ws);

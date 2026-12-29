@@ -10,11 +10,19 @@ description: Supported versions, private vulnerability reporting, and deployment
 | `0.1.x` | Supported | Active release (`0.1.0`) on Maven Central |
 | `0.1.0-beta.*` | Unsupported | Upgrade to `0.1.0` |
 
+The [1.0.0 candidate](../../guides/release-notes/) is available from source pending publication. Please report candidate issues privately.
+
+## Dependency advisories
+
+The 29 December 2026 candidate scan found 11 distinct advisory IDs in Spring Boot, Framework, Security and Reactor. The fixes for the current version lines require enterprise patches. Check the features used by your application before deployment.
+
+Review the [dependency findings and version overrides](https://github.com/ezManish/spring-boot-rate-limiting-framework/blob/main/DEPENDENCY_OVERRIDES.md) before deployment. The TrafficControl BOM governs its own modules. Check your application's resolved Spring, Redis client and servlet container dependencies separately.
+
 ## Reporting a Vulnerability
 
 Please report suspected security vulnerabilities **privately** to the project maintainers rather than opening a public GitHub issue:
 
-- Use **GitHub Private Vulnerability Reporting** (`Security` &rarr; `Advisories` &rarr; `Report a vulnerability` on [spring-boot-rate-limiting-framework](https://github.com/ezManish/spring-boot-rate-limiting-framework)).
+Follow the [reporting policy](https://github.com/ezManish/spring-boot-rate-limiting-framework/blob/main/SECURITY.md) and review the [security guide](https://github.com/ezManish/spring-boot-rate-limiting-framework/blob/main/docs/13_SECURITY.md).
 
 Include a minimal reproduction, affected module/version, and impact summary when possible.
 
@@ -22,5 +30,5 @@ Include a minimal reproduction, affected module/version, and impact summary when
 
 - **Proxy header spoofing defense:** `RateLimitKey.IP` ignores `X-Forwarded-For` and `Forwarded` unless `trafficcontrol.trusted-proxies` explicitly lists trusted CIDRs (`V-025`), validating hops rightmost-first.
 - **Read-only SpEL context:** `keyExpression` runs inside Spring's `SimpleEvaluationContext.forReadOnlyDataBinding()` to block type instantiation and bean access.
-- **Secured Admin Control Plane:** `trafficcontrol.admin.enabled=true` refuses to start unless a Spring Security `SecurityFilterChain` guards the Admin endpoints (`V-027`), enforced by `ROLE_TRAFFICCONTROL_ADMIN` and a 60/min `SLIDING_WINDOW_LOG` rate limit.
+- Startup checks representative admin requests (`V-027`). Configure authentication and authorization for the entire [admin API](../../operations/admin-api/) and test that unauthorized callers cannot read or change policies.
 - **Tenant header warning:** Configuring `policies.<name>.tenant.source: HEADER` emits a `[V-030]` warning at startup because raw headers are client-controlled unless stripped at your edge proxy.

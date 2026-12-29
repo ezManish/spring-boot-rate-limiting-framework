@@ -3,6 +3,8 @@ title: Benchmarks & Verification
 description: Measured JMH microbenchmarks, live Redis EVALSHA roundtrip latencies, and cluster/consumer integration coverage.
 ---
 
+For sustained HTTP traffic, skipped arrivals and partition behavior see [distributed test results](../verification/).
+
 All benchmarks below were recorded on **Arch Linux (`Linux 7.3.8-arch1-1 x86_64`)**, **OpenJDK `21.0.13.1`**, **AMD Ryzen 5 5600H**, and localhost Docker **`redis:7` (`v7.4.12`)**. Production HTTP latencies will include Spring MVC Servlet dispatch and network RTT.
 
 ## JMH Microbenchmarks (`LocalRateLimitStore`)
@@ -42,8 +44,8 @@ Synchronous roundtrips against localhost Docker `redis:7` (`v7.4.12`), 2,000 war
 
 ## Automated Integration & Consumer Verification
 
-Every release of TrafficControl is validated across:
-- **Unit & MVC Suites (`mvn verify -DskipITs`):** `167` tests across all 7 modules + Spotless formatting check + Arch/Maven Enforcer boundaries.
-- **Testcontainers Redis Matrix (CI):** Tested on Redis `6.2`, `7`, and `8` (`RedisAdmissionIT`).
-- **6-Node Redis Cluster Suite (`RedisClusterVerification`):** Tests 3-primary routing, all 5 algorithms, empty & braced client keys, atomic rollback, concurrency `renew`/`release`/TTL expiry, `SCRIPT FLUSH` `NOSCRIPT` reload, two-instance Admin API + Pub/Sub sync, and planned `CLUSTER FAILOVER`.
-- **Standalone Maven Central Audit (`alpha-test`):** `25` Spring Boot consumer tests plus live two-instance HTTP enforcement (`:8090` + `:8091` sharing Redis state) verified against published `0.1.0` Maven Central coordinates.
+The [December verification report](../verification/) covers the 1.0.0 candidate. Java 21 Maven verification passed 210 tests, including nine integration tests. Separate compatibility runs exercised the Java 21 classes on Java 25 and 27.
+
+The [CI workflow](https://github.com/ezManish/spring-boot-rate-limiting-framework/blob/main/.github/workflows/ci.yml) runs Redis 6.2, 7 and 8 integration jobs and a six-node Cluster suite. Cluster checks include script recovery, permit renewal and release, policy synchronization and planned failover.
+
+The [standalone consumer](https://github.com/ezManish/spring-boot-rate-limiting-framework/tree/main/integration-tests/consumer) uses its own Maven build and defaults to published `0.1.0` artifacts. See the [contributor commands](../../legal/contributing/) to test a local candidate.

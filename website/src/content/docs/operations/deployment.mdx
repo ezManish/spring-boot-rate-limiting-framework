@@ -1,0 +1,33 @@
+---
+title: Deployment & Recovery
+description: Plan a Redis cutover, verify policy changes across replicas and recover from incidents.
+---
+
+## Before admitting traffic
+
+Use the same Redis namespace on every replica of a deployment. Give unrelated applications separate namespaces and credentials. Check that each application can reach every address advertised by [Redis Cluster](../redis-and-cluster/).
+
+Moving from legacy keys to a namespaced layout starts a fresh quota and revision history. Schedule a coordinated cutover.
+
+1. Save the baseline configuration, current policies, audit history and original keys for rollback.
+2. Drain requests on every replica. For strict quotas, wait for the longest outstanding quota to recover before reopening admission.
+3. Start all replicas with the new namespace and the same policy baseline. Mixing layouts splits enforcement.
+4. Send requests for one identity through alternating replicas. Verify a single shared remaining count and a rejection when it reaches zero.
+
+## Change or restore a policy
+
+Record the current revision, ETag, checksum and rejection rate. Apply the change through the [admin API](../admin-api/) and check convergence on every replica. If needed, fetch the latest ETag and roll back to a retained revision. Rollback creates a new revision. Changes outside named policies require a deployment.
+
+Back up the policy hash and audit list together. Restore them in isolation and compare the revision, checksum and contents. The YAML baseline alone cannot restore runtime edits. Losing live quota state can allow a fresh burst.
+
+## Investigate unexpected decisions
+
+| Symptom | First checks |
+|---|---|
+| Excess approvals | Check identity resolution, degraded decisions, evictions, recent promotions and namespace changes. |
+| Increased rejections | Inspect the [problem type](../http-contract/) and policy version. A store failure can produce 429 or 503. |
+| Replicas disagree | Compare versions and checksums, inspect subscription errors and allow for the polling interval. |
+| Breaker remains open | Check credentials, TLS, advertised addresses and command timeouts. |
+| Permits expire early | Compare handler duration with lease TTL and check renewal failures and completion callbacks. |
+
+See [observability](../observability/) for metrics and [distributed tests](../../guides/verification/) for partition behavior.

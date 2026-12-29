@@ -104,7 +104,7 @@ public class PolicyCompiler {
       String name, RateLimit rateLimit, FailMode globalFailMode) {
     FailMode failMode = globalFailMode;
     if (rateLimit.onFailure() != null && !rateLimit.onFailure().isBlank()) {
-      failMode = FailMode.valueOf(rateLimit.onFailure().trim().toUpperCase());
+      failMode = FailMode.valueOf(rateLimit.onFailure().trim().toUpperCase(Locale.ROOT));
     }
 
     List<RateRule> rateRules = new ArrayList<>();

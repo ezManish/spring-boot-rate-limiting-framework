@@ -1,0 +1,15 @@
+total=26792634704
+framework=1371873832
+RateLimitInterceptor.buildRateLimitContext:354=414927472
+RateLimitInterceptor.buildRateLimitContext:360=197374600
+RateLimitInterceptor.buildRateLimitContext:353=146683264
+RateLimitHeaderWriter.writeHeaders:54=89865760
+LocalRateLimitStore.evaluateSingleRule:261=80067304
+KeyHashUtil.requestDigest:25=77189528
+ClientIpResolver.walk:55=65265816
+LocalRateLimitStore.identity:286=63143536
+ClientIpResolver.resolveClientIp:33=46664568
+ClientIpResolver.walk:49=46492968
+RateLimitInterceptor.buildRateLimitContext:343=29935728
+RateLimitHeaderWriter.writeHeaders:55=23912584
+RateLimitInterceptor.completeTelemetry:308=17606952

@@ -1,6 +1,6 @@
 # TrafficControl Complete User & Operator Guide
 
-This handbook documents every feature, configuration property, Java SPI, HTTP contract, validation error code, and operational pattern in **TrafficControl** (`0.1.0`).
+This reference follows the 1.0.0 source candidate. See the [quickstart](QUICKSTART.md) for released 0.1.0 dependencies and the [upgrade notes](../CHANGELOG.md#100-candidate) for changes since that release.
 
 ---
 
@@ -28,7 +28,7 @@ TrafficControl separates the pure rate-limiting engine from stores, metrics, and
 
 - **`trafficcontrol-bom`**: Import in `<dependencyManagement>` / Gradle `platform(...)` to align versions.
 - **`trafficcontrol-core`**: Pure Java 21 rate-limit engine (`DefaultRateLimitEngine`), 5 algorithms, `AdaptiveController`, SPI interfaces (`RateLimitStore`, `RateLimitKeyResolver`, `PlanResolver`, `AdaptiveSignalProvider`, `AdaptiveEventListener`, `DecisionListener`, `FailureStrategy`, `Clock`). **Zero external runtime dependencies.**
-- **`trafficcontrol-store-local`**: Thread-safe Caffeine-backed `LocalRateLimitStore` using 256 striped `ReentrantLock`s, per-rule TTL retention, and bounded semaphore-guarded concurrency leases.
+- **`trafficcontrol-store-local`**: Thread-safe Caffeine-backed `LocalRateLimitStore` using 256 striped `ReentrantLock`s, per-rule TTL retention, and a separate bounded registry of expiring permits.
 - **`trafficcontrol-store-redis`**: Lettuce-backed `RedisRateLimitStore` executing atomic multi-rule + concurrency Lua (`tc_decide.lua` and `tc_lease_extend.lua`), Cluster hash tagging (`RedisKeyFormatter`), `NOSCRIPT` auto-reload (`RedisScriptManager`), and `CircuitBreaker`.
 - **`trafficcontrol-metrics`**: `MetricsDecisionListener`, `MetricsAdaptiveListener`, `TrafficControlMetrics`, and JSON `DecisionLoggerListener`.
 - **`trafficcontrol-spring-boot-starter`**: Auto-configures everything above in **Spring Boot 3.5.x Servlet MVC**, registers `RateLimitInterceptor`, validates configuration at startup (`PolicyConfigValidator` + `TrafficControlFailureAnalyzer`), and exposes the secured `PolicyAdminController`.
@@ -87,6 +87,7 @@ By default, `trafficcontrol.strict=true` **fails startup** (`[V-024]`) if any un
 |---|---|---|---|
 | `trafficcontrol.redis.url` | `String` | — | **Required when `store: redis`.** Standalone URL (`redis://host:6379`) or comma-separated Cluster seeds |
 | `trafficcontrol.redis.namespace` | `String` | — | **Required when `store: redis`.** Deployment isolation prefix (`[a-zA-Z0-9_.-]{1,80}`, no braces) |
+| `trafficcontrol.redis.topology-refresh-period` | `Duration` | `30s` | Periodic cluster discovery interval (minimum 1s) |
 | `trafficcontrol.redis.cluster` | `boolean` | `false` | Enable topology-aware `RedisClusterClient` routing |
 | `trafficcontrol.redis.ssl` | `boolean` | `false` | Enable TLS (`rediss://` also enables SSL via Lettuce URI) |
 | `trafficcontrol.redis.username` | `String` | `null` | Redis ACL username |
@@ -126,12 +127,12 @@ By default, `trafficcontrol.strict=true` **fails startup** (`[V-024]`) if any un
 | `policies.<name>.rules[].window` | `Duration` string | — | `^\d+(ms\|s\|m\|h\|d)$`, `1ms..7d` (`V-005`, `V-006`) |
 | `policies.<name>.rules[].burst` | `long` | `requests` | Allowed only on `TOKEN_BUCKET` & `GCRA` (`V-007`) |
 | `policies.<name>.concurrency.max` | `int` | — | `1..100,000` concurrent permits per identity (`V-010`) |
-| `policies.<name>.concurrency.wait` | `Duration` string | `0ms` | Bounded wait queue (`0ms..30s`, `V-013`) |
+| `policies.<name>.concurrency.wait` | `Duration` string | `0ms` | Bounded client-side wait (`0ms..30s`, `V-013`) |
 | `policies.<name>.concurrency.lease-ttl` | `Duration` string | `30s` | Lease expiry (`1s..1h`, `V-011`) |
 | `policies.<name>.plans.<tier>.*` | `requests`, `window`, `burst`, `algorithm` | `{}` | Overrides policy rate rules when resolved plan matches `<tier>` |
 | `policies.<name>.adaptive.enabled` | `boolean` | `false` | Enables per-policy AIMD rate scaling |
 | `policies.<name>.adaptive.min-multiplier` | `double` | `0.25` | Lower scaling floor strictly in `(0, 1)` (`V-023`) |
-| `policies.<name>.adaptive.target-p95` | `Duration` string | `200ms` | Required target p95 (`>= 1ms`) when `adaptive.enabled=true` |
+| `policies.<name>.adaptive.target-p95` | `Duration` string | `200ms` | Target p95 (`>= 1ms`) when `adaptive.enabled=true` |
 | `policies.<name>.adaptive.freeze` | `boolean` | `false` | Pins current multiplier without changing its level |
 | `rules[].path` | Ant pattern | — | URL pattern relative to servlet context path (`V-018`) |
 | `rules[].method` | HTTP method \| `*` | `*` (any) | HTTP method filter |
@@ -164,8 +165,7 @@ Precedence when multiple sources match a request (highest to lowest):
     keyExpression = "",                   // optional SpEL overriding built-in key strategies
     onMissingKey = OnMissingKeyStrategy.FALLBACK_IP,
     algorithm = Algorithm.TOKEN_BUCKET,
-    onFailure = "",                       // "FAIL_OPEN", "FAIL_CLOSED", or "" (global default)
-    rules = { @Limit(id = "fast", requests = 3, window = "1s") }
+    onFailure = ""                        // "FAIL_OPEN", "FAIL_CLOSED", or "" (global default)
 )
 ```
 
@@ -176,19 +176,21 @@ Precedence when multiple sources match a request (highest to lowest):
 | Algorithm | YAML / Enum Name | State Cost | Burst Behavior | Best Use Case |
 |---|---|---|---|---|
 | Token Bucket | `TOKEN_BUCKET` | 2 numbers (`tokens`, `ts`) | Allows burst up to `burst`; refills smoothly at `requests / window` | General APIs needing burst tolerance (default) |
-| GCRA / Leaky Bucket | `GCRA` (or alias `LEAKY_BUCKET`) | 1 timestamp (`tat` in µs) | Smooth emission pacing (`T = window / requests`), burst tolerance `burst * T` | Strict egress pacing, payment & search endpoints |
+| GCRA / Leaky Bucket | `GCRA` (or alias `LEAKY_BUCKET`) | 1 timestamp (`tat` in µs) | Metered arrivals (`T = ceil(window in microseconds / requests)`), burst tolerance `burst * T` | Burst-aware metering for payment and search endpoints |
 | Fixed Window | `FIXED_WINDOW` | 2 numbers (`count`, `ws`) | Allows up to `2×` requests straddling an epoch boundary | Low-cost coarse quotas (daily/hourly caps) |
 | Sliding Window Counter | `SLIDING_WINDOW_COUNTER` | 3 numbers (`prev`, `curr`, `ws`) | Weighted interpolation between current & previous windows | Near-sliding accuracy with O(1) memory |
 | Sliding Window Log | `SLIDING_WINDOW_LOG` | O(R) timestamps (`R ≤ 10,000`) | Exact sliding window, zero boundary burst | Sensitive strict quotas (`login`, OTP, admin API) |
 
 ### Atomic Multi-Rule Evaluation
+
+For multiple inline rules, use `@RateLimit(rules = {...})` in place of the top-level requests and window. See the [search example](QUICKSTART.md).
 A single policy can stack up to **8 rate rules** plus **1 concurrency rule** (e.g., `5 req/s` AND `100 req/min` AND `maxConcurrent = 3`). Every rule is evaluated first; state mutations commit **only if every rule and the concurrency check allow**. When multiple rules pass, response headers reflect the **most constraining rule** (lowest `remaining / limit` ratio). When multiple rules reject, `Retry-After` reflects the rule with the longest wait (`retryAfterMs`).
 
 ---
 
 ## 5. Identity Resolution, Trusted Proxies, SpEL & Plans
 
-Every resolved key string is SHA-256 truncated (`KeyHashUtil.hash`) before leaving `spring-boot-starter`, ensuring no raw user IDs, API keys, or IPs appear in Redis keys, logs, or metrics.
+The starter passes the first eight bytes of the identity’s SHA-256 digest as 16 hexadecimal characters. Direct callers must provide a suitable pseudonymous client key. Avoid logging raw identities in custom resolvers.
 
 ### Built-in Key Types (`RateLimitKey`)
 
@@ -221,7 +223,7 @@ Example:
     requests = 20,
     window = "1m",
     key = RateLimitKey.CUSTOM,
-    keyExpression = "#headers['x-org-id'] + ':' + #principal",
+    keyExpression = "#claims['tenant_id']",
     onMissingKey = OnMissingKeyStrategy.FALLBACK_IP)
 ```
 
@@ -239,7 +241,7 @@ trafficcontrol:
   policies:
     catalog:
       key: USER
-      plan-resolver: headerOrJwtPlanResolver # optional if a single PlanResolver bean exists
+      plan-resolver: headerOrJwtPlanResolver # name the bean explicitly to use it
       rules: # default/fallback rule when no plan matches
         - { id: base, requests: 30, window: 1m }
       plans:
@@ -247,7 +249,7 @@ trafficcontrol:
         PRO:  { requests: 500, window: 1m, algorithm: GCRA, burst: 50 }
 ```
 
-If no `plan-resolver` bean is registered, TrafficControl automatically checks the `plan` claim (`ctx.claim("plan")`). A **plan-only** policy (defining `plans` with empty `rules` and no `concurrency`) skips `RateLimitStore` cleanly when no plan matches.
+When a policy omits `plan-resolver`, TrafficControl reads the `plan` claim even if the application registers a custom resolver. Set the bean name explicitly to use that resolver. A **plan-only** policy (defining `plans` with empty `rules` and no `concurrency`) skips `RateLimitStore` cleanly when no plan matches.
 
 ---
 
@@ -262,7 +264,7 @@ trafficcontrol:
       key: USER
       concurrency:
         max: 2          # at most 2 concurrent requests per user
-        wait: 2s        # optional bounded wait queue with exponential backoff (5ms..50ms)
+        wait: 2s        # optional bounded wait with exponential backoff (5ms..50ms)
         lease-ttl: 2m   # lease expires automatically if JVM crashes (1s..1h)
 ```
 
@@ -288,7 +290,7 @@ trafficcontrol:
       adaptive:
         enabled: true
         min-multiplier: 0.25 # floor = 25% of configured requests & burst
-        target-p95: 150ms    # required when adaptive is enabled
+        target-p95: 150ms    # defaults to 200ms
         freeze: false        # set true to lock current multiplier in an incident
 ```
 
@@ -298,7 +300,7 @@ trafficcontrol:
   - **Overload** (`cpu > 0.85` OR `inflight_ratio > 0.80` OR `p95_ms > target-p95` OR `err5xx > 0.05`) for **2 consecutive intervals** with a **15s cooldown**: multiplies `m = max(minMultiplier, m * 0.7)`.
   - **Healthy** (`cpu < 0.70` AND `inflight_ratio < 0.60` AND `p95_ms < 0.8 * target-p95` AND `err5xx < 0.01`) for **6 consecutive intervals**: adds `m = min(1.0, m + 0.05)`.
   - Effective `requests = max(1, floor(requests * m))` and `burst = max(1, floor(burst * m))`. Concurrency `max` is **not** scaled.
-- **Caveat (`0.1.0`):** `HttpAdaptiveTelemetry` currently maintains one shared interval buffer across all Servlet requests. If you enable `adaptive` on *multiple* policies simultaneously, register a policy-aware `AdaptiveSignalProvider` bean.
+- **Shared samples:** `HttpAdaptiveTelemetry` currently maintains one shared interval buffer across all Servlet requests. If you enable `adaptive` on *multiple* policies simultaneously, register a policy-aware `AdaptiveSignalProvider` bean.
 
 ---
 
@@ -310,9 +312,9 @@ trafficcontrol:
 |---|---|---|
 | `X-RateLimit-Limit` | `RateLimit-Limit` | Configured limit (or `burst` for Token Bucket/GCRA) of binding rule |
 | `X-RateLimit-Remaining` | `RateLimit-Remaining` | Remaining permits (`>= 0`) |
-| `X-RateLimit-Reset` | — | **Unix epoch seconds** when quota replenishes |
+| `X-RateLimit-Reset` | — | **Unix epoch seconds** for the binding rule’s reset time |
 | — | `RateLimit-Reset` | **Delta seconds** (`ceil((resetAtMs - nowMs) / 1000)`) from now |
-| `Retry-After` (on reject) | `Retry-After` (on reject) | Wait time in integer seconds (`>= 1`) |
+| `Retry-After` (on reject) | `Retry-After` (on reject) | Wait time in integer seconds (`>= 1`), omitted when identity is required |
 | `Cache-Control: no-store` (on reject) | `Cache-Control: no-store` (on reject) | Prevents intermediate caching of `429`/`503` denials |
 
 Degraded responses (`fail-mode: FAIL_OPEN` or `store-unavailable`) and unmatched plan-only bypasses omit rate-limit headers.
@@ -349,7 +351,7 @@ trafficcontrol:
 ```
 
 - **Slot safety:** Every rate rule key and concurrency key for a client decision uses `{sha256_prefix}` in `RedisKeyFormatter` (`empty` client keys and braced `{bad}` inputs are hashed cleanly), guaranteeing single-slot Lua execution across Cluster primaries.
-- **Topology & failover:** `ClusterTopologyRefreshOptions` enables all adaptive refresh triggers (`MOVED`, `ASK`, disconnect) plus a 30s periodic refresh, and `RedisScriptManager` automatically reloads Lua scripts on `NOSCRIPT` errors.
+- **Topology & failover:** `ClusterTopologyRefreshOptions` enables all adaptive refresh triggers (`MOVED`, `ASK`, disconnect) plus a periodic refresh (default 30s), and `RedisScriptManager` automatically reloads Lua scripts on `NOSCRIPT` errors.
 - **Lazy startup resilience:** Both `ResilientStandaloneConnection` and `ResilientClusterConnection` catch initial Redis outage errors at boot so your Spring Boot service can still start in `FAIL_OPEN` (or fail requests gracefully until Redis returns).
 - **Circuit Breaker:** Trips `OPEN` after `failure-threshold` consecutive I/O failures (deterministic script/slot errors do not trip the breaker). While `OPEN`, `FAIL_OPEN` policies immediately allow (`degraded=true`) without waiting for Redis timeouts, and `FAIL_CLOSED` policies immediately fail with `store-unavailable`. After `open-duration`, one caller enters `HALF_OPEN` to probe recovery.
 
@@ -387,7 +389,7 @@ In Redis mode, commits run an atomic Lua compare-and-set on `tc:{namespace}:poli
 
 ## 11. Observability: Micrometer, Prometheus, Logs & Health
 
-When `trafficcontrol-metrics` is on the classpath, TrafficControl auto-registers these exact meters (zero PII/identity tags to protect cardinality):
+With `trafficcontrol-metrics` and a Micrometer registry, the starter registers the following meters as their features become active. Client identities are excluded from tags.
 
 | Meter Name | Type | Tags | Meaning |
 |---|---|---|---|
@@ -405,7 +407,7 @@ When `trafficcontrol-metrics` is on the classpath, TrafficControl auto-registers
 ### Sample Prometheus Queries
 - Rejection rate by policy: `sum(rate(trafficcontrol_requests_total{outcome="reject"}[1m])) by (policy)`
 - Fail-closed outage alerts: `increase(trafficcontrol_degraded_total{mode="fail_closed"}[5m]) > 0`
-- Version drift across pods: `count(count by (value) (trafficcontrol_policy_version)) > 1`
+- Version drift across pods sharing one job and deployment: `max by (job) (trafficcontrol_policy_version) != min by (job) (trafficcontrol_policy_version)`
 
 ### Actuator Health Indicator (`/actuator/health`)
 - **Local mode:** `UP` with `store=local`, `policyVersion`, `policiesCount`.
@@ -424,7 +426,7 @@ Rejections and degraded decisions log via `DecisionLoggerListener` with sanitize
 If you want rate limiting in a plain Java daemon, gRPC interceptor, or non-Spring app without Spring Boot dependencies (`trafficcontrol-core` + `trafficcontrol-store-local` or `trafficcontrol-store-redis`):
 
 ```java
-RateLimitStore store = new LocalRateLimitStore(); // or new RedisRateLimitStore(redisCommands, null, null, "svc")
+RateLimitStore store = new LocalRateLimitStore();
 RateLimitEngine engine = new DefaultRateLimitEngine(store);
 
 Policy policy =
@@ -436,9 +438,9 @@ Policy policy =
                 new RateRule("daily", Algorithm.FIXED_WINDOW, 10_000, Duration.ofDays(1), 10_000)))
         .build();
 
-Decision decision = engine.evaluate(new RequestContext("user-42", "api-quota", null, 1), policy);
+Decision decision = engine.evaluate(new RequestContext("8001c27439650c5c", "api-quota", null, 1), policy);
 if (!decision.allowed()) {
-  // reject and wait decision.retryAfter()
+  // Reject the request. Use decision.retryAfter() to communicate a retry delay.
 }
 ```
 
@@ -456,7 +458,7 @@ Configuration errors fail cleanly via `TrafficControlFailureAnalyzer` with human
 | `V-004` | E | `requests` must be `1..1,000,000,000` |
 | `V-005`, `V-006` | E | `window` must match `^\d+(ms\|s\|m\|h\|d)$` in range `1ms..7d` |
 | `V-007` | E | `burst >= 1` only allowed on `TOKEN_BUCKET`/`GCRA`; `requests * windowMs` and `burst * windowMs` must be `<= 4e15` |
-| `V-008` | E | `GCRA` emission interval must be `>= 1us` (`requests <= windowMs * 1000`) |
+| `V-008` | E | `GCRA` emission interval must be `>= 1us` (`requests <= windowMs * 1000`). Burst times the rounded-up interval must be at most 4 × 10¹⁵ microseconds. |
 | `V-009` | E | `SLIDING_WINDOW_LOG` capped at `<= 10,000` requests/window |
 | `V-010`, `V-011`, `V-013` | E | `concurrency.max` `1..100,000`; `lease-ttl` `1s..1h`; `wait` `0ms..30s` |
 | `V-012` | W | `concurrency.lease-ttl` is shorter than `spring.mvc.async.request-timeout` or `server.tomcat.connection-timeout` |
@@ -469,7 +471,7 @@ Configuration errors fail cleanly via `TrafficControlFailureAnalyzer` with human
 | `V-020`, `V-021` | E | `@RateLimitPolicy` references unknown policy, or `@RateLimit` + `@RateLimitPolicy` combined on one element |
 | `V-022` | E | Invalid `store`, invalid/missing `redis.url` / `redis.namespace`, or negative timeouts |
 | `V-023` | E | Adaptive `min-multiplier` must be in `(0, 1)` and `target-p95` `>= 1ms` |
-| `V-024` | E/W | Unknown `trafficcontrol.*` property or wrong `schema-version` (error when `strict: true`, warning when `strict: false`) |
+| `V-024` | E/W | Unknown properties become warnings with `strict: false`. Unsupported schema versions always fail startup. |
 | `V-025`, `V-026` | E | Malformed CIDR in `trusted-proxies`, or invalid `headers.style` |
 | `V-027` | E | `admin.enabled=true` requires a `SecurityFilterChain` bean protecting the admin path |
 | `V-028` | W | Duplicate identical rules inside one policy |

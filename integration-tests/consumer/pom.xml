@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.5.16</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.example</groupId>
+    <artifactId>trafficcontrol-consumer</artifactId>
+    <version>1.0.0</version>
+    <name>TrafficControl Consumer Integration Tests</name>
+    <description>Standalone Spring Boot consumer that verifies TrafficControl Maven artifacts</description>
+
+    <properties>
+        <java.version>21</java.version>
+        <!-- This standalone Boot application manages its runtime dependencies independently. -->
+        <jackson-bom.version>2.23.0</jackson-bom.version>
+        <netty.version>4.1.142.Final</netty.version>
+        <log4j2.version>2.26.1</log4j2.version>
+        <tomcat.version>10.1.63</tomcat.version>
+        <trafficcontrol.version>0.1.0</trafficcontrol.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>io.github.ezmanish</groupId>
+                <artifactId>trafficcontrol-bom</artifactId>
+                <version>${trafficcontrol.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <!-- Consuming published BOM + artifacts directly from Maven Central -->
+        <dependency>
+            <groupId>io.github.ezmanish</groupId>
+            <artifactId>trafficcontrol-spring-boot-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.ezmanish</groupId>
+            <artifactId>trafficcontrol-metrics</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.ezmanish</groupId>
+            <artifactId>trafficcontrol-store-redis</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>

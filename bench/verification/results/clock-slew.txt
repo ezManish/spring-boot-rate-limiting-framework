@@ -1,0 +1,153 @@
+NTP 0.22 target_ms 0.0 guest_ms 0.01
+NTP 0.47 target_ms 0.0 guest_ms 0.02
+NTP 0.72 target_ms 0.0 guest_ms 0.01
+2026-12-28T05:27:28Z Selected source 127.0.0.1
+NTP 0.98 target_ms 0.0 guest_ms 0.03
+NTP 1.98 target_ms 0.0 guest_ms 0.05
+NTP 2.98 target_ms 0.0 guest_ms 0.05
+NTP 4.00 target_ms 0.0 guest_ms 0.06
+NTP 5.02 target_ms 0.0 guest_ms 0.03
+NTP 6.03 target_ms 0.0 guest_ms 0.03
+NTP 7.05 target_ms 0.0 guest_ms 0.02
+NTP 8.06 target_ms 0.0 guest_ms 0.03
+NTP 9.06 target_ms 0.0 guest_ms 0.04
+NTP 10.07 target_ms 0.0 guest_ms 0.04
+NTP 11.07 target_ms 0.0 guest_ms 0.04
+NTP 12.08 target_ms 95.0 guest_ms 0.03
+NTP 13.07 target_ms 95.0 guest_ms 9.97
+NTP 14.07 target_ms 95.0 guest_ms 19.93
+NTP 15.08 target_ms 95.0 guest_ms 30.05
+NTP 16.08 target_ms 95.0 guest_ms 40.02
+NTP 17.08 target_ms 95.0 guest_ms 50.01
+NTP 18.07 target_ms 95.0 guest_ms 59.95
+NTP 19.08 target_ms 95.0 guest_ms 70.05
+NTP 20.08 target_ms 95.0 guest_ms 80.08
+NTP 21.08 target_ms 95.0 guest_ms 90.03
+NTP 22.08 target_ms 95.0 guest_ms 95.03
+NTP 23.08 target_ms 95.0 guest_ms 95.03
+NTP 24.09 target_ms 95.0 guest_ms 95.05
+NTP 25.09 target_ms 95.0 guest_ms 95.03
+NTP 26.09 target_ms 95.0 guest_ms 95.08
+NTP 27.11 target_ms 95.0 guest_ms 95.02
+NTP 28.12 target_ms 95.0 guest_ms 95.02
+NTP 29.14 target_ms 95.0 guest_ms 95.01
+NTP 30.14 target_ms 95.0 guest_ms 95.02
+NTP 31.15 target_ms 95.0 guest_ms 95.02
+NTP 32.16 target_ms 95.0 guest_ms 95.02
+NTP 33.17 target_ms 95.0 guest_ms 95.03
+NTP 34.18 target_ms 95.0 guest_ms 95.03
+NTP 35.19 target_ms 95.0 guest_ms 95.03
+NTP 36.19 target_ms 95.0 guest_ms 95.02
+NTP 37.21 target_ms 95.0 guest_ms 95.02
+NTP 38.22 target_ms 95.0 guest_ms 95.03
+NTP 39.23 target_ms 95.0 guest_ms 95.02
+NTP 40.23 target_ms 95.0 guest_ms 95.02
+NTP 41.24 target_ms 95.0 guest_ms 95.03
+NTP 42.25 target_ms 95.0 guest_ms 95.02
+NTP 43.25 target_ms 95.0 guest_ms 95.11
+NTP 44.27 target_ms 95.0 guest_ms 95.00
+NTP 45.29 target_ms 95.0 guest_ms 95.02
+NTP 46.29 target_ms 95.0 guest_ms 95.02
+NTP 47.31 target_ms -95.0 guest_ms 95.03
+NTP 48.33 target_ms -95.0 guest_ms 84.82
+NTP 49.35 target_ms -95.0 guest_ms 74.65
+NTP 50.38 target_ms -95.0 guest_ms 64.35
+NTP 51.40 target_ms -95.0 guest_ms 54.19
+NTP 52.41 target_ms -95.0 guest_ms 44.01
+NTP 53.44 target_ms -95.0 guest_ms 33.75
+NTP 54.46 target_ms -95.0 guest_ms 23.58
+NTP 55.47 target_ms -95.0 guest_ms 13.43
+NTP 56.49 target_ms -95.0 guest_ms 3.26
+NTP 57.51 target_ms -95.0 guest_ms -6.94
+NTP 58.53 target_ms -95.0 guest_ms -17.19
+NTP 59.56 target_ms -95.0 guest_ms -27.46
+NTP 60.58 target_ms -95.0 guest_ms -37.62
+NTP 61.59 target_ms -95.0 guest_ms -47.79
+NTP 62.61 target_ms -95.0 guest_ms -57.97
+NTP 63.63 target_ms -95.0 guest_ms -68.17
+NTP 64.65 target_ms -95.0 guest_ms -78.37
+NTP 65.67 target_ms -95.0 guest_ms -88.55
+NTP 66.69 target_ms -95.0 guest_ms -95.01
+NTP 67.70 target_ms -95.0 guest_ms -94.97
+NTP 68.72 target_ms -95.0 guest_ms -94.98
+NTP 69.72 target_ms -95.0 guest_ms -94.97
+NTP 70.72 target_ms -95.0 guest_ms -94.95
+NTP 71.74 target_ms -95.0 guest_ms -94.96
+NTP 72.75 target_ms -95.0 guest_ms -94.96
+NTP 73.76 target_ms -95.0 guest_ms -94.95
+NTP 74.77 target_ms -95.0 guest_ms -94.98
+NTP 75.79 target_ms -95.0 guest_ms -94.98
+NTP 76.80 target_ms -95.0 guest_ms -94.97
+NTP 77.82 target_ms -95.0 guest_ms -94.97
+NTP 78.83 target_ms -95.0 guest_ms -94.97
+NTP 79.85 target_ms -95.0 guest_ms -94.98
+NTP 80.86 target_ms -95.0 guest_ms -94.98
+NTP 81.87 target_ms -95.0 guest_ms -94.98
+NTP 82.89 target_ms -95.0 guest_ms -94.98
+NTP 83.90 target_ms -95.0 guest_ms -94.98
+NTP 84.91 target_ms -95.0 guest_ms -94.98
+NTP 85.91 target_ms -95.0 guest_ms -94.94
+NTP 86.92 target_ms -95.0 guest_ms -94.98
+NTP 87.94 target_ms -95.0 guest_ms -94.97
+NTP 88.95 target_ms -95.0 guest_ms -94.98
+NTP 89.96 target_ms -95.0 guest_ms -94.97
+NTP 90.97 target_ms 0.0 guest_ms -94.97
+NTP 91.97 target_ms 0.0 guest_ms -85.00
+NTP 92.98 target_ms 0.0 guest_ms -74.90
+NTP 93.97 target_ms 0.0 guest_ms -64.97
+NTP 94.97 target_ms 0.0 guest_ms -54.96
+NTP 95.97 target_ms 0.0 guest_ms -44.96
+NTP 96.97 target_ms 0.0 guest_ms -34.93
+NTP 97.97 target_ms 0.0 guest_ms -24.98
+NTP 98.96 target_ms 0.0 guest_ms -15.05
+NTP 99.96 target_ms 0.0 guest_ms -5.05
+NTP 100.97 target_ms 0.0 guest_ms 0.04
+NTP 101.98 target_ms 0.0 guest_ms 0.02
+NTP 102.98 target_ms 0.0 guest_ms 0.03
+NTP 103.99 target_ms 0.0 guest_ms 0.03
+NTP 104.99 target_ms 0.0 guest_ms 0.04
+NTP 106.01 target_ms 0.0 guest_ms 0.04
+NTP 107.01 target_ms 0.0 guest_ms 0.02
+NTP 108.02 target_ms 0.0 guest_ms 0.02
+NTP 109.02 target_ms 0.0 guest_ms 0.02
+NTP 110.03 target_ms 0.0 guest_ms 0.03
+NTP 111.03 target_ms 0.0 guest_ms 0.04
+NTP 112.05 target_ms 0.0 guest_ms 0.04
+NTP 113.07 target_ms 0.0 guest_ms 0.03
+NTP 114.08 target_ms 0.0 guest_ms 0.02
+NTP 115.10 target_ms 0.0 guest_ms 0.01
+NTP 116.12 target_ms 0.0 guest_ms 0.02
+NTP 117.13 target_ms 0.0 guest_ms 0.04
+NTP 118.14 target_ms 0.0 guest_ms 0.05
+NTP 119.14 target_ms 0.0 guest_ms 0.02
+NTP 120.16 target_ms 0.0 guest_ms 0.02
+NTP 121.17 target_ms 0.0 guest_ms 0.02
+NTP 122.18 target_ms 0.0 guest_ms 0.02
+NTP 123.19 target_ms 0.0 guest_ms 0.02
+NTP 124.21 target_ms 0.0 guest_ms 0.03
+samples=100 redis_us=1798435656539866 allowed=[13, 13, 16, 14, 12]
+samples=200 redis_us=1798435661406938 allowed=[23, 23, 24, 23, 20]
+samples=300 redis_us=1798435666221997 allowed=[33, 33, 36, 33, 32]
+samples=400 redis_us=1798435671027850 allowed=[42, 42, 44, 43, 40]
+samples=500 redis_us=1798435675775118 allowed=[52, 52, 52, 52, 48]
+samples=600 redis_us=1798435680514275 allowed=[61, 61, 64, 62, 60]
+samples=700 redis_us=1798435685230767 allowed=[71, 71, 72, 71, 68]
+samples=800 redis_us=1798435689981937 allowed=[80, 80, 80, 80, 76]
+samples=900 redis_us=1798435694751697 allowed=[90, 90, 92, 90, 88]
+samples=1000 redis_us=1798435699466018 allowed=[99, 99, 100, 99, 96]
+samples=1100 redis_us=1798435704135682 allowed=[108, 108, 111, 109, 104]
+samples=1200 redis_us=1798435708786160 allowed=[118, 118, 120, 118, 116]
+samples=1300 redis_us=1798435713422260 allowed=[127, 127, 128, 127, 124]
+samples=1400 redis_us=1798435718086839 allowed=[136, 136, 138, 137, 132]
+samples=1500 redis_us=1798435722788119 allowed=[146, 146, 148, 146, 144]
+samples=1600 redis_us=1798435727467288 allowed=[155, 155, 156, 155, 152]
+samples=1700 redis_us=1798435732141248 allowed=[165, 165, 168, 165, 160]
+samples=1800 redis_us=1798435736809103 allowed=[174, 174, 176, 174, 172]
+samples=1900 redis_us=1798435741514584 allowed=[183, 183, 184, 184, 180]
+samples=2000 redis_us=1798435746231813 allowed=[193, 193, 196, 193, 188]
+samples=2100 redis_us=1798435750927919 allowed=[202, 202, 204, 202, 200]
+samples=2200 redis_us=1798435755598563 allowed=[211, 211, 212, 212, 208]
+samples=2300 redis_us=1798435760262417 allowed=[221, 221, 224, 221, 216]
+samples=2400 redis_us=1798435764940017 allowed=[230, 230, 232, 230, 228]
+samples=2500 redis_us=1798435769603856 allowed=[239, 239, 240, 240, 236]
+algorithms=[TOKEN_BUCKET, GCRA, FIXED_WINDOW, SLIDING_WINDOW_COUNTER, SLIDING_WINDOW_LOG] samples=2542 allowed=[243, 243, 244, 244, 240]

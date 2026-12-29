@@ -122,11 +122,37 @@ public class PolicyAdminController {
       value = "/policies/{name}",
       consumes = MediaType.APPLICATION_JSON_VALUE,
       produces = {MediaType.APPLICATION_JSON_VALUE, MediaType.APPLICATION_PROBLEM_JSON_VALUE})
-  public ResponseEntity<?> putPolicy(
+  public ResponseEntity<?> putPolicyJson(
       @PathVariable("name") String name,
-      @RequestBody PolicyConfig config,
+      @RequestBody com.fasterxml.jackson.databind.JsonNode body,
       @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
       Principal principal) {
+    PolicyConfig config;
+    try {
+      config =
+          objectMapper
+              .readerFor(PolicyConfig.class)
+              .with(
+                  com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+              .readValue(body);
+    } catch (java.io.IOException invalid) {
+      return ResponseEntity.badRequest()
+          .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+          .body(
+              Map.of(
+                  "status",
+                  400,
+                  "title",
+                  "Invalid policy",
+                  "detail",
+                  "Unknown or invalid policy field."));
+    }
+    if (config == null) return ResponseEntity.badRequest().build();
+    return putPolicy(name, config, ifMatch, principal);
+  }
+
+  public ResponseEntity<?> putPolicy(
+      String name, PolicyConfig config, String ifMatch, Principal principal) {
 
     preOperationSync.ifPresent(Runnable::run);
     PolicySnapshot current = policyRegistry.getSnapshot();
@@ -415,11 +441,12 @@ public class PolicyAdminController {
   @GetMapping(value = "/audit", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<Map<String, Object>> getAudit(
       @RequestParam(value = "limit", defaultValue = "50") int limit) {
+    int safeLimit = Math.clamp(limit, 1, 100);
     List<PolicyAuditEntry> entries =
         sharedHistory
-            .map(history -> history.audit(limit))
-            .orElseGet(() -> auditLog.getEntries(limit));
-    return ResponseEntity.ok(Map.of("entries", entries));
+            .map(history -> history.audit(safeLimit))
+            .orElseGet(() -> auditLog.getEntries(safeLimit));
+    return ResponseEntity.ok(Map.of("entries", entries.stream().map(this::auditView).toList()));
   }
 
   private synchronized ResponseEntity<?> commit(
@@ -500,5 +527,21 @@ public class PolicyAdminController {
     } catch (Exception e) {
       return String.valueOf(obj);
     }
+  }
+
+  // Preserve the storage format so existing Redis histories remain readable.
+  private com.fasterxml.jackson.databind.node.ObjectNode auditView(PolicyAuditEntry entry) {
+    com.fasterxml.jackson.databind.node.ObjectNode view = objectMapper.valueToTree(entry);
+    for (String field : List.of("before", "after")) {
+      String value = view.path(field).asText("");
+      if (value.startsWith("{")) {
+        try {
+          view.set(field, objectMapper.readTree(value));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException ignored) {
+          // Older entries may contain free-form text.
+        }
+      }
+    }
+    return view;
   }
 }

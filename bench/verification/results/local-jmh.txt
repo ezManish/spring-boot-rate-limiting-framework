@@ -1,0 +1,10 @@
+TokenBucketBenchmark.trafficControlLocal           thrpt      30     2.990 ± 0.028  ops/us
+TokenBucketBenchmark.trafficControlLocal          sample  669548     0.422 ± 0.014   us/op
+TokenBucketBenchmark.trafficControlLocal:p0.00    sample             0.260           us/op
+TokenBucketBenchmark.trafficControlLocal:p0.50    sample             0.300           us/op
+TokenBucketBenchmark.trafficControlLocal:p0.90    sample             0.441           us/op
+TokenBucketBenchmark.trafficControlLocal:p0.95    sample             0.551           us/op
+TokenBucketBenchmark.trafficControlLocal:p0.99    sample             2.084           us/op
+TokenBucketBenchmark.trafficControlLocal:p0.999   sample             8.624           us/op
+TokenBucketBenchmark.trafficControlLocal:p0.9999  sample            22.660           us/op
+TokenBucketBenchmark.trafficControlLocal:p1.00    sample          1198.080           us/op

@@ -1,5 +1,7 @@
 package io.github.ezmanish.trafficcontrol.core.api;
 
+import java.util.Locale;
+
 /** Supported rate-limiting algorithms. */
 public enum Algorithm {
   TOKEN_BUCKET(1),
@@ -22,7 +24,7 @@ public enum Algorithm {
     if (name == null) {
       throw new IllegalArgumentException("Algorithm name cannot be null");
     }
-    String normalized = name.trim().toUpperCase();
+    String normalized = name.trim().toUpperCase(Locale.ROOT);
     if ("LEAKY_BUCKET".equals(normalized)) {
       return GCRA;
     }

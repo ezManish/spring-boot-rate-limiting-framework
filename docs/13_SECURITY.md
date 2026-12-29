@@ -1,66 +1,34 @@
-# 13 — Security
+# 13 — Security boundaries
 
-## 1. Security Goals
-1. The limiter cannot be trivially bypassed (identity spoofing, header manipulation).
-2. The limiter itself isn't a DoS vector (key explosion, expensive evaluation).
-3. Sensitive endpoints stay protected during outages (FAIL_CLOSED).
-4. Control plane (policy updates) is authenticated and tamper-evident.
-5. No PII leakage via keys, logs or metrics.
+These controls describe the current workspace build. Compare the [upgrade notes](../CHANGELOG.md#100-candidate) with the version deployed in your service.
 
-## 2. Threat Model (STRIDE-lite)
-| Threat | Example | Mitigation |
-|---|---|---|
-| Spoofing identity | Forged `X-Forwarded-For` to dodge IP limit | Trust forwarded headers only from configured proxies; use rightmost-trusted-hop logic |
-| Spoofing user | Unauthenticated user claims another ID | Key USER only from authenticated principal, never raw header |
-| Tampering policy | Attacker publishes policy on Redis pub/sub | Redis AUTH/ACL + TLS; signed/checksummed snapshots [Assumption]; schema validation |
-| Repudiation | No audit of changes | Log every policy version change with actor/source |
-| Info disclosure | PII in Redis keys/metrics | Hash identity; no identity tags |
-| DoS via key cardinality | Attacker rotates IPs/keys to fill Redis | Idle TTL on all keys; memory cap/maxmemory policy; per-IP pre-limit at edge |
-| DoS via expensive path | Large rule sets | Max rules per policy; validated at startup |
-| Elevation | Unauthenticated policy admin API or reload | Admin API disabled by default; authentication + role check required; every change audit-logged (who, when, before, after) |
-| Fail-open abuse | Attacker induces Redis failure to bypass | FAIL_CLOSED on sensitive routes; alert on degraded |
+## 1. Client identity
 
-## 3. Redis Hardening
-- Require AUTH/ACL user limited to needed commands (`EVALSHA`, `EVAL`, `HGET/HSET`, `ZADD/ZREM/ZREMRANGEBYSCORE/ZCARD`, `PUBLISH/SUBSCRIBE`, `GET/SET`, `EXPIRE`, `TIME`).
-- TLS in transit; network isolation; no public exposure.
-- Separate key prefix per environment/app.
+- Resolve USER from the authenticated principal. JWT and tenant claim keys depend on verified claims. Populate `claim.*` and `jwt.*` request attributes only from trusted server-side code.
+- Leave `trafficcontrol.trusted-proxies` empty for direct clients. When using a gateway, list only the networks that actually proxy the service. Strip caller-supplied forwarding headers at the edge. Avoid rewriting the remote address before the limiter runs.
+- Configure tenant headers only when a trusted upstream sets them. An API key header used for rate limiting does not authenticate the caller.
+- Choose `on-missing-key` deliberately. FALLBACK_IP shares a quota behind NAT. ANONYMOUS shares one quota for unidentified callers. SKIP bypasses admission. REJECT returns an identity-required problem.
 
-## 4. Identity & Header Handling
-- Config: `trusted-proxies`, `ip-header`.
-- Normalize IPv6 (/64 grouping option [Assumption]).
-- Fallback chain documented; unauthenticated traffic keyed by IP.
+Each policy resolves one key. A composite identity limits each combination of its parts. Multiple rules under that policy do not create independent per-account and per-IP buckets. For login protection, combine edge IP limits with an appropriate authenticated application policy. Choose fail-closed behavior where admission must stop during a store outage.
 
-## 5. Brute-Force Posture
-`login`-style policies: strict rate per IP **and** per account identifier (two rules, atomic), FAIL_CLOSED, optional exponential back-off [Assumption].
+## 2. Administration
 
-## 6. Data Protection
-Keys: `SHA-256(identity)` truncated; logs show `key_hash`; metrics never carry identity; no request bodies logged.
+Keep the admin API disabled unless operators need live edits. Require authentication and the configured role for the base path, all subpaths and all methods. Startup validation checks representative paths. Verify the effective authorization rules with requests from anonymous, ordinary and privileged users. Protect management endpoints separately.
 
-## 7. Supply Chain
-Maven dependency scanning (OWASP Dependency-Check), pinned versions, SBOM [Assumption], Bucket4j not in runtime dependency graph.
+Use ETags for concurrent writers. Restrict access to audit data, which can contain actors and policy values. Checksums help compare content. They do not authenticate writers or make history tamper-evident. See the [admin API](05_API_SPECIFICATION.md#5-admin-api).
 
-## 8. Security Tests
-| Test | Ref |
-|---|---|
-| Forged XFF from untrusted source ignored | SEC-01 |
-| User key cannot be set via header | SEC-02 |
-| Admin API / reload requires auth and role | SEC-03 |
-| Unsigned/invalid snapshot rejected | SEC-04 |
-| Key cardinality flood stays bounded in Redis memory | SEC-05 |
-| Fail-closed on login during Redis outage | TC-061 |
-| No PII in metrics/logs | TC-083/084 |
+## 3. Redis
 
-## 9. Residual Risks
-Distributed attackers with many IPs; shared NAT false positives; Redis failover counter resets. Documented in final report.
+Isolate Redis on a private network and use authenticated connections. Use TLS with certificate verification and scope ACLs to the deployment's keys, channels and required operations. A namespace separates application data but grants no access control.
 
-## 10. Error-Body Disclosure (added)
-Rejection bodies are generic by default: no policy name, rule id, key, identity or request path (`05 §2.2`). `problem.expose-details` and `problem.include-instance` are opt-in and documented as unsuitable for public APIs. Fixed `detail` strings prevent the limiter from leaking internals or acting as an oracle (`identity-required` is a 429, not 401/403).
+Test the service account against the actual [Lua scripts](../store-redis/src/main/resources/lua/) and [policy synchronization code](../spring-boot-starter/src/main/java/io/github/ezmanish/trafficcontrol/spring/web/policy/update/). Include startup, script loading after cache loss, expiry maintenance, lease renewal and release, and enabled configuration operations. Test Cluster discovery separately. The exact permissions depend on deployed features.
 
-## 11. Admin API Controls (added)
-Disabled by default; startup fails if enabled without a security filter chain; role `TRAFFICCONTROL_ADMIN`; optimistic concurrency via `If-Match`; every change audited (actor, before, after); the admin API is itself rate limited; validation errors reuse the startup validator and contain no secrets.
+## 4. Disclosure and availability
 
-## 12. Supply Chain and CI (added)
-Dependency vulnerability gate (CVSS ≥ 7 fails the build), CodeQL, Dependabot, pinned third-party actions, signed releases and SBOM (`18_CI_CD.md`, `22`).
+Keep problem detail and instance exposure disabled on public endpoints unless needed. Avoid raw identifiers in application logs and metric tags. The starter hashes identity keys. Direct store callers supply their own key material. Treat stable hashes as linkable identifiers.
 
-## 13. Residual Risk: End-of-Life Spring Boot 3.5 (ADR-025)
-The project builds on Spring Boot 3.5.x, which has had no free security fixes since 2026-06-30. Consequences: Spring CVEs found later stay unpatched in this line; the dependency gate uses an expiring suppression policy (`18 §4`); third-party libraries are patched through BOM overrides. The final report states this limitation and the Boot 4 migration path.
+Monitor key cardinality, memory and rejected writes. Eviction can reset quotas before expiry. A network fault, fail-open policy or delayed replication can also change enforcement. See the [runbook](23_OPERATIONS_RUNBOOK.md).
+
+## 5. Verification and reporting
+
+Review [security test cases](09_TEST_CASES.md), [QA findings](29_PROJECT_AUDIT.md), [dependency overrides](../DEPENDENCY_OVERRIDES.md) and [actual CI checks](18_CI_CD.md). Reassess dependency findings against the intended release. Follow the [security reporting policy](../SECURITY.md) for disclosures.

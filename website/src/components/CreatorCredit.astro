@@ -1,0 +1,79 @@
+---
+interface Props {
+  cards?: boolean;
+}
+
+const creators = [
+  {
+    name: 'Manish Kumar',
+    github: 'https://github.com/ezManish',
+    avatar: 'https://avatars.githubusercontent.com/u/193204489?s=160',
+  },
+  {
+    name: 'Ishita Katiyar',
+    github: 'https://github.com/Ishita-Katiyar-06',
+    avatar: 'https://avatars.githubusercontent.com/u/101467106?s=160',
+  },
+];
+---
+
+{Astro.props.cards ? (
+  <div class="creators not-content">
+    {creators.map((creator) => (
+      <article>
+        <img src={creator.avatar} width="80" height="80" alt="" referrerpolicy="no-referrer" />
+        <h2>{creator.name}</h2>
+        <p>Co-creator &amp; Maintainer</p>
+        <a href={creator.github} aria-label={creator.name + ' on GitHub'}>GitHub</a>
+      </article>
+    ))}
+  </div>
+) : (
+  <p class="byline">
+    Created and maintained by <a href={creators[0].github}>{creators[0].name}</a>
+    {' and '}<a href={creators[1].github}>{creators[1].name}</a>
+  </p>
+)}
+
+<style>
+  .byline {
+    margin: 0;
+    text-wrap: balance;
+  }
+
+  .byline a {
+    color: inherit;
+    font-weight: 600;
+    text-underline-offset: 0.2em;
+    white-space: nowrap;
+  }
+
+  .creators {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 1rem;
+  }
+
+  article {
+    padding: 1.5rem 0.75rem;
+    text-align: center;
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 0.75rem;
+  }
+
+  img {
+    margin: 0 auto 0.75rem;
+    border-radius: 50%;
+  }
+
+  h2 {
+    font-size: 1.25rem;
+    color: var(--sl-color-white);
+  }
+
+  article a {
+    display: inline-block;
+    margin-top: 1rem;
+    font-size: 0.9rem;
+  }
+</style>

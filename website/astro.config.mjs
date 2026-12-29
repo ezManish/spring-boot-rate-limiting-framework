@@ -54,6 +54,7 @@ export default defineConfig({
           items: [
             { label: 'HTTP Headers & Problem Details', slug: 'operations/http-contract' },
             { label: 'Redis, Cluster & Resilience', slug: 'operations/redis-and-cluster' },
+            { label: 'Deployment & Recovery', slug: 'operations/deployment' },
             { label: 'Live Admin API & Sync', slug: 'operations/admin-api' },
             { label: 'Observability & Metrics', slug: 'operations/observability' },
             {
@@ -67,7 +68,14 @@ export default defineConfig({
           items: [
             { label: 'Standalone Java Core', slug: 'guides/standalone-java' },
             { label: 'Benchmarks & Verification', slug: 'guides/benchmarks' },
-            { label: 'Release Notes (0.1.0)', slug: 'guides/release-notes' },
+            { label: 'Distributed Test Results', slug: 'guides/verification' },
+            { label: 'Release Notes', slug: 'guides/release-notes' },
+          ],
+        },
+        {
+          label: 'Project',
+          items: [
+            { label: 'Creators & Maintainers', slug: 'project/creators' },
           ],
         },
         {

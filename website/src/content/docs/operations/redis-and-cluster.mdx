@@ -7,7 +7,19 @@ import { Aside } from '@astrojs/starlight/components';
 
 Add `io.github.ezmanish:trafficcontrol-store-redis` and set `trafficcontrol.store=redis` to share limits atomically across instances using Lettuce and Redis Lua scripts (`tc_decide.lua` and `tc_lease_extend.lua`).
 
-## Standalone vs. Redis Cluster Configuration
+## Standalone Redis
+
+```yaml
+trafficcontrol:
+  store: redis
+  redis:
+    url: redis://localhost:6379
+    namespace: checkout-api
+```
+
+## Redis Cluster
+
+Configure reachable seeds, credentials and TLS for your deployment. The following timeouts are examples. Connection and command timeouts both default to two seconds.
 
 ```yaml
 trafficcontrol:
@@ -28,15 +40,15 @@ trafficcontrol:
 ```
 
 <Aside type="note" title="Namespace Isolation">
-`trafficcontrol.redis.namespace` must match `^[a-zA-Z0-9_.-]{1,80}$` with no `{` or `}` characters so multiple deployments sharing a Redis cluster never collide or emit invalid cluster hash tags.
+`trafficcontrol.redis.namespace` must match `^[a-zA-Z0-9_.-]{1,80}$` with no `{` or `}` characters and should be unique per deployment. Replicas sharing quotas must use the same namespace.
 </Aside>
 
 ## Cluster Slot Safety & Topology Failover
 
-- **Single-slot multi-rule Lua execution:** `RedisKeyFormatter` hashes the client identity inside a single `{sha256_prefix}` hashtag (`empty` keys and `{bad}` inputs are normalized cleanly), keeping every rate rule key and concurrency lease key for a decision on one Cluster slot so `CROSSSLOT` never occurs.
-- **Automatic topology refresh & failover:** `ClusterTopologyRefreshOptions` enables adaptive refresh on `MOVED`, `ASK`, and disconnects plus a 30-second periodic refresh.
-- **Automatic `NOSCRIPT` recovery:** If Redis restarts or `SCRIPT FLUSH` executes, `RedisScriptManager` automatically reloads `tc_decide.lua` and `tc_lease_extend.lua` without tripping the circuit breaker.
-- **Redis server time authority:** Lua scripts use Redis `TIME` rather than application host clocks, making multi-pod rate enforcement resilient to clock skew.
+- **Slot selection.** The starter hashes the resolved identity. The store places the same client hash tag in every rate and concurrency key for one admission. Direct store callers should supply a pseudonymous client key.
+- **Automatic topology refresh & failover:** `ClusterTopologyRefreshOptions` enables adaptive refresh on `MOVED`, `ASK`, and disconnects plus periodic discovery. In the 1.0.0 candidate, set `trafficcontrol.redis.topology-refresh-period` to tune discovery (default 30s, minimum 1s). Shorter periods help when packets are silently dropped and increase the number of topology requests per application.
+- **Script recovery.** On `NOSCRIPT`, the client reloads the affected script with `SCRIPT LOAD` and retries `EVALSHA` once.
+- **Decision time.** Lua reads Redis `TIME`. Monitor clocks across primaries and replicas, especially during failover. Relative reset headers also depend on the application clock.
 
 ## Lazy Startup & Circuit Breaker
 
@@ -46,11 +58,15 @@ trafficcontrol:
   - While `OPEN`, `FAIL_OPEN` policies allow immediately (`degraded=true`) without blocking HTTP threads waiting for timeouts; `FAIL_CLOSED` policies immediately deny with `store-unavailable` (`429` or `503`).
   - After `open-duration`, a single request enters `HALF_OPEN` to probe recovery and close the breaker on success.
 
-## Recommended Production Redis Settings
+The default breaker threshold is five consecutive qualifying failures. The default open duration is five seconds. A connection timeout can leave the client uncertain whether Redis applied a decision. Recent decisions can be lost if a replica is promoted before replication catches up.
 
-| Redis Setting | Recommendation | Reason |
-|---|---|---|
-| `maxmemory-policy` | `volatile-lru` | Rate/lease keys carry TTLs; Admin policy keys (`tc:{ns}:policies`) have no TTL and remain protected from eviction |
-| Persistence | Ephemeral (or AOF for Admin policies) | Rate counters expire cleanly; enable AOF/RDB if storing live Admin revisions in Redis |
-| Dedicated instance / ACL | Dedicated Redis user + TLS | Isolates eviction pressure and restricts Redis ACL commands to script execution, keys, hashes, lists, and Pub/Sub |
-| Namespace migrations | Cut over namespace cleanly on rollout | Starting a new `namespace` establishes a clean quota epoch and revision history without key clashes |
+## Redis key layout
+
+| Purpose | Redis key |
+|---|---|
+| Rate state | `<namespace>:tc:{<clientHash>}:<policy>:rule:<ALGORITHM>:<ruleId>` |
+| Permit leases | `<namespace>:tc:{<clientHash>}:<policy>:conc` |
+| Policy revisions | `tc:{<namespace>}:policies` |
+| Policy audit list | `tc:{<namespace>}:policies:audit` |
+
+The configuration hash and audit list share a namespace slot. Policy updates and quota admissions are separate operations. See [deployment and recovery](../deployment/) before changing namespaces or key formats.

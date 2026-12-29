@@ -30,15 +30,17 @@ sum(rate(trafficcontrol_requests_total{outcome="reject"}[1m])) by (policy)
 increase(trafficcontrol_degraded_total{mode="fail_closed"}[5m]) > 0
 
 # Policy snapshot version drift across replicas
-count(count by (value) (trafficcontrol_policy_version)) > 1
+max by (job) (trafficcontrol_policy_version) != min by (job) (trafficcontrol_policy_version)
 
 # Circuit breaker open across pods
 max(trafficcontrol_breaker_state{store="redis"}) >= 2
 ```
 
+Group by labels that identify a single deployment. The example assumes one deployment per job. Check for missing replicas separately. Engine counters exclude requests that bypass evaluation, such as skipped identities. Use HTTP server metrics for total traffic.
+
 ## Actuator Health (`RateLimitHealthIndicator`)
 
-Expose `management.endpoint.health.show-details: always` to inspect `components.trafficControl` at `/actuator/health`:
+For local inspection only, use `management.endpoint.health.show-details: always` to see `components.trafficControl` at `/actuator/health`:
 
 - **Local mode:** Reports `UP` with `store=local`, `policyVersion`, and `policiesCount`.
 - **Redis mode:** Adds `circuitBreaker` (`CLOSED`, `HALF_OPEN`, or `OPEN`):
@@ -47,7 +49,7 @@ Expose `management.endpoint.health.show-details: always` to inspect `components.
 
 ## Structured JSON Decision Logging
 
-Rejections and degraded evaluations log cleanly via `DecisionLoggerListener` with escaped JSON fields and SHA-256 truncated `key_hash`:
+The decision logger emits approvals at DEBUG and rejections or degraded decisions at INFO. The starter passes a truncated SHA-256 identity as `key_hash`. Direct callers supply their own key.
 
 ```json
 {"event":"rate_limit","policy":"login","outcome":"reject","rule":"per-min","key_hash":"8001c27439650c5c","remaining":0,"retry_after_ms":19986,"degraded":false}

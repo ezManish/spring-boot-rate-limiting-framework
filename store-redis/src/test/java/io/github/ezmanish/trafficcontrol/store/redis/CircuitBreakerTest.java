@@ -48,4 +48,20 @@ class CircuitBreakerTest {
     assertThat(breaker.getState()).isEqualTo(CircuitBreaker.State.CLOSED);
     assertThat(breaker.allowRequest()).isTrue();
   }
+
+  @Test
+  void abandonedProbeExpiresAndLateSuccessCannotDecideNextProbe() throws Exception {
+    var breaker = new CircuitBreaker(1, Duration.ofMillis(20));
+    breaker.recordFailure();
+    Thread.sleep(40);
+    long first = breaker.acquire();
+    assertThat(first).isPositive();
+    Thread.sleep(40);
+    long second = breaker.acquire();
+    assertThat(second).isGreaterThan(first);
+    breaker.recordSuccess(first);
+    assertThat(breaker.getState()).isEqualTo(CircuitBreaker.State.HALF_OPEN);
+    breaker.recordSuccess(second);
+    assertThat(breaker.getState()).isEqualTo(CircuitBreaker.State.CLOSED);
+  }
 }

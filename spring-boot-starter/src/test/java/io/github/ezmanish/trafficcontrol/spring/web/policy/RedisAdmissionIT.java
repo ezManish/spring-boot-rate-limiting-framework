@@ -133,6 +133,10 @@ class RedisAdmissionIT {
         scheduler.start();
         org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(5)).until(sub::isSubscribed);
 
+        sub.ensureSubscribed(
+            () -> {
+              throw new AssertionError("A healthy subscription should be reused");
+            });
         var entry =
             new PolicyAuditEntry("e2", 2, Instant.now(), "alice", "CREATE", "orders", null, null);
         assertThat(broadcaster.commit(first, second, entry, "")).isTrue();
@@ -163,6 +167,94 @@ class RedisAdmissionIT {
         var admitted = store.tryConsume("k-" + algorithm, "p", rules, 2, null, null);
         assertThat(admitted.allowed()).isTrue();
       }
+    }
+  }
+
+  @Test
+  void invalidNumbersAreContractErrorsAndBackwardTimeCannotRefill() {
+    try (var connection = client.connect()) {
+      var commands = connection.sync();
+      var scripts = new RedisScriptManager();
+      String key = UUID.randomUUID().toString();
+      String[] keys = {key};
+      org.assertj.core.api.Assertions.assertThatThrownBy(
+              () -> scripts.evalDecide(commands, keys, new String[] {"1", "bad", "0", "1", "evt"}))
+          .hasMessageContaining("TC_ERR_ARGS");
+      org.assertj.core.api.Assertions.assertThatThrownBy(
+              () -> scripts.evalLeaseExtend(commands, keys, new String[] {"evt", "bad"}))
+          .hasMessageContaining("TC_ERR_ARGS");
+      long future = System.currentTimeMillis() + 60000;
+      commands.hset(key, Map.of("ts", Long.toString(future), "t", "10000"));
+      String[] args = {"1", "1", "0", "1", "evt", "1", "5", "10000", "5", "0"};
+      assertThat(scripts.evalDecide(commands, keys, args).getFirst()).isEqualTo(1);
+      assertThat(commands.hget(key, "ts")).isEqualTo(Long.toString(future));
+      assertThat(scripts.evalDecide(commands, keys, args).getFirst()).isZero();
+      commands.del(key);
+    }
+  }
+
+  @Test
+  void rejectsUnsafeGcraToleranceAndPreservesExactLargeSafeState() {
+    try (var connection = client.connect()) {
+      var commands = connection.sync();
+      var scripts = new RedisScriptManager();
+      String key = UUID.randomUUID().toString();
+      String[] keys = {key};
+      String[] args = {"1", "1", "0", "1", "evt", "2", "7", "604799999", "1000003", "0"};
+      org.assertj.core.api.Assertions.assertThatThrownBy(
+              () -> scripts.evalDecide(commands, keys, args))
+          .hasMessageContaining("TC_ERR_ARGS");
+      // A large but safe TAT can be persisted exactly even with 16 decimal digits.
+      long initial = System.currentTimeMillis() * 1000 + 1_000_000_000_000_007L;
+      commands.setex(key, 60, Long.toString(initial));
+      args[8] = "40000";
+      assertThat(scripts.evalDecide(commands, keys, args).getFirst()).isEqualTo(1);
+      assertThat(commands.get(key))
+          .isEqualTo(Long.toString(initial + Math.ceilDiv(604799999000L, 7)));
+      commands.del(key);
+    }
+  }
+
+  @Test
+  void veryLargeCostsAreQuotaDenialsWithoutStoreFailure() {
+    try (var connection = client.connect()) {
+      var store =
+          new RedisRateLimitStore(connection.sync(), null, null, UUID.randomUUID().toString());
+      for (Algorithm algorithm : Algorithm.values()) {
+        var rules = List.of(RateRule.of("r", algorithm, 5, Duration.ofMinutes(1)));
+        assertThat(store.tryConsume("user", "p", rules, 1, null, "one").allowed()).isTrue();
+        assertThat(store.tryConsume("user", "p", rules, Long.MAX_VALUE, null, "two").allowed())
+            .isFalse();
+        assertThat(store.tryConsume("user", "p", rules, 4, null, "three").allowed()).isTrue();
+      }
+    }
+  }
+
+  @Test
+  void weightedSlidingCounterRetryMatchesLocalAtRedisTime() {
+    try (var connection = client.connect()) {
+      var commands = connection.sync();
+      String key = UUID.randomUUID().toString();
+      var scripts = new RedisScriptManager();
+      var rule = RateRule.of("r", Algorithm.SLIDING_WINDOW_COUNTER, 10, Duration.ofMinutes(1));
+      var local =
+          new io.github.ezmanish.trafficcontrol.core.algorithm.SlidingWindowCounterAlgorithm();
+      String[] keys = {key};
+      var first =
+          scripts.evalDecide(
+              commands,
+              keys,
+              new String[] {"1", "1", "0", "10", "evt", "4", "10", "60000", "10", "0"});
+      var second =
+          scripts.evalDecide(
+              commands,
+              keys,
+              new String[] {"1", "1", "0", "5", "evt2", "4", "10", "60000", "10", "0"});
+      var state = local.evaluate(first.get(7), rule, 10, null).newState();
+      var expected = local.evaluate(second.get(7), rule, 5, state);
+      assertThat(second.get(0)).isZero();
+      assertThat(second.get(6)).isEqualTo(expected.retryAfterMs());
+      commands.del(key);
     }
   }
 }

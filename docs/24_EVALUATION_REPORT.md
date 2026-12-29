@@ -1,5 +1,7 @@
 # Evaluation evidence
 
+> Historical benchmark baseline. See the [later verification report](28_VERIFICATION.md) for end-to-end HTTP, multi-host and endurance measurements.
+
 Surefire executes unit suites across `core`, `store-local`, `store-redis`, `metrics`, `spring-boot-starter`, `bench`, and `demo`. Under `-Pintegration`, Failsafe runs live container-backed integration suites (`RedisAdmissionIT`) using Testcontainers (`TC_REDIS_IMAGE`, default `redis:7`) or an external server (`TC_REDIS_URL`). Under `TC_DISPOSABLE_CLUSTER_URL`, `RedisClusterVerification` exercises a live six-node Redis Cluster (routing across 3 primaries, all 5 algorithms, empty/braced keys, multi-rule rollback, concurrency lease `renew`/`release`/TTL expiry, `SCRIPT FLUSH` `NOSCRIPT` reload, two-instance Admin API + Pub/Sub sync, and planned `CLUSTER FAILOVER`).
 
 All raw benchmark outputs and hardware/JVM details are archived under [the benchmark environment log](../bench/results/ENVIRONMENT.md). Note that JMH measures single-thread in-process local engine calls and `RedisLatencyBenchmark` measures synchronous localhost Docker `redis:7` roundtrips without HTTP servlet overhead; production end-to-end latency includes Spring MVC servlet dispatch and network RTT.

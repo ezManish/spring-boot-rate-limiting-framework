@@ -19,6 +19,7 @@ class AlgorithmConformanceTest {
     return Stream.of(
         new TokenBucketAlgorithm(),
         new FixedWindowAlgorithm(),
+        new SlidingWindowLogAlgorithm(),
         new GcraAlgorithm(),
         new SlidingWindowCounterAlgorithm());
   }
@@ -95,5 +96,15 @@ class AlgorithmConformanceTest {
     EvaluationResult nextSmall = algorithm.evaluate(1000L, rule, 1, denied.newState());
     assertThat(nextSmall.allowed()).isTrue();
     assertThat(nextSmall.remaining()).isEqualTo(3L);
+  }
+
+  @ParameterizedTest
+  @MethodSource("algorithms")
+  void oversizedCostAfterPriorAdmissionIsRejected(RateLimitAlgorithm algorithm) {
+    var rule = RateRule.of("r1", algorithm.algorithm(), 5, Duration.ofSeconds(1));
+    var first = algorithm.evaluate(1000, rule, 1, null);
+    var denied = algorithm.evaluate(1000, rule, Long.MAX_VALUE, first.newState());
+    assertThat(denied.allowed()).isFalse();
+    assertThat(algorithm.evaluate(1000, rule, 4, denied.newState()).allowed()).isTrue();
   }
 }

@@ -1,0 +1,38 @@
+#!/bin/sh
+export PATH=/bin:/usr/bin:/usr/local/bin
+mount -t devtmpfs devtmpfs /dev
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+for mod in failover net_failover virtio_net; do insmod /$mod.ko; done
+for p in $(cat /proc/cmdline); do case $p in host=*) id=${p#host=};; mode=*) mode=${p#mode=};; esac; done
+echo tc-$id >/proc/sys/kernel/hostname
+echo "127.0.0.1 localhost tc-$id" >/etc/hosts
+ip link set lo up
+ip addr add 10.44.1.$id/24 dev eth0
+ip link set eth0 up
+ip addr add 10.0.2.15/24 dev eth1
+ip link set eth1 up
+ip addr
+echo READY-$id-$mode
+if [ "$id" -ge 11 ]; then
+ if [ "$mode" = cluster ]; then
+  for port in 7001 7002; do
+   redis-server --port $port --bind 0.0.0.0 --protected-mode no --save "" --cluster-enabled yes --cluster-config-file /nodes-$port.conf --cluster-node-timeout 3000 --cluster-announce-ip 10.44.1.$id --cluster-announce-port $port --cluster-announce-bus-port $((10000+port)) --repl-diskless-sync-delay 0 --maxmemory 16mb &
+  done
+  if [ "$id" = 11 ]; then
+    sleep 5
+    redis-cli --cluster create 10.44.1.11:7001 10.44.1.12:7001 10.44.1.13:7001 10.44.1.11:7002 10.44.1.12:7002 10.44.1.13:7002 --cluster-replicas 1 --cluster-yes
+  fi
+ else
+  redis-server --port 6379 --bind 0.0.0.0 --protected-mode no --save "" --maxmemory 24mb &
+ fi
+else
+ url=redis://10.44.1.11:6379
+ profile=redis
+ if [ "$mode" = cluster ]; then
+  url=redis://10.44.1.11:7001,redis://10.44.1.12:7001,redis://10.44.1.13:7001
+  profile=redis-cluster
+ fi
+ /jre/bin/java -Xmx128m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2 -XX:MaxDirectMemorySize=48m -jar /test.jar --server.port=8080 --spring.profiles.active=$profile --trafficcontrol.redis.url=$url --trafficcontrol.redis.namespace=vmcheck --trafficcontrol.fail-closed-status=503 --trafficcontrol.redis.topology-refresh-period=5s --trafficcontrol.redis.command-timeout=500ms --trafficcontrol.redis.circuit-breaker.failure-threshold=2 --trafficcontrol.redis.circuit-breaker.open-duration=2s --logging.level.io.github.ezmanish.trafficcontrol=WARN
+fi
+while true; do sleep 60; done

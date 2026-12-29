@@ -1,0 +1,62 @@
+---
+title: Distributed Test Results
+description: HTTP load, quota enforcement and network partition results for the 1.0.0 candidate.
+---
+
+The December 2026 tests used Java 21, Spring Boot 3.5.16 and Redis 7. Rates are combined across applications. The HTTP tests preceded the version change. The separate Linux build of 1.0.0 passed 210 Maven tests and 25 standalone consumer tests with locally installed artifacts.
+
+The [Windows Server 2022 verification](https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/runs/52520425506) passed on Temurin 21. Windows PowerShell built the demo and verified health, five approvals, two HTTP 429 responses with Retry-After and problem details, and a successful search. The temporary branch was deleted after verification.
+
+## Single-application endurance on 29 December
+
+One Redis-backed application on a single host enforced all **1,440,000 requests** over two hours at 200 requests/s. Every minute recorded 12,000 successful responses with the expected remaining quota. There were no skips or errors. All 120 separate quota probes returned five approvals followed by HTTP 429.
+
+The median of the 120 one-minute p99 latencies was 1.439 ms. The worst minute had a p99 of 3.154 ms. JVM resident memory started at 299.6 MiB, peaked at 346.5 MiB and ended at 320.9 MiB.
+
+## Shared Redis endurance on 29 December
+
+Three applications shared one Redis instance. The driver scheduled 3,000 requests/s **in total** for 24 five-minute intervals. Each interval began with a separate shared quota check. Counts exclude the one-minute warm-up.
+
+| Environment | Intervals completed | HTTP 200 with quota headers | Failed | Skipped | Quota checks |
+|---|---:|---:|---:|---:|---:|
+| Single host, passed | 24/24 | 21,600,000 | 0 | 0 | 24/24 |
+| Azure Central India, stopped early | 15/24 | 13,487,611 | 10,786 | 1,603 | 15/15 attempted |
+
+On the single host, the median interval p99 was 1.7 ms and the worst was 1.8 ms. The warm-up skipped 653 arrivals. All measured requests received HTTP 200 with the expected limit header.
+
+**The Azure run failed its safety check.** Each of three `Standard_B2s_v2` VMs ran an application. One also hosted Redis and the driver. After 70 clean minutes, interval 15 recorded 10,786 failures out of 900,000 scheduled arrivals (1.20%, above the 1% cutoff). The 1,603 skipped arrivals were counted separately. Neither run recorded missing limit headers or unexpected quota denials during uniform traffic.
+
+From 12:03 to 12:08 PM IST, one VM (`tc-two`) showed a CPU increase from about 20% to 63% and wrote 131 MB in one minute. The driver grouped transport errors, body read errors and unexpected HTTP statuses together without recording the affected host. The VM metrics alone cannot establish the cause. The successful single-host run leaves distributed endurance at 3,000/s unverified.
+
+## Single-host capacity on 29 December
+
+Each configuration completed five five-minute trials at 10,000 requests/s. All 60 million arrivals returned HTTP 200 with quota headers. A separate sweep measured one five-minute run at 20,000/s per configuration. The spike lasted one minute at 30,000/s.
+
+| Store and applications | Median trial p99 at 10,000/s | Skipped at 20,000/s | Skipped at 30,000/s |
+|---|---:|---:|---:|
+| Local, one | 0.9 ms | 0 | 0 |
+| Redis, one | 1.7 ms | 0 | 30,342 |
+| Redis, three | 1.4 ms | 0 | 4,534 |
+| Redis, five | 2.2 ms | 39,074 | 399,782 |
+
+The local spike returned 1,438,470 allows and 361,530 HTTP 429 responses. Its p99 was 51.7 ms. The driver skips arrivals more than 250 ms late. These requests never reached the application. Latency includes time from scheduled arrival through response processing. Cold starts, controls and spikes are excluded from the sustained trial totals.
+
+The driver and services shared hardware. These results describe the tested workloads and do not establish a production throughput ceiling.
+
+## Two application hosts on 28 December
+
+Three Azure `Standard_B2s_v2` VMs ran in separate fault domains in Central India. Two served requests. The third hosted authenticated standalone Redis and the load driver. The driver alternated between applications over the private network.
+
+| Stage | Result |
+|---|---|
+| First minute | 59,996 responses and four skipped arrivals |
+| Two hours at 1,000 requests/s | 7,200,000 successful decisions, no skips, failures or missing limit headers |
+| Five-minute intervals | Median p99 of 2.1 ms, worst p99 of 2.4 ms |
+| Hot identities for one minute | 26,410 allows and 33,590 denials |
+| One minute at 3,000 requests/s | 179,440 allows and 560 denials, no skips |
+
+All 27 quota probes observed five allows followed by HTTP 429. Blocking one application's Redis traffic in either direction or both produced HTTP 200 without a quota header under fail-open and HTTP 503 under fail-closed. The peer continued enforcing quotas. After each repair the isolated application again rejected the exhausted identity.
+
+See the separate [Redis Cluster lab](https://github.com/ezManish/spring-boot-rate-limiting-framework/blob/main/docs/26_SCALE_VERIFICATION.md) for failover coverage.
+
+Read the [verification report and raw results](https://github.com/ezManish/spring-boot-rate-limiting-framework/blob/main/docs/28_VERIFICATION.md) or [reproduce the workloads](https://github.com/ezManish/spring-boot-rate-limiting-framework/blob/main/bench/verification/README.md). For individual store operations see [microbenchmarks](../benchmarks/).

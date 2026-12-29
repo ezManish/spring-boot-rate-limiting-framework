@@ -1,5 +1,7 @@
 # 16 — Decision Log (ADR Register)
 
+> The table records design decisions and proposals. The implementation notes below and the linked guides describe subsequent changes.
+
 "Owner decision" = made by the project owner. "Adjusted" = owner's choice kept, with a refinement. "Recommended" = proposed by the assistant, accepted unless changed.
 
 | ID | Decision | Source | Rationale | Alternatives | Consequence |
@@ -49,9 +51,12 @@ Date: • Status: • Deciders:
 Context / Decision / Alternatives / Consequences
 ```
 
-## Open Questions (after review)
-Resolved by ADR-025..036: Lua contract, algorithm semantics, key-resolution failure, config validation, admin API contract, lease/release semantics, local store limits, CI/CD, dependency policy.
-Still open (can wait): 1. Exact Spring Boot 3.5.x patch (latest on Maven Central in week 1) and the Boot 4 migration plan after submission. 2. Maven Central vs GitHub Packages (Central recommended at v1.0). 3. Adaptive tuning after E8. 4. Dashboard polish. 5. jqwik (flagged assumption). 6. Extended deployment documentation.
+## Implementation status
+
+- The parent POM selects Spring Boot 3.5.16. The [release workflow](18_CI_CD.md) publishes to Maven Central. Review dependency overrides before each release.
+- ADR-028 and ADR-029 describe the original lease and cache proposals. MVC currently calls release at completion, relies on TTL after failure and renews long-lived permits. The store tracks leases separately from rate state. See the [data model](07_DATA_MODEL.md).
+- The [CI guide](18_CI_CD.md) separates enforced checks from proposed gates in ADR-032. Check the [operations runbook](23_OPERATIONS_RUNBOOK.md) before assuming key compatibility under ADR-033.
+- Adaptive tuning, the Boot 4 migration and further evaluation remain separate work items.
 
 ## Audit remediation decisions
 

@@ -3,7 +3,8 @@
   --sl-color-accent-low: #e4f6d8;
   --sl-color-accent: #3d7f1c;
   --sl-color-accent-high: #1e460c;
-  --sl-font: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Prefer text fonts before Linux aliases that can render digits as emoji. */
+  --sl-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Adwaita Sans", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif;
   --sl-font-mono: ui-monospace, "JetBrains Mono", "Fira Code", Menlo, Monaco, Consolas, monospace;
 }
 

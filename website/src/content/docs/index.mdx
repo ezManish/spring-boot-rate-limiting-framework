@@ -16,6 +16,8 @@ import { docHref } from '../../utils/links';
 
 ## Quick Setup
 
+The quickstart uses published version `0.1.0`. See the [release notes](guides/release-notes/) for the 1.0.0 candidate and migration steps.
+
 <div class="tc-levelup not-content">
   <div class="tc-levelup-code">
     <Tabs syncKey="landing-example">
@@ -27,12 +29,12 @@ import { docHref } from '../../utils/links';
 
           @GetMapping("/orders")
           @RateLimit(
-              requests = 50,
+              requests = 5,
               window = "1m",
-              key = RateLimitKey.USER,
-              algorithm = Algorithm.GCRA)
-          public OrderPage orders() {
-            return service.recent();
+              key = RateLimitKey.IP,
+              algorithm = Algorithm.TOKEN_BUCKET)
+          public String orders() {
+            return "ok";
           }
         }
         ```
@@ -108,7 +110,7 @@ import { docHref } from '../../utils/links';
         HTTP/1.1 429 Too Many Requests
         Content-Type: application/problem+json;charset=UTF-8
         X-RateLimit-Remaining: 0
-        RateLimit-Reset: 12
+        RateLimit-Reset: 60
         Retry-After: 12
         Cache-Control: no-store
 
@@ -127,10 +129,10 @@ import { docHref } from '../../utils/links';
   <div class="tc-levelup-copy">
     <h3>Local in development, Redis in production</h3>
     <p>
-      Add the BOM and Spring Boot starter to run rate limiting in memory via Caffeine and striped locks with zero external services. When deploying across multiple replicas, set <code>trafficcontrol.store=redis</code> without changing controller annotations or policies.
+      Start with the BOM and starter for in-memory limits. To share quotas across replicas, add the Redis store module, set <code>trafficcontrol.store=redis</code> and configure the same Redis URL and deployment namespace on each replica.
     </p>
     <p>
-      Client keys are SHA-256 hashed before reaching Redis or logs, configuration typos fail startup via <code>V-024</code> diagnostics, and denied requests emit standard IETF/legacy headers with RFC 9457 JSON errors.
+      The example allows five rapid requests from one IP. The sixth returns HTTP 429. After about 12 seconds one token is available again. Full refill takes about a minute.
     </p>
     <a href={docHref('getting-started/quickstart/')} class="tc-text-link">
       Open the 5-Minute Quickstart &rarr;
@@ -161,6 +163,16 @@ import { docHref } from '../../utils/links';
     title="Benchmarks & Verification"
     description="Measured JMH throughput, live redis:7 Lua roundtrips, and Cluster tests."
     href={docHref('guides/benchmarks/')}
+  />
+  <LinkCard
+    title="Deployment & Recovery"
+    description="Plan a Redis migration, monitor policy revisions and investigate outages."
+    href={docHref('operations/deployment/')}
+  />
+  <LinkCard
+    title="Distributed Test Results"
+    description="Compare single-host and Azure endurance, partition recovery and capacity results."
+    href={docHref('guides/verification/')}
   />
 </CardGrid>
 </div>

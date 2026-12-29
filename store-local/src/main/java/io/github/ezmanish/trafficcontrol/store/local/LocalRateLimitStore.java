@@ -3,8 +3,6 @@ package io.github.ezmanish.trafficcontrol.store.local;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.Expiry;
-import com.github.benmanes.caffeine.cache.RemovalCause;
-import com.github.benmanes.caffeine.cache.Scheduler;
 import io.github.ezmanish.trafficcontrol.core.algorithm.AlgorithmState;
 import io.github.ezmanish.trafficcontrol.core.algorithm.EvaluationResult;
 import io.github.ezmanish.trafficcontrol.core.algorithm.RateLimitAlgorithm;
@@ -21,7 +19,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -35,8 +32,7 @@ public class LocalRateLimitStore implements RateLimitStore {
   private final ReentrantLock[] locks = new ReentrantLock[STRIPE_COUNT];
 
   private final Cache<String, StateEntry> stateCache;
-  private final Cache<String, Map<String, Long>> concurrencyPermits;
-  private final Semaphore leaseKeys;
+  private final LeaseRegistry leases;
   private final long idleTtlMs;
 
   private record StateEntry(AlgorithmState state, long ttlNanos) {}
@@ -72,38 +68,7 @@ public class LocalRateLimitStore implements RateLimitStore {
                   }
                 })
             .build();
-    this.leaseKeys =
-        new Semaphore((int) Math.min(Integer.MAX_VALUE, maxKeys > 0 ? maxKeys : 100000));
-    this.concurrencyPermits =
-        Caffeine.newBuilder()
-            .ticker(() -> TimeUnit.MILLISECONDS.toNanos(this.clock.nowMillis()))
-            .expireAfter(
-                new Expiry<String, Map<String, Long>>() {
-                  public long expireAfterCreate(String key, Map<String, Long> leases, long time) {
-                    return TimeUnit.MILLISECONDS.toNanos(
-                        Math.max(
-                            1,
-                            Collections.max(leases.values())
-                                - LocalRateLimitStore.this.clock.nowMillis()));
-                  }
-
-                  public long expireAfterUpdate(
-                      String key, Map<String, Long> leases, long time, long duration) {
-                    return expireAfterCreate(key, leases, time);
-                  }
-
-                  public long expireAfterRead(
-                      String key, Map<String, Long> leases, long time, long duration) {
-                    return duration;
-                  }
-                })
-            .executor(Runnable::run)
-            .removalListener(
-                (key, value, cause) -> {
-                  if (cause != RemovalCause.REPLACED) leaseKeys.release();
-                })
-            .scheduler(Scheduler.systemScheduler())
-            .build();
+    this.leases = new LeaseRegistry(maxKeys > 0 ? maxKeys : 100_000);
     this.algorithmRegistry = registry != null ? registry : new RateLimitAlgorithmRegistry();
   }
 
@@ -123,6 +88,7 @@ public class LocalRateLimitStore implements RateLimitStore {
       long cost,
       ConcurrencyRule concurrency,
       String eventId) {
+    if (cost <= 0) throw new IllegalArgumentException("Cost must be positive");
 
     Objects.requireNonNull(clientKey, "Client key cannot be null");
     Objects.requireNonNull(policyName, "Policy name cannot be null");
@@ -145,9 +111,8 @@ public class LocalRateLimitStore implements RateLimitStore {
       String concKey = null;
       Map<String, Long> active = null;
       if (hasConc) {
-        concKey = clientKey + ":" + policyName + ":conc";
-        active = concurrencyPermits.getIfPresent(concKey);
-        if (active != null) active.values().removeIf(expiry -> expiry <= nowMs);
+        concKey = identity(clientKey, policyName);
+        active = leases.active(concKey, nowMs);
       }
 
       // 2. Evaluate all rate rules tentatively
@@ -156,7 +121,7 @@ public class LocalRateLimitStore implements RateLimitStore {
 
       boolean allAllowed = true;
       for (RateRule rule : rules) {
-        String stateKey = clientKey + ":" + policyName + ":" + rule.id();
+        String stateKey = ruleKey(clientKey, policyName, rule);
         stateKeys.add(stateKey);
 
         StateEntry entry = stateCache.getIfPresent(stateKey);
@@ -172,30 +137,20 @@ public class LocalRateLimitStore implements RateLimitStore {
 
       // 3. Commit only if all rules passed
       if (allAllowed) {
-        if (hasConc && active != null && active.size() >= concurrency.max()) {
+        if (hasConc && active.size() >= concurrency.max()) {
           long earliest = Collections.min(active.values());
           return new StoreResult(
               false, 0, 2, 0, concurrency.max(), earliest, earliest - nowMs, null);
         }
-        if (hasConc && active == null) {
-          if (!leaseKeys.tryAcquire()) {
-            concurrencyPermits.cleanUp();
-            if (!leaseKeys.tryAcquire())
-              throw new IllegalStateException("Local concurrency identity capacity reached");
-          }
-          active = new HashMap<>();
-        }
-        // Commit states to cache
-        for (int i = 0; i < rules.size(); i++) {
-          persistRuleState(stateKeys.get(i), rules.get(i), results.get(i), nowMs);
-        }
-
-        // Acquire concurrency permit
         String permitId = null;
         if (hasConc) {
           permitId = eventId != null ? eventId : java.util.UUID.randomUUID().toString();
           active.put(permitId, nowMs + concurrency.leaseTtl().toMillis());
-          concurrencyPermits.put(concKey, active);
+          leases.save(concKey, active, nowMs);
+        }
+        // Commit states to cache
+        for (int i = 0; i < rules.size(); i++) {
+          persistRuleState(stateKeys.get(i), rules.get(i), results.get(i), nowMs);
         }
 
         // Identify binding rule on allow: lowest remaining / limit ratio (earliest on tie)
@@ -262,15 +217,13 @@ public class LocalRateLimitStore implements RateLimitStore {
     if (clientKey == null || policyName == null || permitId == null) {
       return;
     }
-    String concKey = clientKey + ":" + policyName + ":conc";
+    String concKey = identity(clientKey, policyName);
     var lock = lockFor(clientKey, policyName);
     lock.lock();
     try {
-      var permits = concurrencyPermits.getIfPresent(concKey);
-      if (permits != null) {
-        permits.remove(permitId);
-        if (permits.isEmpty()) concurrencyPermits.invalidate(concKey);
-      }
+      long now = clock.nowMillis();
+      var permits = leases.active(concKey, now);
+      if (permits.remove(permitId) != null) leases.save(concKey, permits, now);
     } finally {
       lock.unlock();
     }
@@ -281,11 +234,12 @@ public class LocalRateLimitStore implements RateLimitStore {
     var lock = lockFor(clientKey, policyName);
     lock.lock();
     try {
-      var active = concurrencyPermits.getIfPresent(clientKey + ":" + policyName + ":conc");
+      String key = identity(clientKey, policyName);
       long now = clock.nowMillis();
-      if (active == null || active.getOrDefault(permitId, Long.MIN_VALUE) <= now) return false;
+      var active = leases.active(key, now);
+      if (ttlMillis <= 0 || active.getOrDefault(permitId, Long.MIN_VALUE) <= now) return false;
       active.put(permitId, now + ttlMillis);
-      concurrencyPermits.put(clientKey + ":" + policyName + ":conc", active);
+      leases.save(key, active, now);
       return true;
     } finally {
       lock.unlock();
@@ -298,12 +252,12 @@ public class LocalRateLimitStore implements RateLimitStore {
 
   public void clear() {
     stateCache.invalidateAll();
-    concurrencyPermits.invalidateAll();
+    leases.clear();
   }
 
   private StoreResult evaluateSingleRule(
       String clientKey, String policyName, RateRule rule, long cost, long nowMs) {
-    String stateKey = clientKey + ":" + policyName + ":" + rule.id();
+    String stateKey = ruleKey(clientKey, policyName, rule);
     StateEntry entry = stateCache.getIfPresent(stateKey);
     AlgorithmState currentState = entry == null ? null : entry.state();
     EvaluationResult eval =
@@ -326,9 +280,68 @@ public class LocalRateLimitStore implements RateLimitStore {
     }
   }
 
+  // Client keys and standalone policy names may themselves contain separators.
+  private static String ruleKey(String clientKey, String policyName, RateRule rule) {
+    // Build the length-prefixed key in one concatenation, without a temporary identity string.
+    return clientKey.length()
+        + ":"
+        + clientKey
+        + policyName.length()
+        + ":"
+        + policyName
+        + ":"
+        + rule.algorithm()
+        + ":"
+        + rule.id();
+  }
+
+  private static String identity(String clientKey, String policyName) {
+    return clientKey.length() + ":" + clientKey + policyName.length() + ":" + policyName;
+  }
+
   private ReentrantLock lockFor(String clientKey, String policyName) {
     int hash = 31 * clientKey.hashCode() + policyName.hashCode();
     int stripe = (hash & 0x7FFFFFFF) % STRIPE_COUNT;
     return locks[stripe];
+  }
+
+  // Stripe locks serialize changes per identity. Keep one ordered deadline per identity
+  // so capacity is reclaimed at the exact lease deadline, independent of cache maintenance.
+  private static final class LeaseRegistry {
+    private record Deadline(long expires, String key) {}
+
+    private final long capacity;
+    private final Map<String, Map<String, Long>> byKey = new HashMap<>();
+    private final java.util.TreeSet<Deadline> deadlines =
+        new java.util.TreeSet<>(
+            java.util.Comparator.comparingLong(Deadline::expires).thenComparing(Deadline::key));
+
+    LeaseRegistry(long capacity) {
+      this.capacity = capacity;
+    }
+
+    synchronized Map<String, Long> active(String key, long now) {
+      var result = new HashMap<>(byKey.getOrDefault(key, Map.of()));
+      result.values().removeIf(expiry -> expiry <= now);
+      return result;
+    }
+
+    synchronized void save(String key, Map<String, Long> permits, long now) {
+      while (!deadlines.isEmpty() && deadlines.first().expires() <= now) {
+        byKey.remove(deadlines.pollFirst().key());
+      }
+      var previous = byKey.remove(key);
+      if (previous != null) deadlines.remove(new Deadline(Collections.max(previous.values()), key));
+      if (permits.isEmpty()) return;
+      if (byKey.size() >= capacity)
+        throw new IllegalStateException("Local concurrency identity capacity reached");
+      byKey.put(key, permits);
+      deadlines.add(new Deadline(Collections.max(permits.values()), key));
+    }
+
+    synchronized void clear() {
+      deadlines.clear();
+      byKey.clear();
+    }
   }
 }

@@ -41,7 +41,7 @@ public class TokenBucketAlgorithm implements RateLimitAlgorithm {
     long maxElapsed = ceilDiv(cap, r);
     long elapsed = Math.min(Math.max(0L, nowMs - ts), maxElapsed);
     t = Math.min(cap, t + elapsed * r);
-    ts = nowMs;
+    ts = Math.max(ts, nowMs);
 
     long need = cost * w;
     boolean allowed = t >= need;
@@ -49,13 +49,13 @@ public class TokenBucketAlgorithm implements RateLimitAlgorithm {
     if (allowed) {
       long newTokens = t - need;
       long remaining = newTokens / w;
-      long resetAtMs = nowMs + ceilDiv(cap - newTokens, r);
+      long resetAtMs = ts + ceilDiv(cap - newTokens, r);
       TokenBucketState newState = new TokenBucketState(newTokens, ts);
       return new EvaluationResult(true, remaining, b, resetAtMs, 0L, newState);
     } else {
       long remaining = t / w;
-      long resetAtMs = nowMs + ceilDiv(cap - t, r);
-      long retryAfterMs = ceilDiv(need - t, r);
+      long resetAtMs = ts + ceilDiv(cap - t, r);
+      long retryAfterMs = ts - nowMs + ceilDiv(need - t, r);
       return new EvaluationResult(false, remaining, b, resetAtMs, retryAfterMs, currentState);
     }
   }

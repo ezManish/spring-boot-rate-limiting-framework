@@ -7,6 +7,8 @@ import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
 TrafficControl supports three ways to attach policies to Spring MVC endpoints: inline method/class annotations, named YAML policies referenced by `@RateLimitPolicy`, and annotation-free URL Ant pattern rules.
 
+All rules in a policy use the same resolved identity. Choose a [missing-key strategy](../identity-and-plans/) explicitly when anonymous requests need different treatment.
+
 ## Matching Precedence
 
 When multiple sources match an HTTP request, TrafficControl resolves the policy in strict precedence order (highest to lowest):

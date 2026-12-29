@@ -1,15 +1,39 @@
-# API Traffic Control Framework — Documentation Set
-Start here for application integration and operations:
-- **[Documentation Website (Astro Starlight)](https://ezmanish.github.io/spring-boot-rate-limiting-framework/)** — Searchable GitHub Pages reference site (`website/`, local preview via `npm --prefix website run dev`)
-- **[5-Minute Quickstart](QUICKSTART.md)** — Maven/Gradle setup, annotations, local & Redis config, `curl`, and tests
-- **[Complete User & Operator Guide](USER_GUIDE.md)** — Full configuration schema, algorithms, SpEL/keys, leases, adaptive controller, Admin API, metrics, standalone Core API, and `V-001`..`V-030`
-- **[Operations & Deployment Runbook](23_OPERATIONS_RUNBOOK.md)** — Redis sizing, rollouts, alerts, and troubleshooting
-- **[Evaluation & Benchmark Report](24_EVALUATION_REPORT.md)** — Verified JMH + live `redis:7` latency benchmarks
+# TrafficControl documentation
 
-Architectural specifications & owner decisions (generated from project charter/PRD and aligned with `16_DECISION_LOG.md`; historical items marked **[Assumption]** are preserved for context):
+Start with the [quickstart](QUICKSTART.md) or browse the [searchable documentation site](https://ezmanish.github.io/spring-boot-rate-limiting-framework/). The [changelog](../CHANGELOG.md) lists migration steps for the 1.0.0 candidate.
 
-00 Charter • 01 PRD • 02 TRD • 03 Architecture • 04 User Stories • 05 API Spec • 06 Policy Spec • 07 Data Model • 08 Test Plan • 09 Test Cases • 10 Benchmark Plan • 11 Observability • 12 Resilience • 13 Security • 14 Implementation Plan • 15 Acceptance Criteria • 16 Decision Log • 17 AI Rules
+## Use and operate TrafficControl
 
-Added specifications & reports: 18 CI/CD • 19 Algorithm Specification • 20 Redis Lua Contract • 21 Adaptive Specification • 22 Repository & Dependency Policy • 23 Operations Runbook • 24 Evaluation Report
+| Task | Guide |
+|---|---|
+| Configure policies, keys, algorithms, leases and metrics | [User and operator guide](USER_GUIDE.md) |
+| Run an example built with the workspace modules | [Demo](../demo/) and [Windows PowerShell showcase](../demo/run-showcase.ps1) |
+| Verify a release from a separate Spring Boot project | [Consumer integration tests](../integration-tests/consumer/README.md) |
+| Deploy, monitor and troubleshoot | [Operations runbook](23_OPERATIONS_RUNBOOK.md) |
+| Build or contribute | [Contributing](../CONTRIBUTING.md), [CI and releases](18_CI_CD.md), [dependency policy](22_REPOSITORY_AND_DEPENDENCY_POLICY.md) |
 
-Implementation history and verification records are in [PROJECT_HISTORY](PROJECT_HISTORY.md).
+## Test results
+
+The [project audit](29_PROJECT_AUDIT.md) maps findings to fixes and preserves the original assessment.
+
+Start with the [1.0.0 verification report](28_VERIFICATION.md) for the 29 December capacity sweep, shared Redis endurance results and earlier partition tests. The [verification guide](../bench/verification/README.md) explains the drivers, checks and [raw results](../bench/verification/results/).
+
+Earlier measurements used different builds or workloads. Keep their test counts and throughput figures separate.
+
+- [Local test notes](27_LOCAL_TEST_NOTES.md) cover clock corrections, JVM compatibility and resource pressure.
+- [Partition, endurance and capacity tests](26_SCALE_VERIFICATION.md) cover Linux guests, cluster recovery and sustained traffic.
+- [Redis verification and framework audit](25_QA_RETEST.md) cover TLS, failover and regression cases.
+- [Benchmark report](24_EVALUATION_REPORT.md) covers JMH and Redis latency.
+
+## Design and historical records
+
+The original specifications include proposed features and targets. Check the user guide and the implementation before relying on a proposed capability.
+
+| Area | Documents |
+|---|---|
+| Scope | [Charter](00_PROJECT_CHARTER.md), [product requirements](01_PRD.md), [technical requirements](02_TRD.md), [user stories](04_USER_STORIES.md) |
+| Design | [Architecture](03_ARCHITECTURE.md), [API](05_API_SPECIFICATION.md), [policies](06_POLICY_SPECIFICATION.md), [data model](07_DATA_MODEL.md) |
+| Enforcement | [Algorithms](19_ALGORITHM_SPECIFICATION.md), [Redis Lua contract](20_REDIS_LUA_CONTRACT.md), [adaptive control](21_ADAPTIVE_SPECIFICATION.md) |
+| Operations | [Observability](11_OBSERVABILITY.md), [resilience](12_RESILIENCE.md), [security](13_SECURITY.md) |
+| Verification plans | [Test plan](08_TEST_PLAN.md), [test cases](09_TEST_CASES.md), [benchmark plan](10_BENCHMARK_PLAN.md), [acceptance criteria](15_ACCEPTANCE_CRITERIA.md) |
+| Project records | [Implementation plan](14_IMPLEMENTATION_PLAN.md), [decisions](16_DECISION_LOG.md), [AI rules](17_AI_RULES.md), [project history](PROJECT_HISTORY.md) |

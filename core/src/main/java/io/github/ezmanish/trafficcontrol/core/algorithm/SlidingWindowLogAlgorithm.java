@@ -36,7 +36,7 @@ public class SlidingWindowLogAlgorithm implements RateLimitAlgorithm {
     long newestScore =
         activeTimestamps.isEmpty() ? nowMs : activeTimestamps.get(activeTimestamps.size() - 1);
 
-    if (count + cost <= r) {
+    if (cost <= r - count) {
       for (int i = 0; i < cost; i++) {
         activeTimestamps.add(nowMs);
       }
@@ -46,7 +46,7 @@ public class SlidingWindowLogAlgorithm implements RateLimitAlgorithm {
       return new EvaluationResult(true, remaining, r, resetAtMs, 0L, newState);
     } else {
       long remaining = Math.max(0L, r - count);
-      int k = (int) (count + cost - r); // k-th item (1-based)
+      int k = cost > r ? 0 : (int) (count + cost - r); // k-th item (1-based)
       long retryAfterMs = w;
       if (k >= 1 && k <= activeTimestamps.size()) {
         long kScore = activeTimestamps.get(k - 1);

@@ -338,4 +338,21 @@ class SecurityVerificationTest {
       interceptor.close();
     }
   }
+
+  @Test
+  void concurrentHashesKeepExistingRedisIdentities() throws Exception {
+    try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+      var hashes =
+          java.util.stream.IntStream.range(0, 512)
+              .mapToObj(i -> pool.submit(() -> KeyHashUtil.hash("client-λ-" + i)))
+              .toList();
+      for (int i = 0; i < hashes.size(); i++) {
+        byte[] expected =
+            java.security.MessageDigest.getInstance("SHA-256")
+                .digest(("client-λ-" + i).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertThat(hashes.get(i).get())
+            .isEqualTo(java.util.HexFormat.of().formatHex(expected, 0, 8));
+      }
+    }
+  }
 }

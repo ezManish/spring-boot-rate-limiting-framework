@@ -8,6 +8,11 @@ local key = KEYS[1]
 local event_id = ARGV[1]
 local lease_ttl_ms = tonumber(ARGV[2])
 
+if not key or not event_id or event_id == '' or not lease_ttl_ms
+    or lease_ttl_ms < 1 or lease_ttl_ms > 4e15 or lease_ttl_ms ~= math.floor(lease_ttl_ms) then
+    return redis.error_reply("TC_ERR_ARGS invalid lease arguments")
+end
+
 local time_res = redis.call('TIME')
 local now_ms = math.floor((tonumber(time_res[1]) * 1000000 + tonumber(time_res[2])) / 1000)
 

@@ -1,6 +1,6 @@
 ---
 title: Overview
-description: Architectural overview, request lifecycle, storage modes, and 0.1.0 scope of TrafficControl.
+description: Architectural overview, request lifecycle, storage modes, and 1.0.0 scope of TrafficControl.
 ---
 
 import { Aside, CardGrid, LinkCard } from '@astrojs/starlight/components';
@@ -8,9 +8,13 @@ import { docHref } from '../../../utils/links';
 
 **TrafficControl** is a modular, production-focused rate-limiting and concurrency-control library for **Java 21+** and **Spring Boot 3.5.x (Servlet MVC)**. It brings rate quotas, in-flight concurrency leases, identity extraction, plan overrides, AIMD adaptive shedding, and live policy management together inside a single consistent policy engine.
 
+[Manish Kumar and Ishita Katiyar](../../project/creators/) created and maintain TrafficControl.
+
+The [quickstart](../quickstart/) uses published version `0.1.0`. The reference and operations pages also cover the repository build. Check the [upgrade notes](../../guides/release-notes/#100-candidate) before using newer settings.
+
 ## Design Goals
 
-1. **Zero infrastructure required to start, one config change to distribute:** Develop locally in-process (`local` mode) with Caffeine + striped locks, then switch to `store: redis` (Standalone or Cluster) via `application.yml` without touching controller code.
+1. **Choose a store:** Start locally with Caffeine. Add the Redis module, URL and namespace for shared limits without changing controller code.
 2. **All-or-nothing multi-rule atomicity:** Evaluate multiple time horizons (for example, `3 req/s` burst protection *and* `50 req/m` sustained quota) alongside an optional in-flight concurrency cap in a single atomic decision step.
 3. **Framework-free core engine:** `trafficcontrol-core` contains zero Spring, Servlet, Redis, or Micrometer dependencies, making the same algorithms reusable in pure-Java daemons, workers, or gRPC interceptors.
 4. **Fail loudly on typos, degrade safely at runtime:** Startup validation (`PolicyConfigValidator` + `TrafficControlFailureAnalyzer`) rejects unknown properties and dangerous misconfigurations (`V-001`–`V-030`) with exact diagnostics, while lazy Redis proxies and a circuit breaker protect runtime availability.
@@ -34,15 +38,15 @@ Every incoming Spring MVC request passes through `RateLimitInterceptor`:
 | **Redis Standalone (`redis`)** | `store: redis` + `redis.url` + `redis.namespace` | Atomic `EVALSHA` Lua (`tc_decide.lua` / `tc_lease_extend.lua`), automatic `NOSCRIPT` reload & `CircuitBreaker` | Multi-instance microservices sharing a single Redis primary |
 | **Redis Cluster (`redis`)** | `cluster: true` + comma-separated seeds | `{hashTag}` slot pinning per client key + periodic/reactive `ClusterTopologyRefreshOptions` | Horizontally sharded Redis deployments with automatic primary failover |
 
-## Known `0.1.0` Scope & Limitations
+## 1.0.0 scope and limitations
 
-<Aside type="caution" title="Release Scope (v0.1.0)">
+<Aside type="caution" title="Candidate scope (1.0.0)">
 Review these documented boundaries before adopting TrafficControl in specialized topologies:
 </Aside>
 
-- **Spring MVC Servlet only:** Spring WebFlux / reactive `WebFilter` support is planned post-`0.1.0`.
+- **Spring MVC Servlet only:** The starter does not provide a reactive WebFlux filter.
 - **Redis topologies:** Supports Standalone Redis (`6.2`, `7`, `8`) and Redis Cluster (`cluster: true`). Redis Sentinel URIs are not yet supported.
-- **Built-in adaptive telemetry scope:** Auto-configured `HttpAdaptiveTelemetry` aggregates one shared latency/`5xx` window across matched Servlet requests. Services enabling `adaptive.enabled: true` on *multiple* policies simultaneously should supply a policy-aware `AdaptiveSignalProvider` bean.
+- **Built-in adaptive telemetry scope:** The default `HttpAdaptiveTelemetry` aggregates one shared latency/`5xx` window across matched Servlet requests. Services enabling `adaptive.enabled: true` on *multiple* policies simultaneously should supply a policy-aware `AdaptiveSignalProvider` bean.
 - **Runtime Admin scope:** The REST Admin API manages named `trafficcontrol.policies` (`PUT`/`DELETE`/`rollback`/`audit`) dynamically; adding or changing URL Ant `trafficcontrol.rules[]` still requires a configuration update and restart.
 - **Spring baseline:** Built against Spring Boot `3.5.16` / Spring Framework `6.2.19` with dependency overrides documented in [Architecture & Modules](../modules/).
 

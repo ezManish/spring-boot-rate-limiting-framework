@@ -118,4 +118,15 @@ class TokenBucketAlgorithmTest {
     assertThat(twelfth.remaining()).isEqualTo(0L);
     assertThat(twelfth.resetAtMs()).isEqualTo(1100L);
   }
+
+  @Test
+  void backwardJumpCannotEarnTokensTwice() {
+    var rule = RateRule.of(5, Duration.ofSeconds(10));
+    var first = algorithm.evaluate(10000, rule, 4, null);
+    var last = algorithm.evaluate(8000, rule, 1, first.newState());
+    assertThat(last.allowed()).isTrue();
+    assertThat(last.resetAtMs()).isEqualTo(20000);
+    assertThat(algorithm.evaluate(10000, rule, 1, last.newState()).allowed()).isFalse();
+    assertThat(algorithm.evaluate(12000, rule, 1, last.newState()).allowed()).isTrue();
+  }
 }

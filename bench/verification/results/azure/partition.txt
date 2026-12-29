@@ -1,0 +1,19 @@
+shared [(200, '4'), (200, '3'), (200, '2'), (200, '1'), (200, '0'), (429, '0')]
+Running timer as unit: tc-restore1.timer
+Will run service as unit: tc-restore1.service
+cut ('OUTPUT', 'INPUT') [(200, None), (503, None), (503, None), (200, None)]
+[(200, '4'), (200, '3'), (200, '2'), (200, '1'), (200, '0'), (429, '0')]
+restored 1.05 s
+(429, '0')
+Running timer as unit: tc-restore2.timer
+Will run service as unit: tc-restore2.service
+cut ('OUTPUT',) [(200, None), (503, None), (503, None), (200, None)]
+[(200, '4'), (200, '3'), (200, '2'), (200, '1'), (200, '0'), (429, '0')]
+restored 0.529 s
+(429, '0')
+Running timer as unit: tc-restore3.timer
+Will run service as unit: tc-restore3.service
+cut ('INPUT',) [(200, None), (503, None), (503, None), (200, None)]
+[(200, '4'), (200, '3'), (200, '2'), (200, '1'), (200, '0'), (429, '0')]
+restored 0.782 s
+(429, '0')

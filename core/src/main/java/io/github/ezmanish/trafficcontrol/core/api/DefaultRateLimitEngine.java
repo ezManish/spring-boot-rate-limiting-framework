@@ -120,7 +120,8 @@ public class DefaultRateLimitEngine implements RateLimitEngine {
         }
 
         decision = mapStoreResult(result, policy, effectiveRules);
-      } catch (Throwable t) {
+      } catch (Exception t) {
+        if (t instanceof InterruptedException) Thread.currentThread().interrupt();
         decision = failureStrategy.onStoreFailure(policy, ctx, t);
       }
     }
@@ -175,13 +176,16 @@ public class DefaultRateLimitEngine implements RateLimitEngine {
       if (state.controller.getMultiplier() == 1) return rules;
       return rules.stream()
           .map(
-              r ->
-                  new RateRule(
-                      r.id(),
-                      r.algorithm(),
-                      state.controller.scaleRequests(r.requests()),
-                      r.window(),
-                      state.controller.scaleBurst(r.burst())))
+              r -> {
+                long requests = state.controller.scaleRequests(r.requests());
+                long burst = state.controller.scaleBurst(r.burst());
+                // Rounding the scaled rate down can increase the GCRA emission interval.
+                if (r.algorithm() == Algorithm.GCRA) {
+                  long intervalUs = Math.ceilDiv(r.window().toMillis() * 1000, requests);
+                  burst = Math.min(burst, RateRule.MAX_PRODUCT / intervalUs);
+                }
+                return new RateRule(r.id(), r.algorithm(), requests, r.window(), burst);
+              })
           .toList();
     }
   }

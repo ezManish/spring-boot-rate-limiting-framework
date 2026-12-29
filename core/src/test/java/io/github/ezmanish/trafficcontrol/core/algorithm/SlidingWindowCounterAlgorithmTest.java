@@ -35,4 +35,14 @@ class SlidingWindowCounterAlgorithmTest {
     assertThat(sixth.allowed()).isFalse();
     assertThat(sixth.retryAfterMs()).isEqualTo(1L);
   }
+
+  @Test
+  void weightedRetryIncludesDecayInFollowingWindow() {
+    var rule = RateRule.of("r1", Algorithm.SLIDING_WINDOW_COUNTER, 10, Duration.ofSeconds(1));
+    var full = algorithm.evaluate(1500, rule, 10, null).newState();
+    var denied = algorithm.evaluate(1600, rule, 5, full);
+    assertThat(denied.retryAfterMs()).isEqualTo(801);
+    assertThat(algorithm.evaluate(2400, rule, 5, full).allowed()).isFalse();
+    assertThat(algorithm.evaluate(2401, rule, 5, full).allowed()).isTrue();
+  }
 }

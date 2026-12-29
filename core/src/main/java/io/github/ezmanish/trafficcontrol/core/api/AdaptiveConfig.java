@@ -14,7 +14,7 @@ public record AdaptiveConfig(
     boolean enabled, double minMultiplier, Duration targetP95, boolean freeze) {
 
   public AdaptiveConfig {
-    if (minMultiplier <= 0.0 || minMultiplier >= 1.0) {
+    if (!Double.isFinite(minMultiplier) || minMultiplier <= 0.0 || minMultiplier >= 1.0) {
       throw new IllegalArgumentException(
           "minMultiplier must be in (0.0, 1.0), got: " + minMultiplier);
     }

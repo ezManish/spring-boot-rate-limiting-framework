@@ -176,6 +176,12 @@ class PolicyAdminControllerTest {
     assertThat(audits).isNotEmpty();
     assertThat(audits.get(0).action()).isEqualTo("CREATE");
     assertThat(audits.get(0).policy()).isEqualTo("checkout");
+    assertThat(
+            objectMapper
+                .valueToTree(controller.getAudit(0).getBody())
+                .at("/entries/0/after")
+                .isObject())
+        .isTrue();
   }
 
   @Test
@@ -259,5 +265,46 @@ class PolicyAdminControllerTest {
         syncedController.putPolicy("synced-policy", valid, "\"2\"", principal);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     assertThat(registry.getSnapshot().version()).isEqualTo(3L);
+  }
+
+  @Test
+  void rejectsUnknownPolicyFieldsBeforeCommit() throws Exception {
+    var mvc =
+        org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(controller)
+            .addPlaceholderValue("trafficcontrol.admin.base-path", "/admin")
+            .build();
+    for (String field :
+        List.of("\"fail_mode\":\"FAIL_CLOSED\"", "\"adaptive\":{\"enabld\":true}")) {
+      mvc.perform(
+              org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+                      "/admin/policies/typo")
+                  .contentType("application/json")
+                  .header("If-Match", "\"1\"")
+                  .content(
+                      "{\"rules\":[{\"id\":\"r1\",\"requests\":10,\"window\":\"1m\"}],"
+                          + field
+                          + "}"))
+          .andExpect(
+              org.springframework.test.web.servlet.result.MockMvcResultMatchers.status()
+                  .isBadRequest());
+    }
+    assertThat(registry.getSnapshot().version()).isEqualTo(1);
+  }
+
+  @Test
+  void nullElementsAreValidationErrorsWithoutCommitting() throws Exception {
+    for (String body :
+        List.of(
+            "{\"rules\":[null]}",
+            "{\"plans\":{\"FREE\":null}}",
+            "{\"key\":\"COMPOSITE\",\"components\":[\"IP\",null],\"rules\":[{\"requests\":5,\"window\":\"1m\"}]}")) {
+      assertThat(
+              controller
+                  .putPolicyJson("broken", objectMapper.readTree(body), "1", principal)
+                  .getStatusCode()
+                  .value())
+          .isEqualTo(422);
+    }
+    assertThat(registry.getSnapshot().version()).isEqualTo(1);
   }
 }

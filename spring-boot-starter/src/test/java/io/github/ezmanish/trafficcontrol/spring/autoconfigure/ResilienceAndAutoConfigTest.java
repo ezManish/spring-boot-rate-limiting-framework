@@ -108,6 +108,15 @@ class ResilienceAndAutoConfigTest {
   }
 
   @Test
+  void topologyRefreshDefaultsToThirtySecondsAndRejectsAggressivePolling() {
+    var redis = new TrafficControlProperties.RedisConfig();
+    assertThat(redis.getTopologyRefreshPeriod()).isEqualTo(Duration.ofSeconds(30));
+    org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
+        .isThrownBy(() -> redis.setTopologyRefreshPeriod(Duration.ofMillis(999)))
+        .withMessageContaining("topology-refresh-period");
+  }
+
+  @Test
   void redisClusterDownAtStartupStillBootsWithMultiSeedAndAppliesFailModes() throws Exception {
     int port1;
     int port2;
@@ -123,6 +132,7 @@ class ResilienceAndAutoConfigTest {
             "trafficcontrol.redis.cluster=true",
             "trafficcontrol.redis.url=redis://127.0.0.1:" + port1 + ",redis://127.0.0.1:" + port2,
             "trafficcontrol.redis.namespace=cluster-resilience",
+            "trafficcontrol.redis.topology-refresh-period=5s",
             "trafficcontrol.redis.command-timeout=200ms",
             "trafficcontrol.redis.connect-timeout=200ms",
             "trafficcontrol.redis.circuit-breaker.failure-threshold=2",
@@ -132,6 +142,10 @@ class ResilienceAndAutoConfigTest {
               assertThat(ctx).hasNotFailed();
               assertThat(ctx)
                   .hasSingleBean(io.lettuce.core.cluster.api.StatefulRedisClusterConnection.class);
+              var client = ctx.getBean(io.lettuce.core.cluster.RedisClusterClient.class);
+              var options = (io.lettuce.core.cluster.ClusterClientOptions) client.getOptions();
+              assertThat(options.getTopologyRefreshOptions().getRefreshPeriod())
+                  .isEqualTo(Duration.ofSeconds(5));
               RateLimitEngine engine = ctx.getBean(RateLimitEngine.class);
               Policy open =
                   Policy.builder("open")

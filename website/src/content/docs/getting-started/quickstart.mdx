@@ -7,6 +7,10 @@ import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 
 Follow these steps to take a fresh Spring Boot Servlet application to working local and distributed Redis rate limiting using **Maven Central `0.1.0`**.
 
+<Aside title="Testing the 1.0.0 candidate">
+  Run `mvn -B install` from the TrafficControl repository root. In the examples below use BOM version `1.0.0` and, for Gradle, include `mavenLocal()` in your repositories. See the [migration notes](../../guides/release-notes/).
+</Aside>
+
 <Steps>
 
 1. ### Create a Java 21 + Spring Boot `3.5.x` Project
@@ -148,16 +152,20 @@ Follow these steps to take a fresh Spring Boot Servlet application to working lo
                  algorithm: SLIDING_WINDOW_LOG
                  requests: 3
                  window: 1m
+           reports:
+             key: IP
+             rules:
+               - { requests: 20, window: 1m }
          rules:
            - path: /api/reports/**
              method: GET
-             policy: login
+             policy: reports
        ```
      </TabItem>
      <TabItem label="Distributed Redis (Docker)">
        First start a disposable Redis 7 container:
        ```bash
-       docker run -d --name tc-redis -p 6379:6379 redis:7
+       docker run --rm -d --name tc-redis -p 127.0.0.1:6379:6379 redis:7
        ```
        Then set `store: redis` and a unique `redis.namespace` in `application.yml`:
        ```yaml
@@ -181,6 +189,14 @@ Follow these steps to take a fresh Spring Boot Servlet application to working lo
                  algorithm: SLIDING_WINDOW_LOG
                  requests: 3
                  window: 1m
+           reports:
+             key: IP
+             rules:
+               - { requests: 20, window: 1m }
+         rules:
+           - path: /api/reports/**
+             method: GET
+             policy: reports
        ```
      </TabItem>
    </Tabs>
@@ -195,7 +211,7 @@ Follow these steps to take a fresh Spring Boot Servlet application to working lo
 
    ```bash
    for i in $(seq 1 6); do
-     curl -i -s http://localhost:8080/api/orders | head -n 8
+     curl -i -sS http://localhost:8080/api/orders
      echo "---"
    done
    ```
@@ -209,6 +225,7 @@ Follow these steps to take a fresh Spring Boot Servlet application to working lo
      RateLimit-Remaining: 4
      RateLimit-Reset: 12
      ```
+   - The headers above show request **1**. With five requests in quick succession, the empty bucket takes about 60 seconds to refill completely (`RateLimit-Reset: 60`). The next token becomes available after about 12 seconds (`Retry-After: 12`).
    - Request **6** returns `HTTP 429 Too Many Requests` with `Retry-After`, `Cache-Control: no-store`, and RFC 9457 `application/problem+json`:
      ```json
      {
@@ -222,7 +239,7 @@ Follow these steps to take a fresh Spring Boot Servlet application to working lo
 
 6. ### Inspect Actuator Health & Write a JUnit Test
 
-   Expose Actuator endpoints in `application.yml`:
+   For local inspection, add Actuator and expose the following endpoints. Restrict access before deployment. The Prometheus endpoint also requires the Prometheus registry.
 
    ```yaml
    management:
@@ -235,10 +252,19 @@ Follow these steps to take a fresh Spring Boot Servlet application to working lo
          show-details: always
    ```
 
-   Verify health (`curl http://localhost:8080/actuator/health`) and add a deterministic Spring Boot `MockMvc` test:
+   Verify health with `curl http://localhost:8080/actuator/health`. Add `spring-boot-starter-test` in test scope and put this test in your application package. It uses local state to avoid reusing Redis counters.
 
    ```java
-   @SpringBootTest
+   import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+   import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+   import org.junit.jupiter.api.Test;
+   import org.springframework.beans.factory.annotation.Autowired;
+   import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+   import org.springframework.boot.test.context.SpringBootTest;
+   import org.springframework.test.web.servlet.MockMvc;
+
+   @SpringBootTest(properties = "trafficcontrol.store=local")
    @AutoConfigureMockMvc
    class RateLimitTest {
 
@@ -263,3 +289,5 @@ Follow these steps to take a fresh Spring Boot Servlet application to working lo
    </Aside>
 
 </Steps>
+
+When finished, stop the optional Redis container with `docker stop tc-redis`.

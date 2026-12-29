@@ -20,9 +20,15 @@ TrafficControl splits its pure-Java engine, backing stores, telemetry, and Sprin
 
 - **Single-instance Spring Boot service (local store only):** Add `trafficcontrol-spring-boot-starter`.
 - **Multi-instance Spring Boot service (shared Redis / Redis Cluster):** Add `trafficcontrol-spring-boot-starter` + `trafficcontrol-store-redis`.
-- **Actuator, Prometheus & JSON audit logs:** Add `trafficcontrol-metrics` + `spring-boot-starter-actuator` (+ `micrometer-registry-prometheus` if scraping `/actuator/prometheus`).
+- **Actuator, Prometheus & decision logs:** Add `trafficcontrol-metrics` + `spring-boot-starter-actuator` (+ `micrometer-registry-prometheus` if scraping `/actuator/prometheus`).
 - **OAuth2 / JWT claims (`JWT_CLAIM` or `TENANT` `CLAIM`):** Include `spring-boot-starter-oauth2-resource-server` or `spring-security-oauth2-core`; `ClaimAccessor` resolution activates automatically.
 - **Standalone Java without Spring:** Depend directly on `trafficcontrol-core` + `trafficcontrol-store-local` (or `trafficcontrol-store-redis`). See [Standalone Java Core](../../guides/standalone-java/).
+
+## Workspace projects
+
+The [demo](https://github.com/ezManish/spring-boot-rate-limiting-framework/tree/main/demo) builds in the root Maven reactor. On Windows, run `.\demo\run-showcase.ps1` from the repository root to check health, quota rejections and search.
+
+The [consumer integration project](https://github.com/ezManish/spring-boot-rate-limiting-framework/tree/main/integration-tests/consumer) has a separate POM. It resolves Maven artifacts as a downstream application would. See the [testing commands](../../legal/contributing/).
 
 ## Module Boundary Enforcement
 
@@ -32,4 +38,4 @@ Inside the repository build, Maven Enforcer (`bannedDependencies`) guarantees `t
 
 - **Baseline tested against:** **Java 21+** and **Spring Boot `3.5.16`** (**Spring Framework `6.2.19`**).
 - **Parent repository overrides:** In the framework's own multi-module build (`trafficcontrol-parent`), Tomcat Embed (`core`, `el`, `websocket`, `jasper`) is aligned to `10.1.63`, alongside Jackson `2.23.0`, Netty `4.1.142.Final`, and Log4j `2.26.1`.
-- Applications inheriting from `spring-boot-starter-parent` govern their own transitive patch versions via Spring Boot's BOM unless you explicitly override them in your own build.
+- In the 1.0.0 candidate the TrafficControl BOM manages the five library modules. Applications inheriting from `spring-boot-starter-parent` govern their own transitive patch versions via Spring Boot's BOM unless you explicitly override them in your own build.

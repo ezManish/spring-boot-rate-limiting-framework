@@ -21,9 +21,8 @@ public class HttpAdaptiveTelemetry implements AdaptiveSignalProvider {
   private final OperatingSystemMXBean osBean = ManagementFactory.getOperatingSystemMXBean();
 
   private final long[] durationSamplesMs = new long[SAMPLE_CAPACITY];
-  private int sampleWriteIndex = 0;
-  private int totalIntervalRequests = 0;
-  private int totalInterval5xx = 0;
+  private long totalIntervalRequests = 0;
+  private long totalInterval5xx = 0;
 
   private double ewmaCpu = 0.0;
   private boolean hasCpuSample = false;
@@ -46,21 +45,26 @@ public class HttpAdaptiveTelemetry implements AdaptiveSignalProvider {
       if (status >= 500) {
         totalInterval5xx++;
       }
-      durationSamplesMs[sampleWriteIndex % SAMPLE_CAPACITY] = durationMs;
-      sampleWriteIndex++;
+      // Reservoir sampling gives every request in the interval equal probability.
+      long index =
+          totalIntervalRequests <= SAMPLE_CAPACITY
+              ? totalIntervalRequests - 1
+              : java.util.concurrent.ThreadLocalRandom.current().nextLong(totalIntervalRequests);
+      if (index < SAMPLE_CAPACITY) durationSamplesMs[(int) index] = durationMs;
     }
   }
 
   @Override
   public synchronized AdaptiveSignals sample(String policyName) {
     double rawCpu = readProcessCpuLoad();
-    if (!hasCpuSample) {
-      ewmaCpu = rawCpu;
-      hasCpuSample = true;
-    } else {
-      ewmaCpu = EWMA_ALPHA * rawCpu + (1.0 - EWMA_ALPHA) * ewmaCpu;
+    if (rawCpu >= 0) {
+      if (!hasCpuSample) {
+        ewmaCpu = rawCpu;
+        hasCpuSample = true;
+      } else {
+        ewmaCpu = EWMA_ALPHA * rawCpu + (1.0 - EWMA_ALPHA) * ewmaCpu;
+      }
     }
-
     double rawInflightRatio = Math.min(1.0, (double) inFlight.get() / maxThreads);
     if (!hasInflightSample) {
       ewmaInflightRatio = rawInflightRatio;
@@ -69,7 +73,7 @@ public class HttpAdaptiveTelemetry implements AdaptiveSignalProvider {
       ewmaInflightRatio = EWMA_ALPHA * rawInflightRatio + (1.0 - EWMA_ALPHA) * ewmaInflightRatio;
     }
 
-    int count = Math.min(sampleWriteIndex, SAMPLE_CAPACITY);
+    int count = (int) Math.min(totalIntervalRequests, SAMPLE_CAPACITY);
     double p95Ms = 0.0;
     if (count > 0) {
       long[] copy = Arrays.copyOf(durationSamplesMs, count);
@@ -82,7 +86,6 @@ public class HttpAdaptiveTelemetry implements AdaptiveSignalProvider {
     double err5xx =
         totalIntervalRequests >= 20 ? (double) totalInterval5xx / totalIntervalRequests : 0.0;
 
-    sampleWriteIndex = 0;
     totalIntervalRequests = 0;
     totalInterval5xx = 0;
 
@@ -96,6 +99,6 @@ public class HttpAdaptiveTelemetry implements AdaptiveSignalProvider {
         return Math.min(1.0, load);
       }
     }
-    return 0.0;
+    return -1.0;
   }
 }

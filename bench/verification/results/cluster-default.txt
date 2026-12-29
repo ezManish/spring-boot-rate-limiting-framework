@@ -1,0 +1,13 @@
+redis host 11 +PONG
+redis host 12 +PONG
+redis host 13 +PONG
+initial cluster [['7972fe9346ac78650b5404ee78f571a2af2fa329', '10.44.1.11:7001@17001', 'master', '-', '0', '1798408484555', '1', 'connected', '0-5460'], ['7c06f89931d3ef9af210e17647e9271c7dd40a78', '10.44.1.11:7002@17002', 'master', '-', '0', '1798408483749', '4', 'connected'], ['c711f53afb33a1bf7d392668df70bb81eac22094', '10.44.1.13:7001@17001', 'master', '-', '0', '1798408484000', '3', 'connected', '10923-16383'], ['05747e4d217830f59ca66e4c2114abd9eef89bb9', '10.44.1.12:7002@17002', 'master', '-', '0', '1798408484000', '5', 'connected'], ['bbd6fb09f43a597f0d481b5e52b3487cf3b8b16e', '10.44.1.12:7001@17001', 'myself,master', '-', '0', '0', '2', 'connected', '5461-10922'], ['77e5f1c280c79b9bd1617a1290181a75b3ccd755', '10.44.1.13:7002@17002', 'master', '-', '0', '1798408484555', '6', 'connected']]
+before split (200, '4', 45)
+old primary 10.44.1.11:7001@17001
+partition lasted 29.312 s; fail_closed samples Counter({(503, None): 51, (200, '2'): 1})
+majority promoted 10.44.1.12:7002@17002 minority state cluster_state:fail
+retained quota (200, '4', 4)
+healed 11 ['cluster_state:ok', 'cluster_slots_assigned:16384', 'cluster_slots_ok:16384', 'cluster_slots_pfail:0', 'cluster_slots_fail:0']
+healed 12 ['cluster_state:ok', 'cluster_slots_assigned:16384', 'cluster_slots_ok:16384', 'cluster_slots_pfail:0', 'cluster_slots_fail:0']
+healed 13 ['cluster_state:ok', 'cluster_slots_assigned:16384', 'cluster_slots_ok:16384', 'cluster_slots_pfail:0', 'cluster_slots_fail:0']
+final {'store': 'redis', 'policyVersion': 1, 'policiesCount': 40, 'circuitBreaker': 'CLOSED'} dropped frames Counter({(12, 11): 173, (13, 11): 173, (11, 13): 173, (11, 12): 170, (11, 1): 18, (1, 11): 15})

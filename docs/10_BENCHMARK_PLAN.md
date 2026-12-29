@@ -1,5 +1,7 @@
 # 10 — Benchmark Plan
 
+> This is a verification plan. Entries describe targets and test ideas. Check the [recorded results](28_VERIFICATION.md) and [CI workflow](18_CI_CD.md) for evidence of execution.
+
 Purpose: **prove and measure** (slide 5). Bucket4j is the baseline, not a dependency.
 
 ## 1. Questions to Answer
@@ -10,6 +12,7 @@ Purpose: **prove and measure** (slide 5). Bucket4j is the baseline, not a depend
 5. Behavior during Redis degradation (fail-open/closed, breaker)?
 
 ## 2. Systems Under Test
+
 | ID | Setup |
 |---|---|
 | S0 | No rate limiting (control) |
@@ -22,6 +25,7 @@ Purpose: **prove and measure** (slide 5). Bucket4j is the baseline, not a depend
 | S7 | Each algorithm (token bucket, GCRA, fixed, sliding counter, sliding log), local and Lua |
 
 ## 3. Workloads
+
 | Workload | Description |
 |---|---|
 | W1 Microbench | JMH: single `evaluate()` call, hot key, many keys |
@@ -47,6 +51,7 @@ Throughput (req/s), latency p50/p95/p99/p99.9, CPU, Redis ops/s, admission accur
 Backend with a simulated capacity (e.g. fixed worker pool). Compare: static limit tuned for normal load vs adaptive. Success = lower backend p99 / fewer timeouts at equal or higher useful throughput under W5. Report where adaptive loses (honesty).
 
 ## 7. Acceptance Targets [Assumption – finalize after first run]
+
 | Metric | Target |
 |---|---|
 | Engine + local store decision p99 (JMH) | < 100 µs |
@@ -57,7 +62,7 @@ Backend with a simulated capacity (e.g. fixed worker pool). Compare: static limi
 | Multi-rule (4 rules) vs 1 rule | < 2× latency |
 
 ## 8. Outputs
-Charts + table in final report; reproducible `make bench` / script; threats-to-validity section.
+Charts + table in final report; [benchmark commands](../bench/results/ENVIRONMENT.md) and [HTTP drivers](../bench/verification/README.md); threats-to-validity section.
 
 ## 9. Schedule
 Harness skeleton in Phase 3; full runs Phase 6 (D92–110).

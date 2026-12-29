@@ -65,9 +65,15 @@ public class RedisPolicyUpdateSubscriber implements RedisPubSubListener<String, 
     if (pubSubConnection != null && pubSubConnection != connection && pubSubConnection.isOpen()) {
       pubSubConnection.close();
     }
-    pubSubConnection = connection;
-    connection.addListener(this);
-    connection.sync().subscribe(key + ":channel");
+    pubSubConnection = null;
+    try {
+      connection.addListener(this);
+      connection.sync().subscribe(key + ":channel");
+      pubSubConnection = connection;
+    } catch (RuntimeException failure) {
+      connection.close();
+      throw failure;
+    }
   }
 
   public boolean isSubscribed() {
@@ -77,8 +83,15 @@ public class RedisPolicyUpdateSubscriber implements RedisPubSubListener<String, 
 
   public synchronized void ensureSubscribed(
       Supplier<StatefulRedisPubSubConnection<String, String>> connector) {
-    if (connector == null || isSubscribed()) {
-      return;
+    if (connector == null) return;
+    if (isSubscribed()) {
+      try {
+        // isOpen alone cannot detect a silent network drop. Only ping on the poll thread.
+        pubSubConnection.sync().ping();
+        return;
+      } catch (RedisException disconnected) {
+        log.debug("Redis Pub/Sub heartbeat failed, reconnecting", disconnected);
+      }
     }
     try {
       subscribe(connector.get());

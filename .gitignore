@@ -72,3 +72,14 @@ application-dev.*
 website/node_modules/
 website/dist/
 website/.astro/
+
+# External QA handoff (local fixture, archived logs and fetched documentation)
+/Test_TrafficControl/
+
+# Verification tools and profiling output
+__pycache__/
+*.py[cod]
+.ruff_cache/
+*.jfr
+*.hprof
+/bench/verification/arrivals

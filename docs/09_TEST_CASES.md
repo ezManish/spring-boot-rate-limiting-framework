@@ -1,8 +1,11 @@
 # 09 — Test Cases
 
+> This is a verification plan. Entries describe targets and test ideas. Check the [recorded results](28_VERIFICATION.md) and [CI workflow](18_CI_CD.md) for evidence of execution.
+
 Legend — Type: U=unit, I=integration, D=distributed, S=stress, F=fault, P=perf. Priority: M/S.
 
 ## A. Core / Token Bucket
+
 | ID | Case | Expected | Type | Ref |
 |---|---|---|---|---|
 | TC-001 | 100 requests in 1m window, request 101 | 101st rejected | U | FR-04 |
@@ -13,6 +16,7 @@ Legend — Type: U=unit, I=integration, D=distributed, S=stress, F=fault, P=perf
 | TC-006 | Retry-After computed | Equals time until next token | U | FR-09 |
 
 ## B. Spring Integration
+
 | ID | Case | Expected | Ref |
 |---|---|---|---|
 | TC-010 | `@RateLimit` on endpoint, exceed limit | 429 + Retry-After | FR-01, FR-09 |
@@ -26,6 +30,7 @@ Legend — Type: U=unit, I=integration, D=distributed, S=stress, F=fault, P=perf
 | TC-018 | Missing user → fallback key | Falls back to IP | FR-03 |
 
 ## C. Redis / Lua
+
 | ID | Case | Expected | Type |
 |---|---|---|---|
 | TC-020 | Single rule via Lua | Same results as local store | I |
@@ -35,6 +40,7 @@ Legend — Type: U=unit, I=integration, D=distributed, S=stress, F=fault, P=perf
 | TC-024 | Redis 6 and 7 | Identical behavior | I |
 
 ## D. Multi-Rule Atomicity
+
 | ID | Case | Expected | Type |
 |---|---|---|---|
 | TC-030 | Rules A (10/s) & B (1000/h); A fails | B tokens unchanged | I |
@@ -43,6 +49,7 @@ Legend — Type: U=unit, I=integration, D=distributed, S=stress, F=fault, P=perf
 | TC-033 | Property test: random rule sets/sequences | State equals sequential model | S |
 
 ## E. Distributed Correctness
+
 | ID | Case | Expected | Type |
 |---|---|---|---|
 | TC-040 | 3 app instances, limit 100/min, 500 req round-robin | Total admitted ≤ 100 (+ documented tolerance) | D |
@@ -50,6 +57,7 @@ Legend — Type: U=unit, I=integration, D=distributed, S=stress, F=fault, P=perf
 | TC-042 | Instance restart | No counter reset | D |
 
 ## F. Concurrency Limiter
+
 | ID | Case | Expected |
 |---|---|---|
 | TC-050 | max=2, 3 concurrent slow requests | 3rd rejected |
@@ -59,6 +67,7 @@ Legend — Type: U=unit, I=integration, D=distributed, S=stress, F=fault, P=perf
 | TC-054 | Rate + concurrency in the same Lua script; concurrency fails | Rate state unchanged (no refund needed); and rate fails → no permit added |
 
 ## G. Resilience
+
 | ID | Case | Expected | Type |
 |---|---|---|---|
 | TC-060 | Redis stopped, policy FAIL_OPEN | Requests allowed, degraded metric | F |
@@ -69,6 +78,7 @@ Legend — Type: U=unit, I=integration, D=distributed, S=stress, F=fault, P=perf
 | TC-065 | Redis recovers | Counters resume correctly | F |
 
 ## H. Live Policy Updates
+
 | ID | Case | Expected |
 |---|---|---|
 | TC-070 | Change limit 100→10 via update | All instances adopt without restart |
@@ -79,15 +89,17 @@ Legend — Type: U=unit, I=integration, D=distributed, S=stress, F=fault, P=perf
 | TC-075 | Propagation time after admin update (3+ instances) | Measured p50/p95; all instances converge within target (E6) |
 
 ## I. Observability
+
 | ID | Case | Expected |
 |---|---|---|
 | TC-080 | Allow & reject decisions | Counters tagged policy/outcome increment |
 | TC-081 | Decision latency timer | Recorded |
 | TC-082 | Degraded decision | `trafficcontrol.degraded` increments |
-| TC-083 | Log per decision | Contains policy, key hash, outcome |
+| TC-083 | Decision logging enabled at DEBUG | Contains policy, key hash, outcome |
 | TC-084 | No PII in tags | Identity never a metric tag |
 
 ## J. Adaptive
+
 | ID | Case | Expected |
 |---|---|---|
 | TC-090 | Simulated high load | Effective limit decreases within bounds |
@@ -96,12 +108,14 @@ Legend — Type: U=unit, I=integration, D=distributed, S=stress, F=fault, P=perf
 | TC-093 | Adaptive disabled | Static behavior identical |
 
 ## K. Performance Smoke
+
 | ID | Case | Expected |
 |---|---|---|
 | TC-100 | Local store throughput | Meets documented baseline |
 | TC-101 | Redis decision p99 | Meets documented target |
 
 ## L. Algorithm Conformance (run for every algorithm, local and Redis)
+
 | ID | Case | Expected |
 |---|---|---|
 | TC-110 | N+1 requests inside one window | Exactly N allowed (token bucket/GCRA/fixed/log); sliding counter within documented bound |
@@ -113,17 +127,19 @@ Legend — Type: U=unit, I=integration, D=distributed, S=stress, F=fault, P=perf
 | TC-116 | `LEAKY_BUCKET` alias | Resolves to GCRA behavior |
 
 ## M. HTTP Contract
+
 | ID | Case | Expected |
 |---|---|---|
 | TC-120 | Reject body (defaults) | `application/problem+json` with `type` URN, `title`, `status` 429, generic `detail`, `retryAfterSeconds`; **no** `policy`, `rule`, `instance` |
 | TC-121 | `X-RateLimit-Reset` | Unix epoch seconds; `Retry-After` delta-seconds |
-| TC-122 | `headers.style` IETF / BOTH | `RateLimit` / `RateLimit-Policy` emitted accordingly |
+| TC-122 | `headers.style` IETF / BOTH | RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset emitted. BOTH also includes the legacy family |
 | TC-123 | Quota vs concurrency vs outage rejections | Distinct problem `type` values |
 | TC-124 | `problem.expose-details: true` | `policy` and `rule` present |
 | TC-125 | Degraded decision (fail-open / store-unavailable) | No `X-RateLimit-*` headers; 429 case has `Retry-After` ≥ 1 |
 | TC-126 | `Cache-Control: no-store` on 429 | Present |
 
 ## N. Admin API & Policy Store
+
 | ID | Case | Expected |
 |---|---|---|
 | TC-130 | Admin call without auth | 401/403; disabled by default |
@@ -131,33 +147,37 @@ Legend — Type: U=unit, I=integration, D=distributed, S=stress, F=fault, P=perf
 | TC-132 | Rollback | Previous snapshot active everywhere |
 
 ## O. Security (referenced by `13_SECURITY.md`)
+
 | ID | Case | Expected |
 |---|---|---|
 | SEC-01 | Forged `X-Forwarded-For` from an untrusted source | Ignored; real remote address used |
 | SEC-02 | Try to set the USER key via a request header | Key comes only from the authenticated principal |
 | SEC-03 | Admin API / reload without authentication or role | 401/403; endpoints disabled by default |
-| SEC-04 | Unsigned or invalid policy snapshot published | Rejected; last-known-good stays active |
+| SEC-04 | Invalid policy definition submitted | Rejected; last-known-good stays active |
 | SEC-05 | Key-cardinality flood (millions of unique keys) | Redis memory bounded by TTLs; local store bounded by max keys |
 
-## P. Concurrency Lease Semantics (`07 §10`)
+## P. Concurrency Lease Semantics (`07 §7`)
+
 | ID | Case | Expected |
 |---|---|---|
-| TC-055 | Release call fails (Redis error) | Request succeeds; WARN logged; `release_failures` +1; one background retry; permit reclaimed by TTL |
-| TC-056 | Lease expires before request ends | Over-admission is bounded; `ZREM` returns 0 → `lease.expired_before_release` +1 |
-| TC-057 | Release queue full | Release dropped, `release_dropped` +1, TTL reclaims |
+| TC-055 | Release call fails (Redis error) | Handler result preserved and TTL eventually reclaims the permit |
+| TC-056 | Lease expires before request ends | Expired permit can be reused and late release leaves other permits intact |
+| TC-057 | Repeated completion callbacks | Permit release is idempotent |
 | TC-058 | `wait=200ms`, permit frees after 100ms | Request admitted; no rate tokens consumed by failed attempts |
-| TC-059 | Heartbeat keeps a long request's lease alive | Lease not reaped until completion or `max-lease-lifetime` |
+| TC-059 | Heartbeat keeps a long request's lease alive | Live permit renewed while the handler runs within the renewal budget |
 | TC-05A | Async request (timeout / client abort) | Permit released via AsyncListener |
 
-## Q. Local Store Limits (`07 §11`)
+## Q. Local Store Limits (`07 §8`)
+
 | ID | Case | Expected |
 |---|---|---|
-| TC-140 | Insert > `max-keys` distinct keys | Size stays ≤ max; evictions counted |
-| TC-141 | Key with in-flight permits under eviction pressure | Never evicted |
-| TC-142 | Idle key past idle TTL | Removed within one cleanup interval |
-| TC-143 | Sliding log global cap exceeded | Treated as store failure per fail-mode |
+| TC-140 | Insert > `max-keys` distinct keys | Size returns to the configured bound after maintenance |
+| TC-141 | Rate-cache eviction under permit pressure | Live leases remain independently tracked |
+| TC-142 | Rate key past its effective expiry | Next evaluation sees fresh state |
+| TC-143 | Sliding log configured above 10,000 requests per window | Rejected by V-009 |
 
 ## R. Config Validation (`06 §9`)
+
 | ID | Case | Expected |
 |---|---|---|
 | TC-150 | One test per rule V-001..V-030 | Correct code, path and message; E fails startup, W only logs |
@@ -168,14 +188,16 @@ Legend — Type: U=unit, I=integration, D=distributed, S=stress, F=fault, P=perf
 | TC-155 | Admin enabled without security | V-027 |
 
 ## S. Key Resolution (`06 §8`)
+
 | ID | Case | Expected |
 |---|---|---|
 | TC-160 | USER key, unauthenticated, default | Falls back to IP bucket |
 | TC-161 | `ANONYMOUS` | One shared bucket |
-| TC-162 | `SKIP` | No limit; outcome `skipped` counted |
+| TC-162 | `SKIP` | No engine evaluation or quota headers |
 | TC-163 | `REJECT` | 429 `identity-required` |
 
 ## T. Admin API (`05 §5`)
+
 | ID | Case | Expected |
 |---|---|---|
 | TC-133 | PUT without `If-Match` | 428 |
@@ -187,22 +209,25 @@ Legend — Type: U=unit, I=integration, D=distributed, S=stress, F=fault, P=perf
 | TC-139 | Audit entry per change | actor, before, after present |
 
 ## U. Lua Contract (`20`)
+
 | ID | Case | Expected |
 |---|---|---|
 | TC-170 | Wrong `script_version` | `TC_ERR_VERSION` |
 | TC-171 | Out-of-range args | `TC_ERR_ARGS` |
 | TC-172 | `NOSCRIPT` after `SCRIPT FLUSH` | Reload + one retry succeeds |
-| TC-173 | Replay `19 §7` vectors on the test build | Exact outputs |
+| TC-173 | Proposed deterministic Redis replay of `19 §7` vectors | Exact outputs |
 | TC-174 | Denied request | No state key created; only maintenance writes |
-| TC-175 | Startup self-test vector | Passes; fails fast on mismatch |
+| TC-175 | Proposed startup self-test vector | Passes; fails fast on mismatch |
 
 ## V. Adaptive (`21`)
+
 | ID | Case | Expected |
 |---|---|---|
 | TC-094 | Golden signal trace | Expected multiplier trace |
 | TC-095 | Constant load at threshold | No oscillation (hysteresis + cooldown) |
 
 ## W. Key Types (`06 §10`)
+
 | ID | Case | Expected |
 |---|---|---|
 | TC-164 | Each key type resolves from its documented source | Correct key; hashed in Redis |

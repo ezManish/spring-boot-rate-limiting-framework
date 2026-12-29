@@ -19,6 +19,8 @@ public class AdaptiveController {
   private long cooldownUntilMs = 0L;
 
   public AdaptiveController(double minMultiplier, double targetP95Ms, boolean enabled) {
+    if (!Double.isFinite(minMultiplier))
+      throw new IllegalArgumentException("minMultiplier must be finite");
     this.minMultiplier = Math.max(0.01, Math.min(1.0, minMultiplier));
     this.targetP95Ms = targetP95Ms > 0 ? targetP95Ms : 100.0;
     this.enabled.set(enabled);
@@ -78,6 +80,7 @@ public class AdaptiveController {
       // Multiplicative Decrease: 2 consecutive overloaded intervals + cooldown elapsed
       if (consecutiveOverloaded >= 2 && nowMs >= cooldownUntilMs) {
         multiplier = Math.max(minMultiplier, multiplier * 0.7);
+        consecutiveOverloaded = 0;
         cooldownUntilMs = nowMs + 15_000L; // 15s cooldown
         if (p95Over) trigger = "p95_ms";
         else if (errOver) trigger = "err5xx";
@@ -121,6 +124,7 @@ public class AdaptiveController {
   }
 
   public synchronized void setMultiplier(double m) {
+    if (!Double.isFinite(m)) throw new IllegalArgumentException("Multiplier must be finite");
     this.multiplier = Math.max(minMultiplier, Math.min(1.0, m));
   }
 

@@ -171,22 +171,28 @@ public class CompositeKeyResolverService {
   }
 
   private Optional<String> evaluateExpression(RateLimitContext ctx, String keyExpression) {
-    Expression expr = expressionCache.computeIfAbsent(keyExpression, SPEL_PARSER::parseExpression);
-    Map<String, Object> root =
-        Map.of(
-            "principal", ctx.principal() != null ? ctx.principal() : "",
-            "clientIp", ctx.clientIp() != null ? ctx.clientIp() : "",
-            "routeTemplate", ctx.routeTemplate() != null ? ctx.routeTemplate() : "",
-            "httpMethod", ctx.httpMethod() != null ? ctx.httpMethod() : "",
-            "headers", ctx.headers(),
-            "claims", ctx.claims());
-    SimpleEvaluationContext evalCtx = SimpleEvaluationContext.forReadOnlyDataBinding().build();
-    root.forEach(evalCtx::setVariable);
-    Object val = expr.getValue(evalCtx, root);
-    if (val == null) {
+    try {
+      Expression expr =
+          expressionCache.computeIfAbsent(keyExpression, SPEL_PARSER::parseExpression);
+      Map<String, Object> root =
+          Map.of(
+              "principal", ctx.principal() != null ? ctx.principal() : "",
+              "clientIp", ctx.clientIp() != null ? ctx.clientIp() : "",
+              "routeTemplate", ctx.routeTemplate() != null ? ctx.routeTemplate() : "",
+              "httpMethod", ctx.httpMethod() != null ? ctx.httpMethod() : "",
+              "headers", ctx.headers(),
+              "claims", ctx.claims());
+      SimpleEvaluationContext evalCtx = SimpleEvaluationContext.forReadOnlyDataBinding().build();
+      root.forEach(evalCtx::setVariable);
+      Object val = expr.getValue(evalCtx, root);
+      if (val == null) {
+        return Optional.empty();
+      }
+      String s = val.toString();
+      return s.isBlank() ? Optional.empty() : Optional.of(s);
+    } catch (RuntimeException evaluationFailure) {
+      // SpEL also propagates raw arithmetic and indexing errors.
       return Optional.empty();
     }
-    String s = val.toString();
-    return s.isBlank() ? Optional.empty() : Optional.of(s);
   }
 }

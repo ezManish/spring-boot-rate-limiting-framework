@@ -84,4 +84,27 @@ class RateLimitHeaderWriterTest {
 
     assertThat(response.getHeader("RateLimit-Reset")).isEqualTo("15");
   }
+
+  @Test
+  @org.junit.jupiter.api.parallel.ResourceLock("java.util.Locale.default")
+  void ietfIsLocaleIndependent() {
+    var previous = java.util.Locale.getDefault();
+    try {
+      java.util.Locale.setDefault(java.util.Locale.forLanguageTag("tr-TR"));
+      var props =
+          new io.github.ezmanish.trafficcontrol.spring.autoconfigure.TrafficControlProperties();
+      props.getHeaders().setStyle("ietf");
+      assertThat(
+              new io.github.ezmanish.trafficcontrol.spring.validation.PolicyConfigValidator()
+                  .validate(props)
+                  .getErrors())
+          .noneMatch(e -> e.code().equals("V-026"));
+      var response = new MockHttpServletResponse();
+      writer.writeHeaders(
+          response, Decision.allow(10, 9, Instant.now(), "api", "r1", null), props.getHeaders());
+      assertThat(response.getHeader("RateLimit-Limit")).isEqualTo("10");
+    } finally {
+      java.util.Locale.setDefault(previous);
+    }
+  }
 }

@@ -1,5 +1,7 @@
 # 00 — Project Charter
 
+> Original planning record. Priorities and milestones describe the intended scope. For shipped changes see the [changelog](../CHANGELOG.md). For measured behavior see the [verification report](28_VERIFICATION.md).
+
 **Project:** Rate Limiting Framework for Spring Boot (API Traffic Control Framework), codename `trafficcontrol`
 **Source:** The 6-slide deck and the full PRD (`01_PRD.md`). Decisions are recorded in `16_DECISION_LOG.md`. Items tagged **[Assumption]** need team/faculty confirmation.
 
@@ -16,18 +18,19 @@ Without the framework a developer hand-writes, per endpoint: the algorithm, Redi
 
 ## 3. Solution
 - A single policy model: **rate + concurrency + identity + endpoint + plan**.
-- Developer experience: `@RateLimit(requests = 100, window = "1m", key = USER)` and `@RateLimitPolicy("login")` (named YAML policy, e.g. 5/min per IP, FAIL_CLOSED).
+- Developer experience: `@RateLimit(requests = 100, window = "1m", key = RateLimitKey.USER)` and `@RateLimitPolicy("login")` (named YAML policy, e.g. 5/min per IP, FAIL_CLOSED).
 - ~10 lines of code vs. a hand-rolled implementation; policy declared once, engine handles the rest.
 
 ## 4. Positioning
 "We do not invent rate limiting. We unify, prove and measure it."
+
 | Existing | Gap | Our addition |
 |---|---|---|
 | Bucket4j | Low-level; policies, HTTP, observability left to you | Declarative policy model with HTTP + metrics built in |
 | Resilience4j | Per-instance limiter | Distributed, atomic multi-rule engine |
 | Spring Cloud Gateway | Gateway-level, coarse identity | In-app identity: user, plan, tenant |
 
-Differentiators: multi-rule atomic (all-or-nothing), rate + concurrency, live policy updates (no redeploy), adaptive limits (tested vs static).
+Differentiators: multi-rule atomic (all-or-nothing), rate + concurrency, live policy updates (no redeploy), adaptive limits with a planned static comparison.
 
 ## 5. Scope
 **In scope:** core engine with all common algorithms (token bucket, fixed window, sliding window counter, sliding window log, GCRA/leaky-bucket-as-meter), local + Redis stores, Spring Boot starter, annotations + YAML policies, multi-rule atomic evaluation, concurrency limiter, fail-open/closed, circuit breaker, live policy updates, Micrometer/Prometheus metrics, adaptive controller, benchmark vs Bucket4j, demo app, docs.
@@ -38,6 +41,7 @@ Differentiators: multi-rule atomic (all-or-nothing), rate + concurrency, live po
 - Phases: Core Engine (D1–14) → Spring Integration (D15–35) → Distributed Mode (D36–56) → Policy Engine (D57–70) → Observability + Adaptive (D71–91) → Benchmark + Polish (D92–110).
 
 ## 7. Roles [Assumption]
+
 | Role | Focus |
 |---|---|
 | Engineer A (lead) | core, Redis/Lua, resilience |
@@ -55,6 +59,7 @@ Differentiators: multi-rule atomic (all-or-nothing), rate + concurrency, live po
 Java 21, Spring Boot 3.5.x (owner decision; out of OSS support, see ADR-025), Maven, Redis 6.2+. Bucket4j only as benchmark baseline / optional adapter — **not a dependency**.
 
 ## 10. Top Risks
+
 | Risk | Mitigation |
 |---|---|
 | Schedule slip (large Must list for 110 days) | 2–3 weeks buffer; go/no-go at day 56; cut order: adaptive → admin UI/dashboards → distributed concurrency → sliding log → overflow strategies; never correctness/evaluation |

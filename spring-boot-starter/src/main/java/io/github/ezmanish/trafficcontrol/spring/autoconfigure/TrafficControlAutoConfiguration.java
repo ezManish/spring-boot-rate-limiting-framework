@@ -316,7 +316,7 @@ public class TrafficControlAutoConfiguration {
         var refresh =
             io.lettuce.core.cluster.ClusterTopologyRefreshOptions.builder()
                 .enableAllAdaptiveRefreshTriggers()
-                .enablePeriodicRefresh(java.time.Duration.ofSeconds(30))
+                .enablePeriodicRefresh(cfg.getTopologyRefreshPeriod())
                 .build();
         client.setOptions(
             io.lettuce.core.cluster.ClusterClientOptions.builder()
@@ -440,7 +440,9 @@ public class TrafficControlAutoConfiguration {
       var breaker =
           cbCfg != null
               ? new io.github.ezmanish.trafficcontrol.store.redis.CircuitBreaker(
-                  cbCfg.getFailureThreshold(), cbCfg.getOpenDuration())
+                  cbCfg.getFailureThreshold(),
+                  cbCfg.getOpenDuration(),
+                  properties.getRedis().getCommandTimeout())
               : null;
       return new io.github.ezmanish.trafficcontrol.store.redis.RedisRateLimitStore(
           transport.commands(), null, breaker, properties.getRedis().requireNamespace());
@@ -728,16 +730,13 @@ public class TrafficControlAutoConfiguration {
       PolicyConfigValidator validator,
       ApplicationContext applicationContext) {
     return () -> {
-      boolean hasSecurity = false;
-      try {
-        hasSecurity =
-            applicationContext.containsBean("securityFilterChain")
-                || applicationContext.getBeanNamesForType(
-                            Class.forName("org.springframework.security.web.SecurityFilterChain"))
-                        .length
-                    > 0;
-      } catch (Throwable ignored) {
-      }
+      boolean hasSecurity =
+          properties.getAdmin() != null
+              && properties.getAdmin().isEnabled()
+              && org.springframework.util.ClassUtils.isPresent(
+                  "org.springframework.security.web.SecurityFilterChain",
+                  applicationContext.getClassLoader())
+              && AdminSecurity.covers(applicationContext, properties.getAdmin().getBasePath());
       ValidationResult result =
           validator.validate(properties, hasSecurity, applicationContext.getEnvironment());
 
@@ -781,5 +780,24 @@ public class TrafficControlAutoConfiguration {
       registry.setAvailablePlanResolvers(
           applicationContext.getBeansOfType(PlanResolver.class).keySet());
     };
+  }
+
+  // Isolate the optional Spring Security dependency. Check representative routes at
+  // startup, and still enforce authentication and role on each real admin request.
+  static class AdminSecurity {
+    static boolean covers(ApplicationContext context, String prefix) {
+      var chains =
+          context
+              .getBeanProvider(org.springframework.security.web.SecurityFilterChain.class)
+              .orderedStream()
+              .toList();
+      if (chains.isEmpty()) return false;
+      var proxy = new org.springframework.security.web.FilterChainProxy(chains);
+      for (String route : java.util.List.of("/policies", "/policies/example", "/audit")) {
+        var filters = proxy.getFilters(prefix + route);
+        if (filters == null || filters.isEmpty()) return false;
+      }
+      return true;
+    }
   }
 }

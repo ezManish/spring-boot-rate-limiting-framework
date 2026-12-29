@@ -39,7 +39,7 @@ public class SlidingWindowCounterAlgorithm implements RateLimitAlgorithm {
     long est = (prev * (w - e)) / w + curr;
     long resetAtMs = wsNow + w;
 
-    if (est + cost <= r) {
+    if (cost <= r - est) {
       long newCurr = curr + cost;
       long remaining = Math.max(0L, r - (est + cost));
       SlidingWindowCounterState newState = new SlidingWindowCounterState(prev, newCurr, wsNow);
@@ -47,10 +47,14 @@ public class SlidingWindowCounterAlgorithm implements RateLimitAlgorithm {
     } else {
       long remaining = Math.max(0L, r - est);
       long retryAfterMs;
-      long m = r - curr - cost;
+      long m = cost > r ? -1 : r - cost - curr;
       if (m >= 0 && prev > 0) {
         long wait = (w - ceilDiv((m + 1) * w, prev) + 1) - e;
         retryAfterMs = Math.max(1L, wait);
+      } else if (cost <= r && curr > 0) {
+        // At rollover the full current count becomes the previous count.
+        long decay = w - ceilDiv((r - cost + 1) * w, curr) + 1;
+        retryAfterMs = resetAtMs - nowMs + Math.max(0, decay);
       } else {
         retryAfterMs = resetAtMs - nowMs;
       }

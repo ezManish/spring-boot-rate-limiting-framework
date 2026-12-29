@@ -11,6 +11,10 @@ public class RedisPolicyUpdateBroadcaster implements PolicyUpdateBroadcaster, Po
   private final RedisClusterCommands<String, String> commands;
   private final ObjectMapper mapper;
   private final String key;
+  // Admin failures must not open the admission breaker (or vice versa).
+  private final io.github.ezmanish.trafficcontrol.store.redis.CircuitBreaker writeBreaker =
+      new io.github.ezmanish.trafficcontrol.store.redis.CircuitBreaker();
+  private String commitSha;
   private static final String COMMIT =
       """
     local version = redis.call('HGET', KEYS[1], 'version') or '1'
@@ -55,18 +59,16 @@ public class RedisPolicyUpdateBroadcaster implements PolicyUpdateBroadcaster, Po
     if (next.version() != expected + 1)
       throw new IllegalArgumentException("Policy revision must advance by one");
     try {
-      Long result =
-          commands.eval(
-              COMMIT,
-              ScriptOutputType.INTEGER,
-              new String[] {key, key + ":audit"},
-              Long.toString(expected),
-              Long.toString(next.version()),
-              mapper.writeValueAsString(PolicyRevision.from(next)),
-              previous == null ? "" : mapper.writeValueAsString(previous),
-              mapper.writeValueAsString(entry),
-              key + ":channel");
-      return Long.valueOf(1).equals(result);
+      String[] keys = {key, key + ":audit"};
+      String[] args = {
+        Long.toString(expected),
+        Long.toString(next.version()),
+        mapper.writeValueAsString(PolicyRevision.from(next)),
+        previous == null ? "" : mapper.writeValueAsString(previous),
+        mapper.writeValueAsString(entry),
+        key + ":channel"
+      };
+      return runCommit(keys, args);
     } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
       throw new IllegalArgumentException("Invalid revision", e);
     }
@@ -104,7 +106,34 @@ public class RedisPolicyUpdateBroadcaster implements PolicyUpdateBroadcaster, Po
             "all",
             null,
             json);
-    if (!writeRevision(expected, retained(expected).orElse(null), next, entry))
+    var previous = retained(expected);
+    if (expected == 1 && previous.isEmpty()) {
+      throw new IllegalStateException(
+          "Use commit(previous, next, entry, json) to seed revision 1 before broadcasting");
+    }
+    if (!writeRevision(expected, previous.orElse(null), next, entry))
       throw new ConcurrentModificationException("A different revision is already committed");
+  }
+
+  private synchronized boolean runCommit(String[] keys, String[] args) {
+    if (!writeBreaker.allowRequest())
+      throw new IllegalStateException("Redis policy writer is unavailable");
+    try {
+      if (commitSha == null) commitSha = commands.digest(COMMIT);
+      Long result;
+      try {
+        result = commands.evalsha(commitSha, ScriptOutputType.INTEGER, keys, args);
+      } catch (io.lettuce.core.RedisCommandExecutionException failure) {
+        if (failure.getMessage() == null
+            || !failure.getMessage().toUpperCase(Locale.ROOT).startsWith("NOSCRIPT")) throw failure;
+        // EVAL routes to the owning primary and primes that node's script cache.
+        result = commands.eval(COMMIT, ScriptOutputType.INTEGER, keys, args);
+      }
+      writeBreaker.recordSuccess();
+      return Long.valueOf(1).equals(result);
+    } catch (RuntimeException failure) {
+      writeBreaker.recordFailure();
+      throw failure;
+    }
   }
 }

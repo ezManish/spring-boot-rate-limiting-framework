@@ -5,7 +5,7 @@ description: Rate-limit header formats (LEGACY, IETF, BOTH) and RFC 9457 applica
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-TrafficControl emits standard HTTP rate-limit metadata on allowed and rejected requests (skipping headers on degraded `FAIL_OPEN` pass-throughs and unmatched plan-only bypasses).
+The starter emits quota headers when a rule supplies a result and headers are enabled. Degraded decisions, missing identities and unmatched plan-only bypasses omit quota headers. The problem response writer controls caching and retry hints separately.
 
 ## Rate-Limit Headers (`trafficcontrol.headers.style`)
 
@@ -15,10 +15,12 @@ Configure `trafficcontrol.headers.style` as `LEGACY` *(default)*, `IETF`, or `BO
 |---|---|---|
 | `X-RateLimit-Limit` | `RateLimit-Limit` | Configured limit (or `burst` for Token Bucket / GCRA) of the binding rule |
 | `X-RateLimit-Remaining` | `RateLimit-Remaining` | Remaining permits (`>= 0`) |
-| `X-RateLimit-Reset` | &mdash; | **Unix epoch seconds** when the quota replenishes |
+| `X-RateLimit-Reset` | &mdash; | **Epoch seconds** of the binding rule’s reset, rounded up |
 | &mdash; | `RateLimit-Reset` | **Delta seconds** (`ceil((resetAtMs - nowMs) / 1000)`) from the current request |
-| `Retry-After` *(on reject)* | `Retry-After` *(on reject)* | Wait interval in whole seconds (`>= 1`) |
+| `Retry-After` *(on reject)* | `Retry-After` *(on reject)* | Whole seconds, at least one. Omitted for missing identity. |
 | `Cache-Control: no-store` *(on reject)* | `Cache-Control: no-store` *(on reject)* | Prevents caches and CDNs from storing `429` or `503` denials |
+
+A reset timestamp can be later than the next admission. A five-token bucket refilling at five per minute takes about 60 seconds to refill completely after a burst of five. A single token is available after about 12 seconds. Sliding counters report the next boundary, where a previous-window contribution can remain.
 
 ## RFC 9457 `application/problem+json` Rejections
 
@@ -42,7 +44,7 @@ All rejected requests return `Content-Type: application/problem+json;charset=UTF
       "type": "urn:trafficcontrol:problem:concurrency-limit-exceeded",
       "title": "Too Many Requests",
       "status": 429,
-      "detail": "Concurrent execution limit exceeded.",
+      "detail": "Too many concurrent requests.",
       "retryAfterSeconds": 5
     }
     ```
@@ -54,7 +56,7 @@ All rejected requests return `Content-Type: application/problem+json;charset=UTF
       "type": "urn:trafficcontrol:problem:store-unavailable",
       "title": "Service Unavailable",
       "status": 503,
-      "detail": "Rate limit backing store is temporarily unavailable.",
+      "detail": "Rate limiting is temporarily unavailable.",
       "retryAfterSeconds": 5
     }
     ```
@@ -66,10 +68,10 @@ All rejected requests return `Content-Type: application/problem+json;charset=UTF
       "type": "urn:trafficcontrol:problem:identity-required",
       "title": "Too Many Requests",
       "status": 429,
-      "detail": "Client identity is required for this endpoint."
+      "detail": "A client identity is required for this endpoint."
     }
     ```
   </TabItem>
 </Tabs>
 
-Set `trafficcontrol.problem.expose-details: true` during staging/internal diagnostics to append `policy` and `rule` fields to rejection bodies, or `trafficcontrol.problem.include-instance: true` to include `instance: urn:uuid:...`. Keep `expose-details: false` *(default)* on public internet-facing APIs.
+Both disclosure options default to false. Enabling `trafficcontrol.problem.expose-details` adds available policy and rule names. Enabling `trafficcontrol.problem.include-instance` prefixes a request ID with `urn:uuid:`. In the 1.0.0 candidate, a missing ID or one outside `[A-Za-z0-9._~-]{1,128}` is replaced with a generated UUID.

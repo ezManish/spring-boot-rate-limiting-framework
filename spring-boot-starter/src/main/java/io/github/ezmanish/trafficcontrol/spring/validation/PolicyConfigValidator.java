@@ -58,6 +58,7 @@ public class PolicyConfigValidator {
           "namespace",
           "url",
           "command-timeout",
+          "topology-refresh-period",
           "connect-timeout",
           "username",
           "password",
@@ -198,7 +199,7 @@ public class PolicyConfigValidator {
 
     // V-026: headers.style
     if (props.getHeaders() != null && props.getHeaders().getStyle() != null) {
-      String style = props.getHeaders().getStyle().toUpperCase();
+      String style = props.getHeaders().getStyle().toUpperCase(Locale.ROOT);
       if (!Set.of("LEGACY", "IETF", "BOTH").contains(style)) {
         result.addError(
             "V-026",
@@ -238,6 +239,10 @@ public class PolicyConfigValidator {
     }
 
     // V-002: at least one rate rule, concurrency block, or plan override; at most 8 rules
+    if (policy == null) {
+      result.addError("V-002", path, "Policy cannot be null");
+      return;
+    }
     List<RuleConfig> rules = policy.getRules() != null ? policy.getRules() : List.of();
     boolean hasConcurrency =
         policy.getConcurrency() != null && policy.getConcurrency().getMax() > 0;
@@ -300,7 +305,7 @@ public class PolicyConfigValidator {
           result.addError("V-029", path + ".components", "COMPOSITE components must be distinct");
         }
         for (RateLimitKey comp : comps) {
-          if (!VALID_COMPOSITE_COMPONENTS.contains(comp)) {
+          if (comp == null || !VALID_COMPOSITE_COMPONENTS.contains(comp)) {
             result.addError(
                 "V-029", path + ".components", "Invalid component for COMPOSITE: " + comp);
           }
@@ -320,7 +325,8 @@ public class PolicyConfigValidator {
     for (int i = 0; i < rules.size(); i++) {
       RuleConfig r = rules.get(i);
       String rulePath = path + ".rules[" + i + "]";
-      validateRule(r, i, rulePath, policy.getAlgorithm(), ruleIds, result);
+      if (r == null) result.addError("V-002", rulePath, "Rule cannot be null");
+      else validateRule(r, i, rulePath, policy.getAlgorithm(), ruleIds, result);
     }
 
     // V-028: identical rules warning
@@ -330,6 +336,7 @@ public class PolicyConfigValidator {
       for (int j = i + 1; j < rules.size(); j++) {
         RuleConfig r1 = rules.get(i);
         RuleConfig r2 = rules.get(j);
+        if (r1 == null || r2 == null) continue;
         Algorithm a1 = r1.getAlgorithm() != null ? r1.getAlgorithm() : defaultPolicyAlgo;
         Algorithm a2 = r2.getAlgorithm() != null ? r2.getAlgorithm() : defaultPolicyAlgo;
         long b1 = r1.getBurst() > 0 ? r1.getBurst() : r1.getRequests();
@@ -358,6 +365,10 @@ public class PolicyConfigValidator {
       for (Map.Entry<String, PlanConfig> pe : policy.getPlans().entrySet()) {
         String planPath = path + ".plans." + pe.getKey();
         PlanConfig p = pe.getValue();
+        if (p == null) {
+          result.addError("V-017", planPath, "Plan cannot be null");
+          continue;
+        }
         Algorithm planAlgo = p.getAlgorithm() != null ? p.getAlgorithm() : defaultPolicyAlgo;
         if (p.getRequests() < 1 || p.getRequests() > 1_000_000_000L) {
           result.addError(
@@ -387,6 +398,9 @@ public class PolicyConfigValidator {
                     burst, w.toMillis())
                 || io.github.ezmanish.trafficcontrol.core.api.RateRule.exceedsProductBound(
                     p.getRequests(), w.toMillis())
+                || (planAlgo == Algorithm.GCRA
+                    && io.github.ezmanish.trafficcontrol.core.api.RateRule.exceedsGcraBound(
+                        p.getRequests(), burst, w.toMillis()))
                 || (planAlgo == Algorithm.SLIDING_WINDOW_LOG && p.getRequests() > 10000)) {
               result.addError("V-017", planPath, "Plan exceeds safe algorithm bounds");
             }
@@ -463,7 +477,9 @@ public class PolicyConfigValidator {
     if (policy.getAdaptive() != null && policy.getAdaptive().isEnabled()) {
       AdaptiveConfigProperties ad = policy.getAdaptive();
       String adPath = path + ".adaptive";
-      if (ad.getMinMultiplier() <= 0.0 || ad.getMinMultiplier() >= 1.0) {
+      if (!Double.isFinite(ad.getMinMultiplier())
+          || ad.getMinMultiplier() <= 0.0
+          || ad.getMinMultiplier() >= 1.0) {
         result.addError(
             "V-023",
             adPath + ".min-multiplier",
@@ -564,6 +580,10 @@ public class PolicyConfigValidator {
 
       // V-008: GCRA ceil(window_us / requests) >= 1
       if (algo == Algorithm.GCRA) {
+        if (io.github.ezmanish.trafficcontrol.core.api.RateRule.exceedsGcraBound(
+            r.getRequests(), burst, winMs)) {
+          result.addError("V-008", rulePath, "GCRA burst tolerance exceeds 4x10^15 microseconds");
+        }
         long winUs = winMs * 1000L;
         if (r.getRequests() > winUs) {
           result.addError("V-008", rulePath, "GCRA emission interval T is less than 1us");
@@ -594,7 +614,7 @@ public class PolicyConfigValidator {
         result.addError("V-018", path + ".path", "Path pattern cannot be empty");
       }
 
-      String method = pr.getMethod() != null ? pr.getMethod().toUpperCase() : "*";
+      String method = pr.getMethod() != null ? pr.getMethod().toUpperCase(Locale.ROOT) : "*";
       String key = method + ":" + pr.getPath();
       if (!seen.add(key)) {
         result.addError(
@@ -892,7 +912,7 @@ public class PolicyConfigValidator {
       String location,
       ValidationResult result) {
     if (rl.onFailure() != null && !rl.onFailure().isBlank()) {
-      String fm = rl.onFailure().trim().toUpperCase();
+      String fm = rl.onFailure().trim().toUpperCase(Locale.ROOT);
       if (!"FAIL_OPEN".equals(fm) && !"FAIL_CLOSED".equals(fm)) {
         result.addError(
             "V-015", location + ".onFailure", "onFailure must be FAIL_OPEN or FAIL_CLOSED");
@@ -925,7 +945,7 @@ public class PolicyConfigValidator {
               "V-029", location + ".components", "COMPOSITE components must be distinct");
         }
         for (RateLimitKey comp : comps) {
-          if (!VALID_COMPOSITE_COMPONENTS.contains(comp)) {
+          if (comp == null || !VALID_COMPOSITE_COMPONENTS.contains(comp)) {
             result.addError(
                 "V-029", location + ".components", "Invalid component for COMPOSITE: " + comp);
           }
@@ -1168,7 +1188,8 @@ public class PolicyConfigValidator {
     String bestMatch = null;
     int minDistance = Integer.MAX_VALUE;
     for (String candidate : candidates) {
-      int dist = levenshteinDistance(input.toLowerCase(), candidate.toLowerCase());
+      int dist =
+          levenshteinDistance(input.toLowerCase(Locale.ROOT), candidate.toLowerCase(Locale.ROOT));
       if (dist < minDistance && dist <= 3) {
         minDistance = dist;
         bestMatch = candidate;

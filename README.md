@@ -9,6 +9,10 @@
 </p>
 
 <p align="center">
+  Created and maintained by <strong><a href="https://github.com/ezManish">Manish Kumar</a></strong> and <strong><a href="https://github.com/Ishita-Katiyar-06">Ishita Katiyar</a></strong>
+</p>
+
+<p align="center">
   <a href="https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/workflows/ci.yml"><img src="https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://central.sonatype.com/artifact/io.github.ezmanish/trafficcontrol-bom"><img src="https://img.shields.io/maven-central/v/io.github.ezmanish/trafficcontrol-bom?versionPrefix=0.1.0" alt="Maven Central" /></a>
   <a href="https://opensource.org/licenses/Apache-2.0"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License" /></a>
@@ -37,7 +41,10 @@
 - **Java:** 21+
 - **Spring Boot:** 3.5.x (`spring-boot-starter-web` Servlet MVC)
 - **Redis (optional, for distributed mode):** Redis `6.2`, `7`, or `8` (Standalone or Cluster)
-- **Latest Maven Central version:** `0.1.0`
+- **Maven Central examples:** `0.1.0`
+- **Source candidate:** `1.0.0` (publication pending)
+
+To evaluate 1.0.0, run `mvn -B install` from this checkout and change the BOM version below to `1.0.0`. For a local Gradle build, include `mavenLocal()` in the repositories. Review the [migration notes](CHANGELOG.md#100-candidate) and [release checks](docs/18_CI_CD.md#4-release).
 
 | Artifact | Purpose |
 |---|---|
@@ -177,15 +184,22 @@ Full raw benchmark logs and methodology live in [docs/24_EVALUATION_REPORT.md](d
 
 ---
 
-## Known `0.1.0` Scope & Limitations
+The 1.0.0 candidate completed five sustained HTTP trials at 10,000 requests/s in each of four single-host configurations. Only the local store handled every arrival in a one-minute spike at 30,000/s. One Redis-backed application enforced all 1.44 million requests in two hours at 200/s. At 3,000/s with shared Redis, the single-host run passed two hours and the Azure run stopped after 75 minutes at the error threshold. See the [workloads and limitations](docs/28_VERIFICATION.md) and [upgrade notes](CHANGELOG.md#100-candidate).
 
-- **Spring MVC Servlet only:** Spring WebFlux / reactive `WebFilter` is planned post-`0.1.0`.
+## 1.0.0 scope and limitations
+
+- **Spring MVC Servlet only:** The starter does not provide a reactive WebFlux filter.
 - **Redis topologies:** Supports Standalone Redis and Redis Cluster (`cluster: true`); Redis Sentinel URIs are not yet supported.
 - **Default adaptive telemetry scope:** Built-in `HttpAdaptiveTelemetry` aggregates one latency/5xx window across matched servlet requests. Applications running *multiple* independent `adaptive.enabled: true` policies should supply a policy-scoped `AdaptiveSignalProvider` bean.
 - **Runtime Admin scope:** `PolicyAdminController` manages named `policies` (`PUT`/`DELETE`/`POST /rollback`/`GET /audit`); modifying URL `rules[]` mappings requires updating configuration on restart.
 - **Spring Framework baseline:** Built on Spring Boot `3.5.16` / Spring Framework `6.2.19` with BOM overrides documented in [DEPENDENCY_OVERRIDES.md](DEPENDENCY_OVERRIDES.md).
 
 ---
+
+## Examples and integration tests
+
+- [Demo application](demo/) builds in the main Maven reactor. Run the [Windows PowerShell showcase](demo/run-showcase.ps1) with `.\demo\run-showcase.ps1` to try the workspace build.
+- [Standalone consumer](integration-tests/consumer/README.md) resolves TrafficControl artifacts through its own Maven build. Run `mvn -f integration-tests/consumer/pom.xml verify` to check the default release.
 
 ## Documentation Index
 
@@ -198,6 +212,27 @@ Full raw benchmark logs and methodology live in [docs/24_EVALUATION_REPORT.md](d
 
 ### Architecture & Design Specifications
 Full engineering specs (`00`–`22`) live under [`docs/`](docs/README.md), including [05 — API Specification](docs/05_API_SPECIFICATION.md), [06 — Policy Specification](docs/06_POLICY_SPECIFICATION.md), [19 — Algorithm Specification](docs/19_ALGORITHM_SPECIFICATION.md), [20 — Redis Lua Contract](docs/20_REDIS_LUA_CONTRACT.md), and [21 — Adaptive Specification](docs/21_ADAPTIVE_SPECIFICATION.md).
+
+## Creators & Maintainers
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="https://avatars.githubusercontent.com/u/193204489?s=160" width="80" height="80" alt="" /><br />
+      <strong>Manish Kumar</strong><br />
+      Co-creator &amp; Maintainer<br />
+      <a href="https://github.com/ezManish">GitHub</a> · <a href="https://www.linkedin.com/in/manish-kumar-16a2b932a/">LinkedIn</a> · <a href="https://ezmanish.vercel.app/">Portfolio</a>
+    </td>
+    <td align="center" width="50%">
+      <img src="https://avatars.githubusercontent.com/u/101467106?s=160" width="80" height="80" alt="" /><br />
+      <strong>Ishita Katiyar</strong><br />
+      Co-creator &amp; Maintainer<br />
+      <a href="https://github.com/Ishita-Katiyar-06">GitHub</a> · <a href="https://www.linkedin.com/in/ishita-katiyar-backend-developer/">LinkedIn</a> · <a href="https://ishita-katiyar-06.github.io/Portfolio/">Portfolio</a>
+    </td>
+  </tr>
+</table>
+
+[Authors](AUTHORS.md) · [Cite TrafficControl](CITATION.cff) · [Contributing](CONTRIBUTING.md)
 
 ## License
 

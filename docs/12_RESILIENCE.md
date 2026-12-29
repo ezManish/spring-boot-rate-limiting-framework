@@ -1,53 +1,29 @@
 # 12 — Resilience
 
-Principle: the rate limiter must never be the reason the application fails unexpectedly — and for sensitive routes must never silently stop protecting.
+## 1. Failure handling
 
-## 1. Failure Modes & Responses
-| Failure | Detection | Response |
-|---|---|---|
-| Redis unreachable | connect/IO exception | Apply policy failure mode |
-| Redis slow | command timeout (e.g. 50–100 ms [Assumption]) | Treated as failure |
-| Repeated failures | breaker threshold | Breaker OPEN: skip Redis, apply failure mode instantly |
-| Redis recovers | half-open probe | Close breaker on success |
-| Lua script missing (NOSCRIPT after restart/failover) | error code | Reload script (EVALSHA→EVAL fallback), retry once |
-| Redis failover (replica promoted) | transient errors | Breaker + retry; counters may reset (documented) |
-| Cluster slot move (MOVED/ASK) | redirect | Client handles; hash tags keep keys co-located |
-| Instance crash mid-request | n/a | Concurrency lease TTL reclaims permit |
-| Lease release call fails | error/timeout | Request unaffected; WARN + metric; one background retry; TTL reclaims (`07 §10`) |
-| Lease expires before request ends | `ZREM` returns 0 | Metric; heartbeat/larger TTL; temporary over-admission accepted |
-| Bad policy update (admin API or pub/sub) | validation failure | Reject snapshot, keep last-known-good; record in audit log |
-| Pub/sub message lost | version poll | Converge via periodic poll |
-| Clock skew | n/a | Redis TIME only |
+| Event | Behavior |
+|---|---|
+| Redis connection failure or timeout | Apply the policy failure mode, falling back to the global setting. A timeout can leave the client uncertain whether a write reached Redis. |
+| Open breaker | Skip the store attempt and apply the failure mode. |
+| Missing Lua script | On NOSCRIPT, reload with SCRIPT LOAD and retry EVALSHA once. |
+| Invalid script version, arguments or CROSSSLOT | Apply failure handling and investigate configuration or code. These errors do not count toward the Redis outage threshold. |
+| Redis promotion | The cluster client refreshes its topology. Recovery depends on election time, connection timeouts, discovery and breaker state. Asynchronous replication can lose recent decisions. |
+| Application crash | Unreleased permits expire. Local quota state disappears when its owning process stops. |
+| Rejected admin update | The existing revision stays active. Inspect the HTTP status and validation details. |
+| Missed policy notification | Periodic polling checks for a newer revision. |
 
-## 2. FAIL_OPEN vs FAIL_CLOSED
-| Mode | Use for | Trade-off |
-|---|---|---|
-| FAIL_OPEN | Read/product APIs | Availability over protection; abuse possible in outage |
-| FAIL_CLOSED | login, OTP, payments | Protection over availability; returns 429 (configurable) with problem type `store-unavailable` so it is distinguishable from quota rejections |
-Optional **local fallback** [Assumption]: during outage, use per-instance local limiter (limit/N instances) instead of pure open/closed.
+## 2. Policy choices
 
-## 4. Circuit Breaker
-States: CLOSED → (failure rate ≥ threshold over window) → OPEN → (wait duration) → HALF_OPEN → (k probe successes) → CLOSED / (failure) → OPEN.
-Defaults [Assumption]: 50% failures over 20 calls, 10s open, 3 probes. Configurable; state exported as metric.
+The global default is `FAIL_OPEN`. A degraded admission proceeds without quota headers. For a route that must stop when the store is unavailable, select `FAIL_CLOSED`. The default rejection is 429 with a `store-unavailable` problem. Set `trafficcontrol.fail-closed-status=503` to distinguish outages by HTTP status. The starter has no automatic Redis-to-local fallback.
 
-## 5. Concurrency Lease Safety
-Permits carry expiry; acquired inside the same atomic script as the rate rules and reaped on each acquire. TTL must exceed max handler time; otherwise permit expires early (documented trade-off). Release in `afterCompletion` always.
+## 3. Circuit breaker
 
-## 6. Policy Snapshot Safety
-Immutable snapshots + atomic reference swap → no torn reads. Version monotonic; older versions ignored. In-flight requests unaffected.
+Five consecutive qualifying failures open the breaker by default. After five seconds a single caller can probe recovery. A successful probe closes the breaker. A failed or abandoned probe allows subsequent recovery attempts. Configure `failure-threshold` and `open-duration` under `trafficcontrol.redis.circuit-breaker`. See the [breaker implementation](../store-redis/src/main/java/io/github/ezmanish/trafficcontrol/store/redis/CircuitBreaker.java).
 
-## 7. Adaptive Safety
-Bounded by min/max factor; rate-of-change limit to prevent oscillation; kill switch via config; defaults off.
+## 4. Operational boundaries
 
-## 8. Backpressure on Redis
-Single Lua call per decision; connection pool bounded; timeouts mandatory; no retries on hot path beyond one NOSCRIPT retry.
-
-## 9. Chaos Tests
-Mapped to TC-060..065, TC-052, TC-071..073 using Toxiproxy and container stop/start.
-
-## 10. Runbook (short)
-| Symptom | Check | Action |
-|---|---|---|
-| All requests allowed unexpectedly | `trafficcontrol.breaker.state`, `trafficcontrol.degraded` | Check Redis; fix; consider FAIL_CLOSED for critical |
-| Sudden 429s | policy version drift | Verify snapshot, rollback version |
-| Permits stuck | `trafficcontrol.concurrency.leaked` | Lower lease TTL; check handler durations |
+- Normal Redis admission takes one script evaluation. Loading, retries, concurrency waits, renewals and releases add work.
+- Choose lease TTLs with handler duration and transient outages in mind. A lost renewal can let the lease expire while the handler is still active. See [concurrency leases](07_DATA_MODEL.md#7-concurrency-lease-semantics).
+- Redis TIME provides the decision clock on each owning server. Monitor synchronization across hosts, especially after promotion. Local decisions and relative reset headers can use the application clock.
+- Review the [runbook](23_OPERATIONS_RUNBOOK.md), [cluster drills](26_SCALE_VERIFICATION.md) and [multi-host results](28_VERIFICATION.md) before choosing deployment-specific timeouts.

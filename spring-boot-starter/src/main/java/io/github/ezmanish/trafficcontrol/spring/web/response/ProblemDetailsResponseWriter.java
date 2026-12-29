@@ -85,7 +85,7 @@ public class ProblemDetailsResponseWriter {
 
     if (problemConfig.isIncludeInstance()) {
       String requestId = request.getHeader("X-Request-Id");
-      if (requestId == null || requestId.isBlank()) {
+      if (requestId == null || !requestId.matches("[A-Za-z0-9._~-]{1,128}")) {
         requestId = UUID.randomUUID().toString();
       }
       body.put("instance", "urn:uuid:" + requestId);

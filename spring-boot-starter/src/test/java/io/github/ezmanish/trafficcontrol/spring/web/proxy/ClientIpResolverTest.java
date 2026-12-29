@@ -45,4 +45,60 @@ class ClientIpResolverTest {
     String ip = resolver.resolveClientIp(request);
     assertThat(ip).isEqualTo("198.51.100.5");
   }
+
+  @Test
+  void repeatedLinesAndCommaListsHaveSameTrustBoundary() {
+    var resolver = new ClientIpResolver(List.of("10.0.0.0/8"));
+    var request = new MockHttpServletRequest();
+    request.setRemoteAddr("10.0.0.2");
+    request.addHeader("X-Forwarded-For", "198.51.100.22");
+    request.addHeader("X-Forwarded-For", "203.0.113.99, 10.0.0.1");
+    assertThat(resolver.resolveClientIp(request)).isEqualTo("203.0.113.99");
+    request.addHeader("Forwarded", "for=198.51.100.22");
+    assertThat(resolver.resolveClientIp(request)).isEqualTo("10.0.0.2");
+  }
+
+  @Test
+  void forwardedSupportsQuotedPortsAndRejectsAmbiguousHops() {
+    var resolver = new ClientIpResolver(List.of("10.0.0.0/8"));
+    var request = new MockHttpServletRequest();
+    request.setRemoteAddr("10.0.0.2");
+    request.addHeader("Forwarded", "for=198.51.100.22");
+    request.addHeader("Forwarded", "by=\"a,b;c\";For=\"[2001:db8::1]:443\",for=10.0.0.1");
+    assertThat(resolver.resolveClientIp(request)).isEqualTo("2001:db8::1");
+    request.addHeader("Forwarded", "for=\"203.0.113.99:1234\"");
+    assertThat(resolver.resolveClientIp(request)).isEqualTo("203.0.113.99");
+    request.addHeader("Forwarded", "for=unknown");
+    assertThat(resolver.resolveClientIp(request)).isEqualTo("10.0.0.2");
+    request.setRemoteAddr("192.0.2.3");
+    assertThat(resolver.resolveClientIp(request)).isEqualTo("192.0.2.3");
+  }
+
+  @Test
+  void literalParserPreservesStrictTrustBoundaries() {
+    for (String invalid :
+        List.of(
+            "",
+            "01.2.3.4",
+            "0.0.00.0",
+            "256.0.0.0",
+            "1..2.3",
+            "1.2.3",
+            "1.2.3.4.",
+            "1.2.3.4.5",
+            "1.2.3.",
+            "+1.2.3.4",
+            "１.2.3.4",
+            "example.com",
+            "fe80::1%eth0",
+            "1:2:3")) {
+      assertThat(CidrMatcher.parseLiteral(invalid)).as(invalid).isNull();
+    }
+    var matcher = new CidrMatcher(List.of("192.0.2.128/25", "2001:db8::/32", "0.0.0.0"));
+    assertThat(matcher.matches("192.0.2.127")).isFalse();
+    assertThat(matcher.matches("192.0.2.255")).isTrue();
+    assertThat(matcher.matches("0.0.0.0")).isTrue();
+    assertThat(matcher.matches("2001:db8::1")).isTrue();
+    assertThat(matcher.matches("2001:db9::1")).isFalse();
+  }
 }

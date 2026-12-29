@@ -1,0 +1,96 @@
+=== finaltests ===
+[INFO] Tests run: 54, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 19, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 102, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+=== mavenclusterfinal ===
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+=== clusterfinal ===
+started 18110 redis-cluster 86449
+started 18111 redis-cluster 86591
+shared quota [200, 200, 200, 200, 200, 429]
+flushed scripts
+30 max-stack decisions, key counts ['108', '89', '98', '98', '108', '89']
+initial "1"
+synced "2"
+ETag race [200, 412]
+rollback versions 2 and 1 passed
+evicted revision 404, audit records 24
+dropped subscribers 3
+pubsub recovery {'store': 'redis', 'policyVersion': 26, 'policiesCount': 41, 'circuitBreaker': 'CLOSED'}
+slot 9463 7002 7001 200 4
+slot 9463 7002 7001 200 3
+planned target 7001 replica 7005
+traffic (status, enforced) Counter({(200, True): 25})
+promoted 7005
+recovered {'store': 'redis', 'policyVersion': 26, 'policiesCount': 41, 'circuitBreaker': 'CLOSED'}
+hard target 7005 replica 7001
+traffic (status, enforced) Counter({(200, False): 28, (200, True): 22})
+promoted 7001
+recovered {'store': 'redis', 'policyVersion': 26, 'policiesCount': 41, 'circuitBreaker': 'CLOSED'}
+outage [200, 200, 200, 503] {'store': 'redis', 'policyVersion': 26, 'policiesCount': 41, 'circuitBreaker': 'OPEN', 'reason': 'Redis circuit breaker is OPEN'}
+post outage {'store': 'redis', 'policyVersion': 26, 'policiesCount': 41, 'circuitBreaker': 'CLOSED'}
+
+=== acl ===
+started 18120 redis-cluster 84446
+started 18121 redis-cluster 84527
+restricted ACL quota [200, 200, 200, 200, 200, 429]
+restricted ACL policy sync "2"
+shared admin limit including 2 previous calls Counter({200: 58, 429: 5})
+started 18122 redis-cluster 85362
+scripting denied [200, 200, 503] {'store': 'redis', 'policyVersion': 2, 'policiesCount': 41, 'circuitBreaker': 'OPEN', 'reason': 'Redis circuit breaker is OPEN'}
+
+=== extra ===
+started 18130 redis 84618
+eviction pressure 1
+['used_memory_human:10.60M', 'evicted_keys:384']
+admin keys retained 2 "2"
+read-only replica [429, 429, 429] {'store': 'redis', 'policyVersion': 2, 'policiesCount': 41, 'circuitBreaker': 'OPEN', 'reason': 'Redis circuit breaker is OPEN'}
+recovered after promotion {'store': 'redis', 'policyVersion': 2, 'policiesCount': 41, 'circuitBreaker': 'CLOSED'}
+
+=== tlsfinal ===
+started 18101 redis 89162
+trusted TLS [200, 200, 200, 200, 200, 429] 200
+started 18102 redis 89748
+untrusted TLS [200, 200, 503] 503
+
+=== loadfinal ===
+started 18080 local 85121
+18080 32 Counter({200: 6000}) elapsed 3.79 rps 1584.7 p50/95/99/max ms [18.55, 38.46, 53.09, 87.14]
+race Counter({429: 61, 200: 3})
+started 18090 redis 85795
+18090 32 Counter({200: 6000}) elapsed 3.03 rps 1983.3 p50/95/99/max ms [14.72, 29.75, 39.76, 65.58]
+race Counter({429: 61, 200: 3})
+started 18091 redis 86077
+wait 280 waiter 200 0.287 holder 200
+wait 950 waiter 429 0.612 holder 200
+renew 7200 waiter 429 0.015 holder 200
+started 18092 redis 86549
+18092 64 Counter({200: 2000}) elapsed 1.77 rps 1131.3 p50/95/99/max ms [53.37, 103.59, 122.65, 204.55]
+race Counter({429: 61, 200: 3})
+VT lease 200
+rssKiB 338552 elapsed 15.0
+rssKiB 241768 elapsed 30.1
+rssKiB 243720 elapsed 45.1
+rssKiB 245196 elapsed 60.1
+18092 32 Counter({200: 133137}) elapsed 60.11 rps 2214.8 p50/95/99/max ms [11.98, 32.81, 49.39, 122.55]
+['used_memory_human:12.05M', 'total_commands_processed:1718719', 'rejected_connections:0', 'evicted_keys:0']
+
+=== solo ===
+started 18093 redis 91701
+18093 64 Counter({200: 2000}) elapsed 1.23 rps 1628.4 p50/95/99/max ms [36.03, 65.19, 112.85, 122.58]
+race Counter({429: 61, 200: 3})
+rssKiB 342056 elapsed 15.0
+rssKiB 342532 elapsed 30.0
+rssKiB 342764 elapsed 45.0
+rssKiB 343056 elapsed 60.0
+18093 32 Counter({200: 203568}) elapsed 60.05 rps 3390.2 p50/95/99/max ms [8.89, 16.52, 20.94, 67.76]
+['used_memory_human:17.40M', 'total_commands_processed:2746888', 'rejected_connections:0', 'evicted_keys:0']

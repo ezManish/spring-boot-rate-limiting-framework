@@ -8,7 +8,6 @@ import io.github.ezmanish.trafficcontrol.core.spi.StoreResult;
 import io.lettuce.core.RedisCommandExecutionException;
 import io.lettuce.core.api.sync.RedisCommands;
 import io.lettuce.core.cluster.api.sync.RedisClusterCommands;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -62,6 +61,7 @@ public class RedisRateLimitStore implements RateLimitStore {
       long cost,
       ConcurrencyRule concurrency,
       String eventId) {
+    if (cost <= 0) throw new IllegalArgumentException("Cost must be positive");
 
     List<RateRule> safeRules = rules != null ? rules : List.of();
     boolean hasConc = concurrency != null && concurrency.max() > 0;
@@ -70,57 +70,51 @@ public class RedisRateLimitStore implements RateLimitStore {
       return StoreResult.allow(0, 0L, 0L, 0L, null);
     }
 
-    if (!circuitBreaker.allowRequest()) {
+    // Lua expects five fixed arguments, five per rule and three for an optional lease.
+    String[] keys = new String[n + (hasConc ? 1 : 0)];
+    String[] args = new String[5 + 5 * n + (hasConc ? 3 : 0)];
+    args[0] = "1";
+    args[1] = Integer.toString(n);
+    args[2] = hasConc ? "1" : "0";
+    args[3] = Long.toString(cost);
+    boolean needsEventId = hasConc;
+    int keyIndex = 0;
+    int arg = 5;
+    for (RateRule rule : safeRules) {
+      keys[keyIndex++] =
+          namespace
+              + ":"
+              + RedisKeyFormatter.formatRuleKey(
+                  clientKey, policyName, "rule:" + rule.algorithm().name() + ":" + rule.id());
+      needsEventId |= rule.algorithm() == Algorithm.SLIDING_WINDOW_LOG;
+      args[arg++] = Integer.toString(toAlgoId(rule.algorithm()));
+      args[arg++] = Long.toString(rule.requests());
+      args[arg++] = Long.toString(rule.window().toMillis());
+      args[arg++] = Long.toString(rule.burst());
+      args[arg++] = "0"; // reserved
+    }
+    if (hasConc) {
+      keys[n] = namespace + ":" + RedisKeyFormatter.formatConcurrencyKey(clientKey, policyName);
+      long leaseTtlMs = concurrency.leaseTtl().toMillis();
+      args[arg++] = Integer.toString(concurrency.max());
+      args[arg++] = Long.toString(leaseTtlMs);
+      args[arg] = Long.toString(leaseTtlMs + 10000);
+    }
+    // Lua requires a nonempty argument but only stores IDs for log entries and leases.
+    String effectiveEventId = eventId;
+    if (effectiveEventId == null || effectiveEventId.isBlank()) {
+      effectiveEventId = needsEventId ? java.util.UUID.randomUUID().toString() : "-";
+    }
+    args[4] = effectiveEventId;
+
+    long ticket = circuitBreaker.acquire();
+    if (ticket == -1) {
       throw new RedisStoreUnavailableException(
           "Redis circuit breaker is open", circuitBreaker.getRemainingWaitMs());
     }
 
-    // Build KEYS with {clientKey} hash tags to ensure exact slot alignment in Redis Cluster
-    List<String> keyList = new ArrayList<>(n + (hasConc ? 1 : 0));
-    for (RateRule rule : safeRules) {
-      keyList.add(
-          namespace
-              + ":"
-              + RedisKeyFormatter.formatRuleKey(
-                  clientKey, policyName, "rule:" + rule.algorithm().name() + ":" + rule.id()));
-    }
-    if (hasConc) {
-      keyList.add(namespace + ":" + RedisKeyFormatter.formatConcurrencyKey(clientKey, policyName));
-    }
-    String[] keys = keyList.toArray(new String[0]);
-
-    // Build ARGV
-    String effectiveEventId =
-        (eventId != null && !eventId.isBlank()) ? eventId : java.util.UUID.randomUUID().toString();
-    List<String> argList = new ArrayList<>();
-    argList.add("1"); // ARGV[1]: script_version
-    argList.add(String.valueOf(n)); // ARGV[2]: n
-    argList.add(hasConc ? "1" : "0"); // ARGV[3]: has_conc
-    argList.add(String.valueOf(Math.max(1, cost))); // ARGV[4]: cost
-    argList.add(effectiveEventId); // ARGV[5]: event_id
-
-    // Rule parameters: algo_id, requests, window_ms, burst, reserved
-    for (RateRule rule : safeRules) {
-      argList.add(String.valueOf(toAlgoId(rule.algorithm())));
-      argList.add(String.valueOf(rule.requests()));
-      argList.add(String.valueOf(rule.window().toMillis()));
-      argList.add(String.valueOf(rule.burst()));
-      argList.add("0"); // reserved
-    }
-
-    // Concurrency parameters: max, lease_ttl_ms, key_ttl_ms
-    if (hasConc) {
-      argList.add(String.valueOf(concurrency.max()));
-      long leaseTtlMs = concurrency.leaseTtl().toMillis();
-      argList.add(String.valueOf(leaseTtlMs));
-      argList.add(String.valueOf(leaseTtlMs + 10000)); // key TTL
-    }
-    String[] args = argList.toArray(new String[0]);
-
     try {
       List<Long> result = scriptManager.evalDecide(commands, keys, args);
-      circuitBreaker.recordSuccess();
-
       // Output format: [allowed, binding_rule, reason, remaining, limit, reset_at_ms,
       // retry_after_ms, now_ms]
       boolean allowed = result.get(0) == 1L;
@@ -132,10 +126,13 @@ public class RedisRateLimitStore implements RateLimitStore {
       long retryAfterMs = result.get(6);
       String permitId = (allowed && hasConc) ? effectiveEventId : null;
 
+      circuitBreaker.recordSuccess(ticket);
       return new StoreResult(
           allowed, bindingRuleIndex, reason, remaining, limit, resetAtMs, retryAfterMs, permitId);
-    } catch (Throwable t) {
+    } catch (Exception t) {
+      restoreInterrupt(t);
       if (isDeterministicScriptError(t)) {
+        circuitBreaker.recordSuccess(ticket);
         log.error(
             "Redis script or slot contract error for key {} (not tripping circuit breaker): {}",
             clientKey,
@@ -143,7 +140,7 @@ public class RedisRateLimitStore implements RateLimitStore {
         throw new RedisStoreUnavailableException(
             "Redis script contract error: " + t.getMessage(), 0);
       }
-      circuitBreaker.recordFailure();
+      circuitBreaker.recordFailure(ticket);
       log.error(
           "Failed to execute rate limit decision script against Redis for key: {}", clientKey, t);
       throw new RedisStoreUnavailableException(
@@ -160,7 +157,8 @@ public class RedisRateLimitStore implements RateLimitStore {
       String concKey =
           namespace + ":" + RedisKeyFormatter.formatConcurrencyKey(clientKey, policyName);
       commands.zrem(concKey, permitId);
-    } catch (Throwable t) {
+    } catch (Exception t) {
+      restoreInterrupt(t);
       // TC-055: Release failure is logged, permit will be reclaimed by lease TTL
       log.warn(
           "Failed to release concurrency permit in Redis (key={}, permit={}): {}",
@@ -172,7 +170,9 @@ public class RedisRateLimitStore implements RateLimitStore {
 
   @Override
   public boolean renew(String clientKey, String policyName, String permitId, long ttlMillis) {
-    if (!circuitBreaker.allowRequest()) {
+    if (permitId == null || permitId.isBlank() || ttlMillis <= 0) return false;
+    long ticket = circuitBreaker.acquire();
+    if (ticket == -1) {
       return false;
     }
     try {
@@ -184,10 +184,12 @@ public class RedisRateLimitStore implements RateLimitStore {
                       commands,
                       new String[] {key},
                       new String[] {permitId, Long.toString(ttlMillis)}));
-      circuitBreaker.recordSuccess();
+      circuitBreaker.recordSuccess(ticket);
       return extended;
-    } catch (Throwable t) {
-      circuitBreaker.recordFailure();
+    } catch (Exception t) {
+      restoreInterrupt(t);
+      if (isDeterministicScriptError(t)) circuitBreaker.recordSuccess(ticket);
+      else circuitBreaker.recordFailure(ticket);
       log.warn(
           "Failed to renew concurrency permit in Redis (key={}, permit={}): {}",
           clientKey,
@@ -219,7 +221,9 @@ public class RedisRateLimitStore implements RateLimitStore {
     String msg = t.getMessage().toUpperCase(Locale.ROOT);
     return msg.contains("TC_ERR_ARGS")
         || msg.contains("TC_ERR_VERSION")
-        || msg.contains("CROSSSLOT");
+        || msg.contains("CROSSSLOT")
+        || msg.startsWith("ERR USER_SCRIPT:")
+        || msg.startsWith("ERR ERROR COMPILING SCRIPT");
   }
 
   private int toAlgoId(Algorithm algo) {
@@ -233,5 +237,11 @@ public class RedisRateLimitStore implements RateLimitStore {
       case SLIDING_WINDOW_COUNTER -> 4;
       case SLIDING_WINDOW_LOG -> 5;
     };
+  }
+
+  private static void restoreInterrupt(Exception error) {
+    if (error instanceof InterruptedException
+        || error instanceof io.lettuce.core.RedisCommandInterruptedException
+        || error.getCause() instanceof InterruptedException) Thread.currentThread().interrupt();
   }
 }

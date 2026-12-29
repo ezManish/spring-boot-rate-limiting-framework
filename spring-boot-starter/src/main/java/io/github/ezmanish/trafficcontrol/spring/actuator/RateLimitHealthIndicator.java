@@ -47,9 +47,7 @@ public class RateLimitHealthIndicator implements HealthIndicator {
                       == io.github.ezmanish.trafficcontrol.core.api.FailMode.FAIL_CLOSED
                   || policyRegistry.hasAnyFailClosed();
           if (failClosedActive) {
-            builder
-                .down()
-                .withDetail("reason", "Redis circuit breaker is OPEN (FAIL_CLOSED active)");
+            builder.down().withDetail("reason", "Redis circuit breaker is OPEN");
           } else {
             builder
                 .withDetail("degraded", true)

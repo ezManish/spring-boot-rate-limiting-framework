@@ -38,6 +38,27 @@ class RedisRateLimitStoreTest {
   }
 
   @Test
+  void scriptArgumentsUseUniqueIdsOnlyWhenNeeded() {
+    var bucket = RateRule.of("b", Algorithm.TOKEN_BUCKET, 5, Duration.ofSeconds(1));
+    var logRule = RateRule.of("l", Algorithm.SLIDING_WINDOW_LOG, 5, Duration.ofSeconds(1));
+    when(scriptManager.evalDecide(eq(commands), any(), any()))
+        .thenReturn(List.of(1L, 1L, 0L, 4L, 5L, 1000L, 0L, 0L));
+    store.tryConsume("client", "api", List.of(bucket), 1, null, "");
+    store.tryConsume("client", "api", List.of(bucket, logRule), 1, null, null);
+    store.tryConsume("client", "api", List.of(bucket, logRule), 1, null, "");
+    store.tryConsume("client", "api", List.of(bucket), 1, ConcurrencyRule.of(2), "permit");
+    var capture = org.mockito.ArgumentCaptor.forClass(String[].class);
+    verify(scriptManager, times(4)).evalDecide(eq(commands), any(), capture.capture());
+    var calls = capture.getAllValues();
+    assertThat(calls.get(0)).containsExactly("1", "1", "0", "1", "-", "1", "5", "1000", "5", "0");
+    assertThat(calls.get(1)[4]).isNotBlank().isNotEqualTo("-").isNotEqualTo(calls.get(2)[4]);
+    assertThat(calls.get(2)[4]).isNotBlank().isNotEqualTo("-");
+    assertThat(calls.get(3))
+        .containsExactly(
+            "1", "1", "1", "1", "permit", "1", "5", "1000", "5", "0", "2", "30000", "40000");
+  }
+
+  @Test
   @DisplayName("TC-020: Allowed decision maps 8 integers from Lua script into StoreResult")
   void testAllowedDecisionMapping() {
     RateRule rule = new RateRule("r1", Algorithm.TOKEN_BUCKET, 10, Duration.ofSeconds(1), 10);
@@ -176,5 +197,32 @@ class RedisRateLimitStoreTest {
     assertThatThrownBy(
             () -> new RedisRateLimitStore(commands, scriptManager, circuitBreaker, "bad{ns}"))
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void deterministicErrorsResolveProbeWithoutOpeningBreaker() {
+    var breaker = new CircuitBreaker(1, Duration.ZERO);
+    var redis = new RedisRateLimitStore(commands, scriptManager, breaker);
+    breaker.recordFailure();
+    when(scriptManager.evalDecide(any(), any(), any()))
+        .thenThrow(new RedisCommandExecutionException("TC_ERR_VERSION"));
+    assertThatThrownBy(() -> redis.tryConsume("u", "p", List.of(), 1, ConcurrencyRule.of(1), "id"))
+        .isInstanceOf(RedisStoreUnavailableException.class);
+    assertThat(breaker.getState()).isEqualTo(CircuitBreaker.State.CLOSED);
+    when(scriptManager.evalLeaseExtend(any(), any(), any()))
+        .thenThrow(new RedisCommandExecutionException("TC_ERR_ARGS"));
+    assertThat(redis.renew("u", "p", "id", 1000)).isFalse();
+    assertThat(breaker.getState()).isEqualTo(CircuitBreaker.State.CLOSED);
+  }
+
+  @Test
+  void directStoreCallsRejectNonpositiveCost() {
+    for (long cost : new long[] {0, -1}) {
+      org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
+          .isThrownBy(
+              () ->
+                  store.tryConsume(
+                      "u", "p", List.of(RateRule.of(1, Duration.ofSeconds(1))), cost, null, "evt"));
+    }
   }
 }
