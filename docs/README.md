@@ -1,6 +1,6 @@
 # TrafficControl documentation
 
-Start with the [quickstart](QUICKSTART.md) or browse the [searchable documentation site](https://ezmanish.github.io/spring-boot-rate-limiting-framework/). The [changelog](../CHANGELOG.md) lists migration steps for the 1.0.0 candidate.
+Start with the [quickstart](QUICKSTART.md) or browse the [searchable documentation site](https://ezmanish.github.io/spring-boot-rate-limiting-framework/). The [changelog](../CHANGELOG.md) lists migration steps for the 1.0.0 release.
 
 ## Use and operate TrafficControl
 

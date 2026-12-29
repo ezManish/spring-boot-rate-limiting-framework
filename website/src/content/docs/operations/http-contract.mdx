@@ -74,4 +74,4 @@ All rejected requests return `Content-Type: application/problem+json;charset=UTF
   </TabItem>
 </Tabs>
 
-Both disclosure options default to false. Enabling `trafficcontrol.problem.expose-details` adds available policy and rule names. Enabling `trafficcontrol.problem.include-instance` prefixes a request ID with `urn:uuid:`. In the 1.0.0 candidate, a missing ID or one outside `[A-Za-z0-9._~-]{1,128}` is replaced with a generated UUID.
+Both disclosure options default to false. Enabling `trafficcontrol.problem.expose-details` adds available policy and rule names. Enabling `trafficcontrol.problem.include-instance` prefixes a request ID with `urn:uuid:`. In the 1.0.0 release, a missing ID or one outside `[A-Za-z0-9._~-]{1,128}` is replaced with a generated UUID.

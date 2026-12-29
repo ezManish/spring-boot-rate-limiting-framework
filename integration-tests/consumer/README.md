@@ -4,7 +4,7 @@ This Spring Boot application imports the TrafficControl BOM and resolves the sta
 
 ## Run the tests
 
-Use Java 21 and Maven 3.9 from the repository root. The default dependency version is `0.1.0`. Maven uses its local cache and configured repositories. Use a fresh Maven repository if you need to verify publication independently of locally installed artifacts.
+Use Java 21 and Maven 3.9 from the repository root. The default dependency version is `1.0.0`. Maven uses its local cache and configured repositories. Use a fresh Maven repository if you need to verify publication independently of locally installed artifacts.
 
 ```bash
 mvn -f integration-tests/consumer/pom.xml verify

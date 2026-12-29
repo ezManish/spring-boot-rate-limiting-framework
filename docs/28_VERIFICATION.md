@@ -1,4 +1,4 @@
-# Verification of the 1.0.0 candidate
+# Verification of the 1.0.0 release
 
 29 December 2026 · Spring Boot 3.5.16 · Java 21 · Redis 7
 

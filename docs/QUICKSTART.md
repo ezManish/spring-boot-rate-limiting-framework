@@ -2,11 +2,7 @@
 
 This tutorial takes you from an empty Spring Boot application to working local and Redis-backed rate limiting, complete with headers, RFC 9457 error responses, health checks, and tests.
 
-> **Using Maven Central `0.1.0`:** The dependency examples use released artifacts. The [upgrade notes](../CHANGELOG.md#100-candidate) describe subsequent changes.
-
----
-
-To try the 1.0.0 candidate before publication, run `mvn -B install` from the repository root. Use BOM version `1.0.0` in the application below. Gradle also needs `mavenLocal()` for this local build. See the [consumer checks](../integration-tests/consumer/README.md).
+Use the [1.0.0 BOM](https://central.sonatype.com/artifact/io.github.ezmanish/trafficcontrol-bom/1.0.0) from Maven Central. Read the [upgrade notes](../CHANGELOG.md#100) when migrating from 0.1.0.
 
 ## Step 1: Create a Spring Boot Project
 
@@ -28,7 +24,7 @@ Create a **Java 21** Maven or Gradle project on [start.spring.io](https://start.
     <dependency>
       <groupId>io.github.ezmanish</groupId>
       <artifactId>trafficcontrol-bom</artifactId>
-      <version>0.1.0</version>
+      <version>1.0.0</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -52,7 +48,7 @@ Create a **Java 21** Maven or Gradle project on [start.spring.io](https://start.
 
 ```kotlin
 dependencies {
-    implementation(platform("io.github.ezmanish:trafficcontrol-bom:0.1.0"))
+    implementation(platform("io.github.ezmanish:trafficcontrol-bom:1.0.0"))
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("io.github.ezmanish:trafficcontrol-spring-boot-starter")
 }

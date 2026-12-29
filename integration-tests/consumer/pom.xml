@@ -24,7 +24,7 @@
         <netty.version>4.1.142.Final</netty.version>
         <log4j2.version>2.26.1</log4j2.version>
         <tomcat.version>10.1.63</tomcat.version>
-        <trafficcontrol.version>0.1.0</trafficcontrol.version>
+        <trafficcontrol.version>1.0.0</trafficcontrol.version>
     </properties>
 
     <dependencyManagement>

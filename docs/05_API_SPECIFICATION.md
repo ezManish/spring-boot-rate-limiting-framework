@@ -1,6 +1,6 @@
 # 05 — API specification
 
-This document describes the workspace build. For changes since 0.1.0 see the [upgrade notes](../CHANGELOG.md#100-candidate).
+This document describes the workspace build. For changes since 0.1.0 see the [upgrade notes](../CHANGELOG.md#100).
 
 ## 1. Spring MVC annotations
 

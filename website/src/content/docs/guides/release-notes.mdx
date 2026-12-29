@@ -1,28 +1,23 @@
 ---
 title: Release Notes
-description: Migration to the 1.0.0 candidate, published artifacts and release history.
+description: Migration to the 1.0.0 release, published artifacts and release history.
 ---
 
 TrafficControl is maintained by [Manish Kumar and Ishita Katiyar](../../project/creators/).
 
-## 1.0.0 candidate
+## 1.0.0
 
-Publication is pending. Run the following commands with Java 21 and Maven from a checkout to build the candidate and verify it from a separate Spring Boot project.
+Released on 29 December 2026. [Maven Central](https://central.sonatype.com/artifact/io.github.ezmanish/trafficcontrol-bom/1.0.0) · [GitHub release and SBOMs](https://github.com/ezManish/spring-boot-rate-limiting-framework/releases/tag/v1.0.0)
 
-```bash
-mvn -B install
-mvn -B -f integration-tests/consumer/pom.xml -Dtrafficcontrol.version=1.0.0 verify
-```
+Import `io.github.ezmanish:trafficcontrol-bom:1.0.0` from Maven Central. The BOM manages the five TrafficControl libraries. Check the Spring and Redis client versions resolved by your application.
 
-Import `io.github.ezmanish:trafficcontrol-bom:1.0.0` from the local repository. The BOM manages the five TrafficControl libraries. Check the Spring and Redis client versions resolved by your application.
-
-The repository contains changes beyond the published 0.1.0 artifacts. Before upgrading, check how your application handles forwarded headers, plan resolution, strict policy input and dependency management. The new Redis Cluster topology refresh setting defaults to 30 seconds.
+Before upgrading, check how your application handles forwarded headers, plan resolution, strict policy input and dependency management. The new Redis Cluster topology refresh setting defaults to 30 seconds.
 
 The standalone consumer now selects Tomcat 10.1.63, Jackson 2.23.0, Netty 4.1.142.Final and Log4j 2.26.1 in its own POM. Check [dependency advisories](../../legal/security/#dependency-advisories) for your own application.
 
-Review the [deployment checklist](../../operations/deployment/) and [HTTP load results](../verification/) before deploying a candidate.
+Review the [deployment checklist](../../operations/deployment/) and [HTTP load results](../verification/) before deployment.
 
-Read the [upgrade notes](https://github.com/ezManish/spring-boot-rate-limiting-framework/blob/main/CHANGELOG.md#100-candidate) and the [distributed verification report](https://github.com/ezManish/spring-boot-rate-limiting-framework/blob/main/docs/28_VERIFICATION.md) for details.
+Read the [upgrade notes](https://github.com/ezManish/spring-boot-rate-limiting-framework/blob/main/CHANGELOG.md#100) and the [distributed verification report](https://github.com/ezManish/spring-boot-rate-limiting-framework/blob/main/docs/28_VERIFICATION.md) for details.
 
 ## `0.1.0` (2026-12-12)
 

@@ -28,7 +28,7 @@ With `trafficcontrol.strict=true` *(default)*, startup fails with `[V-024]` and 
 | `trafficcontrol.headers.style` | `LEGACY` \| `IETF` \| `BOTH` | `LEGACY` | `X-RateLimit-*` (`LEGACY`), `RateLimit-*` (`IETF`), or both (`V-026`) |
 | `trafficcontrol.problem.base-uri` | `String` | `urn:trafficcontrol:problem:` | URN prefix for RFC 9457 `type` field |
 | `trafficcontrol.problem.expose-details` | `boolean` | `false` | Include `policy` and `rule` JSON fields in error payloads |
-| `trafficcontrol.problem.include-instance` | `boolean` | `false` | Include a request instance. The 1.0.0 candidate accepts IDs matching `[A-Za-z0-9._~-]{1,128}` and generates a UUID otherwise |
+| `trafficcontrol.problem.include-instance` | `boolean` | `false` | Include a request instance. The 1.0.0 release accepts IDs matching `[A-Za-z0-9._~-]{1,128}` and generates a UUID otherwise |
 
 ## Local Store (`trafficcontrol.local.*`)
 

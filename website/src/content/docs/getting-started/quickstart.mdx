@@ -1,15 +1,13 @@
 ---
 title: 5-Minute Quickstart
-description: Add TrafficControl 0.1.0 to a Spring Boot 3.5 application and test local and Docker Redis rate limiting in minutes.
+description: Add TrafficControl 1.0.0 to a Spring Boot 3.5 application and test local and Docker Redis rate limiting in minutes.
 ---
 
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 
-Follow these steps to take a fresh Spring Boot Servlet application to working local and distributed Redis rate limiting using **Maven Central `0.1.0`**.
+Follow these steps to take a fresh Spring Boot Servlet application to working local and distributed Redis rate limiting using **Maven Central `1.0.0`**.
 
-<Aside title="Testing the 1.0.0 candidate">
-  Run `mvn -B install` from the TrafficControl repository root. In the examples below use BOM version `1.0.0` and, for Gradle, include `mavenLocal()` in your repositories. See the [migration notes](../../guides/release-notes/).
-</Aside>
+See the [migration notes](../../guides/release-notes/) when upgrading an existing application.
 
 <Steps>
 
@@ -22,7 +20,7 @@ Follow these steps to take a fresh Spring Boot Servlet application to working lo
 
 2. ### Add TrafficControl Dependencies
 
-   Import `io.github.ezmanish:trafficcontrol-bom:0.1.0` so all TrafficControl module versions stay aligned.
+   Import `io.github.ezmanish:trafficcontrol-bom:1.0.0` so all TrafficControl module versions stay aligned.
 
    <Tabs syncKey="build-tool">
      <TabItem label="Maven (pom.xml)">
@@ -32,7 +30,7 @@ Follow these steps to take a fresh Spring Boot Servlet application to working lo
            <dependency>
              <groupId>io.github.ezmanish</groupId>
              <artifactId>trafficcontrol-bom</artifactId>
-             <version>0.1.0</version>
+             <version>1.0.0</version>
              <type>pom</type>
              <scope>import</scope>
            </dependency>
@@ -70,7 +68,7 @@ Follow these steps to take a fresh Spring Boot Servlet application to working lo
      <TabItem label="Gradle (build.gradle.kts)">
        ```kotlin
        dependencies {
-           implementation(platform("io.github.ezmanish:trafficcontrol-bom:0.1.0"))
+           implementation(platform("io.github.ezmanish:trafficcontrol-bom:1.0.0"))
            implementation("org.springframework.boot:spring-boot-starter-web")
            implementation("io.github.ezmanish:trafficcontrol-spring-boot-starter")
 

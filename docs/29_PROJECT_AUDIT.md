@@ -4,7 +4,7 @@
 
 The original audit identified 32 findings in commit `487564f`. The [remediation map](#remediation-map) records the fixes. The [original audit](#original-audit) describes the older implementation. Its findings and remediation order are retained for traceability.
 
-**Release assessment.** The 1.0.0 candidate passed the functional regression checks and the tested multi-host quota scenarios. Capacity sign-off remains open. The three-application Azure run at 3,000/s stopped after 75 minutes. Its failure cause remains unresolved. Size deployments using a representative workload and a defined latency budget.
+**Release assessment.** The 1.0.0 release passed the functional regression checks and the tested multi-host quota scenarios. Capacity sign-off remains open. The three-application Azure run at 3,000/s stopped after 75 minutes. Its failure cause remains unresolved. Size deployments using a representative workload and a defined latency budget.
 
 | Check | Evidence and scope |
 |---|---|
@@ -16,7 +16,7 @@ The original audit identified 32 findings in commit `487564f`. The [remediation 
 | Single-application endurance | [One Redis-backed application](../bench/verification/results/recheck/2026-12-29/endurance.jsonl) enforced 1,440,000 requests over two hours at 200/s with zero skips or errors. All 120 quota probes passed. |
 | Local capacity | One local application and one, three and five Redis-backed applications each completed 15 million requests across five uniform trials at 10,000/s combined. Only the local store completed the 30,000/s spike without skips. Three Redis-backed applications on one host completed 21.6 million requests over two hours at 3,000/s. See [workload details and limits](28_VERIFICATION.md). |
 
-The [changelog](../CHANGELOG.md#100-candidate) covers the later QA fixes and upgrade steps. See the [29 December dependency review](../DEPENDENCY_OVERRIDES.md) for the expanded scan and unresolved advisories. The Linux candidate checks passed. Complete the [remaining release checks](18_CI_CD.md#4-release) before publishing.
+The [changelog](../CHANGELOG.md#100) covers the later QA fixes and upgrade steps. See the [29 December dependency review](../DEPENDENCY_OVERRIDES.md) for the expanded scan and unresolved advisories. The Linux candidate checks passed. See [release checks](18_CI_CD.md#4-release) for the publication process.
 
 ## Remediation map
 

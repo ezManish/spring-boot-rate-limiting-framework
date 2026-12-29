@@ -69,6 +69,15 @@ jobs:
           echo "value=$REL_VERSION" >> "$GITHUB_OUTPUT"
           mvn -B versions:set -DprocessAllModules=true -DnewVersion="$REL_VERSION" -DgenerateBackupPoms=false
 
+      - name: Publish the approved v1.0.0 tag and wait for Central
+        if: github.event_name == 'push' && github.ref == 'refs/tags/v1.0.0'
+        run: |
+          for pom in pom.xml bom/pom.xml; do
+            sed -i 's|<autoPublish>false</autoPublish>|<autoPublish>true</autoPublish>|;s|<waitUntil>validated</waitUntil>|<waitUntil>published</waitUntil>|' "$pom"
+            grep -q '<autoPublish>true</autoPublish>' "$pom"
+            grep -q '<waitUntil>published</waitUntil>' "$pom"
+          done
+
       - name: Publish signed bundle to Sonatype Central Portal
         env:
           MAVEN_CENTRAL_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}

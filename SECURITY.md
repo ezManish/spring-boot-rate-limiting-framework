@@ -4,9 +4,8 @@
 
 | Version | Supported          |
 | ------- | ------------------ |
+| 1.0.x   | YES |
 | 0.1.x   | YES |
-
-Version `1.0.0` is a source candidate pending publication. Report candidate issues through the same private channel.
 
 ## Dependency advisories
 

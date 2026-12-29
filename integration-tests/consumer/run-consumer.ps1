@@ -1,4 +1,4 @@
-# Standalone Consumer Runner for TrafficControl 0.1.0 (from Maven Central)
+# Standalone Consumer Runner for TrafficControl 1.0.0 (from Maven Central)
 # Usage: .\run-consumer.ps1
 
 $ErrorActionPreference = "Stop"

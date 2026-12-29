@@ -3,6 +3,7 @@ message: "If you use TrafficControl in your research, please cite this software 
 type: software
 title: TrafficControl
 version: "1.0.0"
+date-released: 2026-12-29
 authors:
   - given-names: Manish
     family-names: Kumar

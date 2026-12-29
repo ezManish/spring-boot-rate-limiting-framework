@@ -1,6 +1,6 @@
 # TrafficControl Complete User & Operator Guide
 
-This reference follows the 1.0.0 source candidate. See the [quickstart](QUICKSTART.md) for released 0.1.0 dependencies and the [upgrade notes](../CHANGELOG.md#100-candidate) for changes since that release.
+This reference follows the 1.0.0 release. See the [quickstart](QUICKSTART.md) for installation instructions and the [upgrade notes](../CHANGELOG.md#100) for changes since 0.1.0.
 
 ---
 

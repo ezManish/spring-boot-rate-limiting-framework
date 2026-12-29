@@ -1,6 +1,6 @@
 # Local test notes from 28 December 2026
 
-This historical log records the first local checks before the afternoon fixes and Azure deployment. See [verification of the 1.0.0 candidate](28_VERIFICATION.md) for the subsequent results.
+This historical log records the first local checks before the afternoon fixes and Azure deployment. See [verification of the 1.0.0 release](28_VERIFICATION.md) for the subsequent results.
 
 ## Initial observations
 

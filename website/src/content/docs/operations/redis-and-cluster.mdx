@@ -46,7 +46,7 @@ trafficcontrol:
 ## Cluster Slot Safety & Topology Failover
 
 - **Slot selection.** The starter hashes the resolved identity. The store places the same client hash tag in every rate and concurrency key for one admission. Direct store callers should supply a pseudonymous client key.
-- **Automatic topology refresh & failover:** `ClusterTopologyRefreshOptions` enables adaptive refresh on `MOVED`, `ASK`, and disconnects plus periodic discovery. In the 1.0.0 candidate, set `trafficcontrol.redis.topology-refresh-period` to tune discovery (default 30s, minimum 1s). Shorter periods help when packets are silently dropped and increase the number of topology requests per application.
+- **Automatic topology refresh & failover:** `ClusterTopologyRefreshOptions` enables adaptive refresh on `MOVED`, `ASK`, and disconnects plus periodic discovery. In the 1.0.0 release, set `trafficcontrol.redis.topology-refresh-period` to tune discovery (default 30s, minimum 1s). Shorter periods help when packets are silently dropped and increase the number of topology requests per application.
 - **Script recovery.** On `NOSCRIPT`, the client reloads the affected script with `SCRIPT LOAD` and retries `EVALSHA` once.
 - **Decision time.** Lua reads Redis `TIME`. Monitor clocks across primaries and replicas, especially during failover. Relative reset headers also depend on the application clock.
 

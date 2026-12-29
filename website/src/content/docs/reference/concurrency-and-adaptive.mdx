@@ -56,7 +56,7 @@ trafficcontrol:
 
 ### Default Telemetry & Custom Signals
 
-- **Auto-configured `HttpAdaptiveTelemetry`:** In Servlet apps, TrafficControl measures JVM process CPU (`EWMA alpha = 0.3`), Tomcat/Servlet inflight concurrency ratio against `server.tomcat.threads.max` (`EWMA alpha = 0.3`, default `200`), HTTP `p95_ms` from a bounded sample of the interval in the 1.0.0 candidate, and `err5xx` (ignoring low-traffic intervals with `< 20` requests).
+- **Auto-configured `HttpAdaptiveTelemetry`:** In Servlet apps, TrafficControl measures JVM process CPU (`EWMA alpha = 0.3`), Tomcat/Servlet inflight concurrency ratio against `server.tomcat.threads.max` (`EWMA alpha = 0.3`, default `200`), HTTP `p95_ms` from a bounded sample of the interval in the 1.0.0 release, and `err5xx` (ignoring low-traffic intervals with `< 20` requests).
 - **Custom signals:** Define an `@Bean AdaptiveSignalProvider` to drive scaling from database pool saturation, queue depth, or downstream RPC latency.
 
 ### AIMD Control Law (5-Second Sample Interval)

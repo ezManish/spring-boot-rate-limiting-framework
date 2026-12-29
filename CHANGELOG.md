@@ -4,13 +4,13 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 1.0.0 candidate
+## 1.0.0
 
-This version is prepared for local verification. Publication is pending. See the [release checklist](docs/18_CI_CD.md#4-release) and [candidate evidence](docs/28_VERIFICATION.md).
+Released on 29 December 2026. [Maven Central](https://central.sonatype.com/artifact/io.github.ezmanish/trafficcontrol-bom/1.0.0) · [GitHub release and SBOMs](https://github.com/ezManish/spring-boot-rate-limiting-framework/releases/tag/v1.0.0) · [Verification](docs/28_VERIFICATION.md)
 
 ### Migration from 0.1.0
 
-Install the candidate from source with `mvn -B install` and select `io.github.ezmanish:trafficcontrol-bom:1.0.0` in a separate application. Gradle users should enable `mavenLocal()` for this local check. Verify the dependency tree, trusted proxy configuration, resolver selection and policy JSON before rolling out the change.
+Set the TrafficControl BOM to `io.github.ezmanish:trafficcontrol-bom:1.0.0`. Verify the dependency tree, trusted proxy configuration, resolver selection and policy JSON before rolling out the change.
 
 ### Release preparation
 

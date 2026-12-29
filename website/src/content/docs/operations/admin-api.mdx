@@ -46,7 +46,7 @@ Test all methods as anonymous, ordinary and privileged users. Changing URL mappi
 
 `"LEAKY_BUCKET"` is accepted seamlessly as a JSON alias for `Algorithm.GCRA` in Admin API payloads.
 
-In the 1.0.0 candidate, policy PUT rejects unknown fields, including nested fields, with `400`. Startup checks for nonempty security chains on representative admin read paths. Configure authorization for every admin method. The interceptor also checks the principal and configured role on each request.
+In the 1.0.0 release, policy PUT rejects unknown fields, including nested fields, with `400`. Startup checks for nonempty security chains on representative admin read paths. Configure authorization for every admin method. The interceptor also checks the principal and configured role on each request.
 
 Redis retains the latest 20 revisions. Older revisions return `404`. Redis audit history retains up to 10,000 entries and clamps the requested `limit` to 1–100 (default 50). Policy changes expose `before` and `after` as JSON objects or null. Rollback entries describe the source versions as text.
 
