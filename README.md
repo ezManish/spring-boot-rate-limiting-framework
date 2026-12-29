@@ -220,13 +220,13 @@ Full engineering specs (`00`–`22`) live under [`docs/`](docs/README.md), inclu
       <img src="https://avatars.githubusercontent.com/u/193204489?s=160" width="80" height="80" alt="" /><br />
       <strong>Manish Kumar</strong><br />
       Co-creator &amp; Maintainer<br />
-      <a href="https://github.com/ezManish">GitHub</a> · <a href="https://www.linkedin.com/in/manish-kumar-16a2b932a/">LinkedIn</a> · <a href="https://ezmanish.vercel.app/">Portfolio</a>
+      <a href="https://github.com/ezManish">GitHub</a>
     </td>
     <td align="center" width="50%">
       <img src="https://avatars.githubusercontent.com/u/101467106?s=160" width="80" height="80" alt="" /><br />
       <strong>Ishita Katiyar</strong><br />
       Co-creator &amp; Maintainer<br />
-      <a href="https://github.com/Ishita-Katiyar-06">GitHub</a> · <a href="https://www.linkedin.com/in/ishita-katiyar-backend-developer/">LinkedIn</a> · <a href="https://ishita-katiyar-06.github.io/Portfolio/">Portfolio</a>
+      <a href="https://github.com/Ishita-Katiyar-06">GitHub</a>
     </td>
   </tr>
 </table>
