@@ -29,36 +29,21 @@ jobs:
       MAVEN_ARGS: "-Daether.connector.http.maxRetries=5 -Dmaven.artifact.threads=2"
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Java 21 and Maven Central credentials
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
+          problem-matcher: true
           cache: maven
           server-id: central
-          server-username: MAVEN_CENTRAL_USERNAME
-          server-password: MAVEN_CENTRAL_TOKEN
+          server-username-env-var: MAVEN_CENTRAL_USERNAME
+          server-password-env-var: MAVEN_CENTRAL_TOKEN
           gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
-          gpg-passphrase: MAVEN_GPG_PASSPHRASE
-
-      - name: Configure Maven Central mirror (avoid GitHub Actions 429 rate limits)
-        run: |
-          python3 -c '
-          import pathlib, xml.etree.ElementTree as ET
-          p = pathlib.Path.home() / ".m2" / "settings.xml"
-          txt = p.read_text()
-          mirror = """  <mirrors>
-              <mirror>
-                <id>google-maven-central</id>
-                <name>GCS Maven Central Mirror</name>
-                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
-                <mirrorOf>central</mirrorOf>
-              </mirror>
-            </mirrors>\n"""
-          p.write_text(txt.replace("</settings>", mirror + "</settings>"))
-          '
+          gpg-passphrase-env-var: MAVEN_GPG_PASSPHRASE
+          mvn-mirrors: google-maven-central:https://maven-central.storage-download.googleapis.com/maven2:central
 
       - name: Determine release version
         id: version

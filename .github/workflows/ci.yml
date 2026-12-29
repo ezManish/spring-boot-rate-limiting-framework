@@ -25,30 +25,16 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'temurin'
           java-version: '21'
+          problem-matcher: true
           cache: 'maven'
-
-      - name: Configure Maven Central mirror (avoid GitHub Actions 429 rate limits)
-        run: |
-          mkdir -p ~/.m2
-          cat << 'EOF' > ~/.m2/settings.xml
-          <settings>
-            <mirrors>
-              <mirror>
-                <id>google-maven-central</id>
-                <name>GCS Maven Central Mirror</name>
-                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
-                <mirrorOf>central</mirrorOf>
-              </mirror>
-            </mirrors>
-          </settings>
-          EOF
+          mvn-mirrors: google-maven-central:https://maven-central.storage-download.googleapis.com/maven2:central
 
       - name: Build and run Unit Tests
         run: mvn -B -Dmaven.artifact.threads=2 verify spotless:check -DskipITs
@@ -65,30 +51,16 @@ jobs:
       TC_REDIS_IMAGE: "redis:${{ matrix.redis }}"
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'temurin'
           java-version: '21'
+          problem-matcher: true
           cache: 'maven'
-
-      - name: Configure Maven Central mirror (avoid GitHub Actions 429 rate limits)
-        run: |
-          mkdir -p ~/.m2
-          cat << 'EOF' > ~/.m2/settings.xml
-          <settings>
-            <mirrors>
-              <mirror>
-                <id>google-maven-central</id>
-                <name>GCS Maven Central Mirror</name>
-                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
-                <mirrorOf>central</mirrorOf>
-              </mirror>
-            </mirrors>
-          </settings>
-          EOF
+          mvn-mirrors: google-maven-central:https://maven-central.storage-download.googleapis.com/maven2:central
 
       - name: Run Integration Tests with Testcontainers
         run: mvn -B -Dmaven.artifact.threads=2 verify -Pintegration
@@ -97,27 +69,14 @@ jobs:
     name: Cluster routing and failover
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
+          problem-matcher: true
           cache: maven
-      - name: Configure Maven Central mirror (avoid GitHub Actions 429 rate limits)
-        run: |
-          mkdir -p ~/.m2
-          cat << 'EOF' > ~/.m2/settings.xml
-          <settings>
-            <mirrors>
-              <mirror>
-                <id>google-maven-central</id>
-                <name>GCS Maven Central Mirror</name>
-                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
-                <mirrorOf>central</mirrorOf>
-              </mirror>
-            </mirrors>
-          </settings>
-          EOF
+          mvn-mirrors: google-maven-central:https://maven-central.storage-download.googleapis.com/maven2:central
       - name: Start a disposable three-primary cluster with replicas
         run: |
           for port in {7000..7005}; do
