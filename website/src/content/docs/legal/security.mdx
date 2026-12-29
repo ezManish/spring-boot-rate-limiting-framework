@@ -13,7 +13,7 @@ description: Supported versions, private vulnerability reporting, and deployment
 
 ## Dependency advisories
 
-The 29 December 2026 candidate scan found 11 distinct advisory IDs in Spring Boot, Framework, Security and Reactor. The fixes for the current version lines require enterprise patches. Check the features used by your application before deployment.
+On 29 December 2026, an OSV scan of the 60 third-party components in the [published 1.0.0 SBOMs](https://github.com/ezManish/spring-boot-rate-limiting-framework/releases/tag/v1.0.0) returned the same 11 advisory IDs as the build review. They affect Spring Boot, Spring Framework, Spring Security and Reactor. The fixes for the current version lines require enterprise patches. Check the features used by your application before deployment.
 
 Review the [dependency findings and version overrides](https://github.com/ezManish/spring-boot-rate-limiting-framework/blob/main/DEPENDENCY_OVERRIDES.md) before deployment. The TrafficControl BOM governs its own modules. Check your application's resolved Spring, Redis client and servlet container dependencies separately.
 

@@ -1,6 +1,6 @@
 # 05 — API specification
 
-This document describes the workspace build. For changes since 0.1.0 see the [upgrade notes](../CHANGELOG.md#100).
+This document describes TrafficControl 1.0.0. For changes since 0.1.0 see the [upgrade notes](../CHANGELOG.md#100).
 
 ## 1. Spring MVC annotations
 
@@ -47,7 +47,7 @@ The response uses `application/problem+json`. For example, an exhausted token bu
 | identity-required | 429 | Both omitted |
 | store-unavailable | 429 by default, optionally 503 | Based on the decision, with a one-second fallback |
 
-The title follows the HTTP status. The detail is generic. The prefix is configurable via `trafficcontrol.problem.base-uri`. Enabling `expose-details` includes available policy and rule names. Enabling `include-instance` prefixes a request ID with `urn:uuid:`. In the workspace build a missing ID or one outside `[A-Za-z0-9._~-]{1,128}` is replaced with a generated UUID. Both options default to false.
+The title follows the HTTP status. The detail is generic. The prefix is configurable via `trafficcontrol.problem.base-uri`. Enabling `expose-details` includes available policy and rule names. Enabling `include-instance` prefixes a request ID with `urn:uuid:`. In TrafficControl 1.0.0 a missing ID or one outside `[A-Za-z0-9._~-]{1,128}` is replaced with a generated UUID. Both options default to false.
 
 ## 3. Core Java API
 

@@ -9,14 +9,14 @@ The original audit identified 32 findings in commit `487564f`. The [remediation 
 | Check | Evidence and scope |
 |---|---|
 | Framework | [210 tests](../bench/verification/results/recheck/2026-12-29/candidate.txt) passed on Java 21. Earlier compatibility runs on [Java 25](../bench/verification/results/recheck/java-25.txt) and [Java 27](../bench/verification/results/recheck/java-27.txt) used the flags documented in the [verification report](28_VERIFICATION.md). |
-| Standalone consumer | All 25 tests passed with the locally installed 1.0.0 candidate and previously with the pinned 0.1.0 artifacts after the move to [integration-tests/consumer](../integration-tests/consumer/README.md). These tests run separately from the framework suite. |
+| Standalone consumer | All 25 [standalone tests](../integration-tests/consumer/README.md) passed using [1.0.0 artifacts downloaded from Maven Central](../bench/verification/results/recheck/2026-12-29/central.txt). |
 | Packaged demo | The [Windows launcher](../demo/run-showcase.ps1) selects the demo JAR using its Maven coordinates. A direct Linux HTTP check verified health, five approvals followed by two quota rejections with problem details and Retry-After, and a successful search. The [Windows Server 2022 PowerShell run](https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/runs/52520425506) passed the same checks. |
 | Redis resilience | [TLS and cluster checks](25_QA_RETEST.md), [guest network faults](26_SCALE_VERIFICATION.md) and [three Azure partition scenarios](../bench/verification/results/azure/partition.txt) cover different topologies. |
 | Distributed endurance | Two application VMs sharing standalone Redis completed 7,200,000 requests over two hours at 1,000/s combined. All 24 interval probes passed. [Azure cleanup was verified](../bench/verification/results/azure/cleanup.txt). |
 | Single-application endurance | [One Redis-backed application](../bench/verification/results/recheck/2026-12-29/endurance.jsonl) enforced 1,440,000 requests over two hours at 200/s with zero skips or errors. All 120 quota probes passed. |
 | Local capacity | One local application and one, three and five Redis-backed applications each completed 15 million requests across five uniform trials at 10,000/s combined. Only the local store completed the 30,000/s spike without skips. Three Redis-backed applications on one host completed 21.6 million requests over two hours at 3,000/s. See [workload details and limits](28_VERIFICATION.md). |
 
-The [changelog](../CHANGELOG.md#100) covers the later QA fixes and upgrade steps. See the [29 December dependency review](../DEPENDENCY_OVERRIDES.md) for the expanded scan and unresolved advisories. The Linux candidate checks passed. See [release checks](18_CI_CD.md#4-release) for the publication process.
+The [changelog](../CHANGELOG.md#100) covers the later QA fixes and upgrade steps. See the [29 December dependency review](../DEPENDENCY_OVERRIDES.md) for the expanded scan and unresolved advisories. The [published artifacts](28_VERIFICATION.md#published-artifacts) passed the post-release checks.
 
 ## Remediation map
 

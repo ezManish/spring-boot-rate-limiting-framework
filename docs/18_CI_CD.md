@@ -40,7 +40,7 @@ npm --prefix website ci
 npm --prefix website run build
 ```
 
-The [candidate results](28_VERIFICATION.md) distinguish local Maven verification from earlier HTTP workloads. The [Windows showcase](https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/runs/52520425506) passed for this candidate. Before tagging, review the deferred Azure result and the remaining [dependency advisories](../DEPENDENCY_OVERRIDES.md). Installing locally does not establish Maven Central availability.
+The [1.0.0 verification report](28_VERIFICATION.md) records Linux and Windows checks, the deferred Azure result and a separate consumer run using artifacts downloaded from Central. Review [dependency advisories](../DEPENDENCY_OVERRIDES.md) before each release.
 
 Run [Verify release candidate](../.github/workflows/release-checks.yml) manually to rehearse a version such as `1.0.0` without publishing. Linux runs Spotless and the integration suite, installs the versioned reactor locally and verifies the standalone consumer against that BOM. Windows builds the same version and runs the PowerShell showcase on port 18080. Neither job receives publishing credentials.
 

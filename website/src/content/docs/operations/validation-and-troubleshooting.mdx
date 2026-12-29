@@ -26,7 +26,7 @@ TrafficControl validates every YAML policy, annotation, proxy CIDR, Redis config
 | `V-018` | E | Path rules require non-blank pattern, unique `(method, path)`, and an existing `policy` name |
 | `V-019` | W | Distinct path rules with identical Ant specificity overlap (e.g., `/api/*/items` vs `/api/v1/*`) |
 | `V-020`, `V-021` | E | `@RateLimitPolicy` points to an unknown policy, or `@RateLimit` and `@RateLimitPolicy` appear on the same class/method |
-| `V-022` | E | Invalid `store`, invalid/missing `redis.url` / `redis.namespace`, invalid timeouts or, in the workspace build, a topology refresh period below one second |
+| `V-022` | E | Invalid `store`, invalid/missing `redis.url` / `redis.namespace`, invalid timeouts or a topology refresh period below one second |
 | `V-023` | E | Adaptive `min-multiplier` must lie in `(0, 1)` and `target-p95` must be `>= 1ms` |
 | `V-024` | E/W | Unknown properties become warnings with `strict: false`. Unsupported schema versions always fail startup. |
 | `V-025`, `V-026` | E | Malformed CIDR in `trusted-proxies`, or invalid `headers.style` |

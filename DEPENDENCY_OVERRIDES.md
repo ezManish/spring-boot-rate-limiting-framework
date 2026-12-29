@@ -4,7 +4,9 @@ The parent (`trafficcontrol-parent`) aligns Tomcat embed core, EL, WebSocket and
 
 The parent imports the Jackson 2.23.0, Netty 4.1.142.Final and Log4j 2.26.1 BOMs ahead of Boot for repository builds and tests.
 
-## Candidate review on 29 December 2026
+## TrafficControl 1.0.0 review on 29 December 2026
+
+After publication, we queried OSV for 60 distinct public third-party Maven coordinates and versions from the seven [release SBOMs](https://github.com/ezManish/spring-boot-rate-limiting-framework/releases/tag/v1.0.0). The results matched the 11 advisory IDs in the wider build review below. The two inventories have different scopes. Applications should check their own resolved dependencies.
 
 The Java 21 build and standalone consumer resolved **113 distinct public Maven JAR coordinates and versions** after remediation. [OSV results](bench/verification/results/recheck/2026-12-29/osv.json) contain **11 distinct advisory IDs across eight artifact versions**. The same check before the final overrides found 27 IDs across 128 coordinates and versions. This review includes optional, test and benchmark dependencies. It excludes Maven plugins, the JDK, container images and external applications.
 
@@ -22,7 +24,7 @@ Run `npm --prefix website audit` separately. Keep the SVGO overrides until upstr
 
 ### Remaining matches and deployment decisions
 
-[ADR-025](docs/16_DECISION_LOG.md) retains Spring Boot 3.5. The public Maven Central versions available on 29 December ended at the versions in the first column. Spring lists the following fixes on those lines as enterprise releases. Use a supported, aligned patch set or migrate the platform before relying on affected functionality. Recheck the signed candidate before publication.
+[ADR-025](docs/16_DECISION_LOG.md) retains Spring Boot 3.5. The public Maven Central versions available on 29 December ended at the versions in the first column. Spring lists the following fixes on those lines as enterprise releases. Use a supported, aligned patch set or migrate the platform before relying on affected functionality.
 
 | Resolved line | Vendor patch covering these findings | Review of project usage |
 |---|---|---|
@@ -42,7 +44,7 @@ A [batch OSV query](https://google.github.io/osv.dev/api/post-querybatch/) cover
 - The standalone consumer now overrides `tomcat.version` to `10.1.63`, matching the demo. Its previous Boot default, `10.1.55`, matched eight advisories. See [Apache's fixes](https://tomcat.apache.org/security-10.html).
 - The parent now manages `org.apache.commons:commons-compress` at `1.28.0` for the test suites. Testcontainers brought in `1.24.0`, which matched two [archive processing advisories](https://commons.apache.org/proper/commons-compress/security.html). This does not change the consumer BOM.
 
-OSV returned no matches for the selected Tomcat core and Commons Compress versions. The 29 December Java 21 test reports confirmed Tomcat core 10.1.63 in the consumer and Commons Compress 1.28.0 in the reactor. Rescan the signed candidate before release.
+OSV returned no matches for the selected Tomcat core and Commons Compress versions. The 29 December Java 21 test reports confirmed Tomcat core 10.1.63 in the consumer and Commons Compress 1.28.0 in the reactor.
 
 ### Advisory index before changes
 

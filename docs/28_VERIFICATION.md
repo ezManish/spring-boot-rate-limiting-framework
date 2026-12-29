@@ -4,11 +4,11 @@
 
 ## Published artifacts
 
-The [release workflow](https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/runs/52527553995) published seven Maven coordinates. Checks against [Maven Central](https://repo.maven.apache.org/maven2/io/github/ezmanish/trafficcontrol-bom/1.0.0/) confirmed seven POMs and five sets of binary, source and Javadoc JARs. The 22 files matched Central's SHA-1 checksums and had detached signature files. All seven [CycloneDX SBOMs](https://github.com/ezManish/spring-boot-rate-limiting-framework/releases/tag/v1.0.0) identified the expected components and version.
+The [release workflow](https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/runs/52527553995) published seven Maven coordinates on 29 December 2026 at 13:18:05 UTC. The Central deployment ID was `92a01f8b-a105-4204-a285-6ff4fddfe5ca`. The [release tag](https://github.com/ezManish/spring-boot-rate-limiting-framework/tree/v1.0.0) points to `e529ebe`. Checks against [Maven Central](https://repo.maven.apache.org/maven2/io/github/ezmanish/trafficcontrol-bom/1.0.0/) confirmed seven POMs and five sets of binary, source and Javadoc JARs. The 22 files matched Central's SHA-1 checksums and had detached signature files. All seven [CycloneDX SBOMs](https://github.com/ezManish/spring-boot-rate-limiting-framework/releases/tag/v1.0.0) identified the expected components and version.
 
 The standalone consumer passed all 25 tests with strict Maven checksums and a separate repository containing no preinstalled TrafficControl artifacts. See the [download and test summary](../bench/verification/results/recheck/2026-12-29/central.txt).
 
-## Candidate build checks
+## Pre-publication build checks
 
 The Linux Java 21 build with Maven coordinates `1.0.0` passed Spotless and 210 tests, including nine integration tests with Redis 7. All 25 tests in the standalone consumer passed with the locally installed BOM and libraries. Neither suite skipped tests. See the [Maven summary](../bench/verification/results/recheck/2026-12-29/candidate.txt) and [release checklist](18_CI_CD.md#4-release).
 

@@ -1,6 +1,6 @@
 # 13 — Security boundaries
 
-These controls describe the current workspace build. Compare the [upgrade notes](../CHANGELOG.md#100) with the version deployed in your service.
+These controls describe TrafficControl 1.0.0. Compare the [upgrade notes](../CHANGELOG.md#100) with the version deployed in your service.
 
 ## 1. Client identity
 
