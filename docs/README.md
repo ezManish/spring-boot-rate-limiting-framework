@@ -1,6 +1,6 @@
 # TrafficControl documentation
 
-Start with the [quickstart](QUICKSTART.md) or browse the [searchable documentation site](https://ezmanish.github.io/spring-boot-rate-limiting-framework/). The [changelog](../CHANGELOG.md) lists migration steps for the 1.0.0 release.
+Start with the [quickstart](QUICKSTART.md) or browse the [searchable documentation site](https://ezmanish.github.io/spring-boot-rate-limiting-framework/). The [changelog](../CHANGELOG.md) lists migration steps for 1.0.1 and earlier releases.
 
 ## Use and operate TrafficControl
 
@@ -16,7 +16,7 @@ Start with the [quickstart](QUICKSTART.md) or browse the [searchable documentati
 
 The [project audit](29_PROJECT_AUDIT.md) maps findings to fixes and preserves the original assessment.
 
-Start with the [1.0.0 verification report](28_VERIFICATION.md) for the 29 December capacity sweep, shared Redis endurance results and earlier partition tests. The [verification guide](../bench/verification/README.md) explains the drivers, checks and [raw results](../bench/verification/results/).
+See the [1.0.1 release checks](28_VERIFICATION.md#101-release-checks) and the [1.0.0 evaluation](28_VERIFICATION.md#100-release-checks) for the earlier capacity sweep, shared Redis endurance results and partition tests. The [verification guide](../bench/verification/README.md) explains the drivers, checks and [raw results](../bench/verification/results/).
 
 Earlier measurements used different builds or workloads. Keep their test counts and throughput figures separate.
 

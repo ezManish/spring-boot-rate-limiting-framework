@@ -4,7 +4,7 @@
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 1.0.x   | YES |
+| 1.0.x   | YES ([1.0.1](CHANGELOG.md#101)) |
 | 0.1.x   | YES |
 
 ## Dependency advisories

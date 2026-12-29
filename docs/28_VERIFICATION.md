@@ -1,4 +1,26 @@
-# Verification of the 1.0.0 release
+# TrafficControl release verification
+
+## 1.0.1 release checks
+
+The [v1.0.1 tag](https://github.com/ezManish/spring-boot-rate-limiting-framework/tree/v1.0.1) points to `0af7c73`. The [release workflow](https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/runs/52584810073) passed 223 reactor tests on Linux, including nine Redis integration tests, and all 25 standalone consumer tests against locally installed artifacts. No tests were skipped. The Windows job verified demo health, five approvals, two HTTP 429 responses and search.
+
+[CI for the same commit](https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/runs/52584211641) also passed with Redis 6.2, 7 and 8 and verified cluster routing and failover. The earlier capacity and endurance measurements below were not repeated for this patch.
+
+### Published artifacts for 1.0.1
+
+[Maven Central](https://repo.maven.apache.org/maven2/io/github/ezmanish/trafficcontrol-bom/1.0.1/) listed 1.0.1 as the latest release for the parent, BOM and five libraries on 29 December 2026 (UTC). The deployment ID was `bd8a8e54-af9f-4403-99c2-ce2becd5e24b`.
+
+- All seven POMs and 15 JARs (binary, sources and Javadoc for each library) matched Central's SHA-1 checksums. GnuPG verified all 22 detached signatures with fingerprint `2AA348623531FC4CED83018B1F252753A46E2520`, also present on the 1.0.0 parent POM signature.
+- The 88 published Java sources and both packaged Redis Lua scripts matched the tagged files after line ending normalization. Each of the seven [CycloneDX SBOMs](https://github.com/ezManish/spring-boot-rate-limiting-framework/releases/tag/v1.0.1) identified its expected module and version.
+- With an empty Maven repository and strict checksums, the standalone consumer passed all 25 tests with no skips. Its five packaged TrafficControl libraries matched the direct Central downloads byte for byte.
+
+To repeat the consumer check from the repository root, use a new, empty directory for `maven.repo.local`.
+
+```shell
+mvn -B -C -Dmaven.repo.local=target/central-check-101 -f integration-tests/consumer/pom.xml clean verify
+```
+
+## 1.0.0 release checks
 
 29 December 2026 · Spring Boot 3.5.16 · Java 21 · Redis 7
 

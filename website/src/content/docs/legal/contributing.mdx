@@ -29,7 +29,7 @@ mvn -f integration-tests/consumer/pom.xml verify
 
 # Consumer against the locally installed candidate
 mvn install -DskipITs
-mvn -f integration-tests/consumer/pom.xml verify -Dtrafficcontrol.version=1.0.0
+mvn -f integration-tests/consumer/pom.xml verify -Dtrafficcontrol.version=1.0.1
 
 # Build documentation
 npm --prefix website ci

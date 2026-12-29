@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/workflows/ci.yml"><img src="https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://central.sonatype.com/artifact/io.github.ezmanish/trafficcontrol-bom"><img src="https://img.shields.io/maven-central/v/io.github.ezmanish/trafficcontrol-bom?versionPrefix=1.0.0" alt="Maven Central" /></a>
+  <a href="https://central.sonatype.com/artifact/io.github.ezmanish/trafficcontrol-bom"><img src="https://img.shields.io/maven-central/v/io.github.ezmanish/trafficcontrol-bom?versionPrefix=1.0.1" alt="Maven Central" /></a>
   <a href="https://opensource.org/licenses/Apache-2.0"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License" /></a>
 </p>
 
@@ -41,9 +41,9 @@
 - **Java:** 21+
 - **Spring Boot:** 3.5.x (`spring-boot-starter-web` Servlet MVC)
 - **Redis (optional, for distributed mode):** Redis `6.2`, `7`, or `8` (Standalone or Cluster)
-- **Maven Central:** [TrafficControl 1.0.0](https://central.sonatype.com/artifact/io.github.ezmanish/trafficcontrol-bom/1.0.0)
+- **Maven Central:** [TrafficControl 1.0.1](https://central.sonatype.com/artifact/io.github.ezmanish/trafficcontrol-bom/1.0.1)
 
-Review the [migration notes](CHANGELOG.md#100) and [release checks](docs/18_CI_CD.md#4-release).
+Review the [migration notes](CHANGELOG.md#101) and [release checks](docs/18_CI_CD.md#4-release).
 
 | Artifact | Purpose |
 |---|---|
@@ -68,7 +68,7 @@ Review the [migration notes](CHANGELOG.md#100) and [release checks](docs/18_CI_C
     <dependency>
       <groupId>io.github.ezmanish</groupId>
       <artifactId>trafficcontrol-bom</artifactId>
-      <version>1.0.0</version>
+      <version>1.0.1</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -103,7 +103,7 @@ Review the [migration notes](CHANGELOG.md#100) and [release checks](docs/18_CI_C
 
 ```kotlin
 dependencies {
-    implementation(platform("io.github.ezmanish:trafficcontrol-bom:1.0.0"))
+    implementation(platform("io.github.ezmanish:trafficcontrol-bom:1.0.1"))
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("io.github.ezmanish:trafficcontrol-spring-boot-starter")
 
@@ -183,9 +183,9 @@ Full raw benchmark logs and methodology live in [docs/24_EVALUATION_REPORT.md](d
 
 ---
 
-The 1.0.0 release completed five sustained HTTP trials at 10,000 requests/s in each of four single-host configurations. Only the local store handled every arrival in a one-minute spike at 30,000/s. One Redis-backed application enforced all 1.44 million requests in two hours at 200/s. At 3,000/s with shared Redis, the single-host run passed two hours and the Azure run stopped after 75 minutes at the error threshold. See the [workloads and limitations](docs/28_VERIFICATION.md) and [upgrade notes](CHANGELOG.md#100).
+The 1.0.0 release completed five sustained HTTP trials at 10,000 requests/s in each of four single-host configurations. Only the local store handled every arrival in a one-minute spike at 30,000/s. One Redis-backed application enforced all 1.44 million requests in two hours at 200/s. At 3,000/s with shared Redis, the single-host run passed two hours and the Azure run stopped after 75 minutes at the error threshold. See the [workloads and limitations](docs/28_VERIFICATION.md) and [upgrade notes](CHANGELOG.md#101).
 
-## 1.0.0 scope and limitations
+## 1.0.1 scope and limitations
 
 - **Spring MVC Servlet only:** The starter does not provide a reactive WebFlux filter.
 - **Redis topologies:** Supports Standalone Redis and Redis Cluster (`cluster: true`); Redis Sentinel URIs are not yet supported.

@@ -1,13 +1,21 @@
 ---
 title: Distributed Test Results
-description: HTTP load, quota enforcement and network partition results for the 1.0.0 release.
+description: Release checks for 1.0.1 and earlier HTTP load, quota enforcement and network partition results.
 ---
+
+## 1.0.1 release checks
+
+[CI for the tagged commit](https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/runs/52584211641) passed on Java 21 with Redis 6.2, 7 and 8, including a separate Redis Cluster failover job. The [release workflow](https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/runs/52584810073) passed 223 reactor tests on Linux, including nine live Redis tests, and all 25 standalone consumer tests. The Windows demo verified health, five approvals, two HTTP 429 responses and search. The performance measurements below belong to the earlier 1.0.0 evaluation.
+
+After publication, the standalone consumer downloaded 1.0.1 from Maven Central into an empty Maven repository and passed all 25 tests. All 22 artifact signatures and checksums verified, and the five packaged libraries matched the direct downloads byte for byte. See the [verification report](https://github.com/ezManish/spring-boot-rate-limiting-framework/blob/main/docs/28_VERIFICATION.md#published-artifacts-for-101) for the signing fingerprint and reproduction command.
+
+## 1.0.0 test environment
 
 The December 2026 tests used Java 21, Spring Boot 3.5.16 and Redis 7. Rates are combined across applications. The HTTP tests preceded the version change. The separate Linux build of 1.0.0 passed 210 Maven tests and 25 standalone consumer tests with locally installed artifacts.
 
 The [Windows Server 2022 verification](https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/runs/52520425506) passed on Temurin 21. Windows PowerShell built the demo and verified health, five approvals, two HTTP 429 responses with Retry-After and problem details, and a successful search. The temporary branch was deleted after verification.
 
-Maven Central lists 1.0.0 as the release for the parent, BOM and all five libraries. After [publication](https://github.com/ezManish/spring-boot-rate-limiting-framework/releases/tag/v1.0.0), the consumer downloaded TrafficControl 1.0.0 from Maven Central and passed all 25 tests. See the [release verification report](https://github.com/ezManish/spring-boot-rate-limiting-framework/blob/main/docs/28_VERIFICATION.md) for the corrected concurrency test and artifact checks.
+Maven Central hosts version 1.0.0 of the parent, BOM and all five libraries. After [publication](https://github.com/ezManish/spring-boot-rate-limiting-framework/releases/tag/v1.0.0), the consumer downloaded TrafficControl 1.0.0 from Maven Central and passed all 25 tests. See the [release verification report](https://github.com/ezManish/spring-boot-rate-limiting-framework/blob/main/docs/28_VERIFICATION.md) for the corrected concurrency test and artifact checks.
 
 ## Single-application endurance on 29 December
 

@@ -1,6 +1,6 @@
 # 05 — API specification
 
-This document describes TrafficControl 1.0.0. For changes since 0.1.0 see the [upgrade notes](../CHANGELOG.md#100).
+This document describes TrafficControl 1.0.1. For changes since 0.1.0 see the [upgrade notes](../CHANGELOG.md#100).
 
 ## 1. Spring MVC annotations
 
@@ -70,7 +70,7 @@ Disabled by default. Set `trafficcontrol.admin.enabled=true` only with a securit
 | POST /rollback | If-Match and a body such as `{"toVersion":1}` | 200 with a new revision |
 | GET /audit | Optional limit, clamped to 1–100 | 200 with entries |
 
-The 1.0.1 candidate accepts only a positive JSON integer as `toVersion` and rejects extra rollback fields with 400. Send the current quoted ETag in `If-Match`. Malformed tags return 412. The wildcard and bare numeric version remain supported. Admin problem types use `trafficcontrol.problem.base-uri`. Startup checks also cover the rollback path. A polling interval below one second produces a `W-001` warning and uses one second.
+In 1.0.1, rollback accepts only a positive JSON integer as `toVersion` and rejects extra rollback fields with 400. Send the current quoted ETag in `If-Match`. Malformed tags return 412. The wildcard and bare numeric version remain supported. Admin problem types use `trafficcontrol.problem.base-uri`. Startup checks also cover the rollback path. A polling interval below one second produces a `W-001` warning and uses one second.
 
 For updates, read the ETag and send it unchanged in `If-Match`. A missing precondition returns 428. After 412, fetch the latest version and reconcile changes before retrying. A referenced policy cannot be deleted (409). Malformed input and unknown policy fields return 400. Invalid policy definitions return 422. A missing policy or unavailable rollback version returns 404. See the [admin controller](../spring-boot-starter/src/main/java/io/github/ezmanish/trafficcontrol/spring/web/admin/PolicyAdminController.java).
 

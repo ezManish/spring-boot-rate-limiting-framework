@@ -16,7 +16,7 @@ import { docHref } from '../../utils/links';
 
 ## Quick Setup
 
-The examples use TrafficControl `1.0.0` from Maven Central. See the [release notes](guides/release-notes/) for migration steps.
+The examples use TrafficControl `1.0.1` from Maven Central. See the [release notes](guides/release-notes/) for migration steps.
 
 <div class="tc-levelup not-content">
   <div class="tc-levelup-code">
@@ -46,7 +46,7 @@ The examples use TrafficControl `1.0.0` from Maven Central. See the [release not
             <dependency>
               <groupId>io.github.ezmanish</groupId>
               <artifactId>trafficcontrol-bom</artifactId>
-              <version>1.0.0</version>
+              <version>1.0.1</version>
               <type>pom</type>
               <scope>import</scope>
             </dependency>
@@ -76,7 +76,7 @@ The examples use TrafficControl `1.0.0` from Maven Central. See the [release not
       <TabItem label="Gradle">
         ```kotlin
         dependencies {
-            implementation(platform("io.github.ezmanish:trafficcontrol-bom:1.0.0"))
+            implementation(platform("io.github.ezmanish:trafficcontrol-bom:1.0.1"))
             implementation("org.springframework.boot:spring-boot-starter-web")
             implementation("io.github.ezmanish:trafficcontrol-spring-boot-starter")
             implementation("io.github.ezmanish:trafficcontrol-store-redis")

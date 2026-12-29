@@ -329,7 +329,7 @@ Do not start a "Could" item until all "Must" items have passing tests and benchm
 <dependency>
     <groupId>io.github.ezmanish</groupId>
     <artifactId>trafficcontrol-spring-boot-starter</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.1</version>
 </dependency>
 ```
 

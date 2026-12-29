@@ -1,6 +1,6 @@
 ---
 title: Overview
-description: Architectural overview, request lifecycle, storage modes, and 1.0.0 scope of TrafficControl.
+description: Architectural overview, request lifecycle, storage modes, and 1.0.1 scope of TrafficControl.
 ---
 
 import { Aside, CardGrid, LinkCard } from '@astrojs/starlight/components';
@@ -10,7 +10,7 @@ import { docHref } from '../../../utils/links';
 
 [Manish Kumar and Ishita Katiyar](../../project/creators/) created and maintain TrafficControl.
 
-The [quickstart](../quickstart/) uses TrafficControl `1.0.0` from Maven Central. If you use an earlier version, review the [upgrade notes](../../guides/release-notes/#100).
+The [quickstart](../quickstart/) uses TrafficControl `1.0.1` from Maven Central. If you use an earlier version, review the [upgrade notes](../../guides/release-notes/).
 
 ## Design Goals
 
@@ -38,9 +38,9 @@ Every incoming Spring MVC request passes through `RateLimitInterceptor`:
 | **Redis Standalone (`redis`)** | `store: redis` + `redis.url` + `redis.namespace` | Atomic `EVALSHA` Lua (`tc_decide.lua` / `tc_lease_extend.lua`), automatic `NOSCRIPT` reload & `CircuitBreaker` | Multi-instance microservices sharing a single Redis primary |
 | **Redis Cluster (`redis`)** | `cluster: true` + comma-separated seeds | `{hashTag}` slot pinning per client key + periodic/reactive `ClusterTopologyRefreshOptions` | Horizontally sharded Redis deployments with automatic primary failover |
 
-## 1.0.0 scope and limitations
+## 1.0.1 scope and limitations
 
-<Aside type="caution" title="Release scope (1.0.0)">
+<Aside type="caution" title="Release scope (1.0.1)">
 Review these documented boundaries before adopting TrafficControl in specialized topologies:
 </Aside>
 

@@ -3,7 +3,7 @@ title: Architecture & Modules
 description: Choose the right TrafficControl Maven artifacts and review dependency management details.
 ---
 
-TrafficControl splits its pure-Java engine, backing stores, telemetry, and Spring Boot integration into focused modules aligned by `io.github.ezmanish:trafficcontrol-bom:1.0.0`.
+TrafficControl splits its pure-Java engine, backing stores, telemetry, and Spring Boot integration into focused modules aligned by `io.github.ezmanish:trafficcontrol-bom:1.0.1`.
 
 ## Published Artifacts (`io.github.ezmanish`)
 
@@ -38,4 +38,4 @@ Inside the repository build, Maven Enforcer (`bannedDependencies`) guarantees `t
 
 - **Baseline tested against:** **Java 21+** and **Spring Boot `3.5.16`** (**Spring Framework `6.2.19`**).
 - **Parent repository overrides:** In the framework's own multi-module build (`trafficcontrol-parent`), Tomcat Embed (`core`, `el`, `websocket`, `jasper`) is aligned to `10.1.63`, alongside Jackson `2.23.0`, Netty `4.1.142.Final`, and Log4j `2.26.1`.
-- In the 1.0.0 release the TrafficControl BOM manages the five library modules. Applications inheriting from `spring-boot-starter-parent` govern their own transitive patch versions via Spring Boot's BOM unless you explicitly override them in your own build.
+- In the 1.0.1 release the TrafficControl BOM manages the five library modules. Applications inheriting from `spring-boot-starter-parent` govern their own transitive patch versions via Spring Boot's BOM unless you explicitly override them in your own build.

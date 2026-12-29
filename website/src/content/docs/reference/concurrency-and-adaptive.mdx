@@ -67,6 +67,10 @@ trafficcontrol:
   - Recovers additively: `m = min(1.0, m + 0.05)`
 - Effective rate limits become `max(1, floor(requests * m))` and `max(1, floor(burst * m))`. Concurrency `max` is **not** scaled.
 
+### Keeping the multiplier across policy changes
+
+In 1.0.1, updating another policy leaves the current multiplier and cooldown intact. Setting `freeze: true` holds the current multiplier. Changing `min-multiplier` or `target-p95`, disabling adaptive control, or deleting the policy retires that controller. A new controller starts at 1.0.
+
 <Aside type="caution" title="Multi-policy telemetry">
 Built-in `HttpAdaptiveTelemetry` shares a single interval sample buffer across all Servlet requests. If you enable `adaptive.enabled: true` on multiple distinct policies simultaneously, register a policy-aware `AdaptiveSignalProvider` bean.
 </Aside>

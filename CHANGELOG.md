@@ -4,7 +4,9 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 1.0.1 (unreleased)
+## 1.0.1
+
+Released on 29 December 2026 (UTC). [Maven Central](https://central.sonatype.com/artifact/io.github.ezmanish/trafficcontrol-bom/1.0.1) · [GitHub release and SBOMs](https://github.com/ezManish/spring-boot-rate-limiting-framework/releases/tag/v1.0.1) · [Release checks](docs/28_VERIFICATION.md#101-release-checks)
 
 ### Fixed
 

@@ -1,9 +1,23 @@
 ---
 title: Release Notes
-description: Migration to the 1.0.0 release, published artifacts and release history.
+description: Upgrade to TrafficControl 1.0.1 and review earlier releases.
 ---
 
 TrafficControl is maintained by [Manish Kumar and Ishita Katiyar](../../project/creators/).
+
+## 1.0.1
+
+Released on 29 December 2026 (UTC). [Maven Central](https://central.sonatype.com/artifact/io.github.ezmanish/trafficcontrol-bom/1.0.1) · [GitHub release and SBOMs](https://github.com/ezManish/spring-boot-rate-limiting-framework/releases/tag/v1.0.1) · [Release checks](../verification/#101-release-checks)
+
+Upgrade the [TrafficControl BOM](https://central.sonatype.com/artifact/io.github.ezmanish/trafficcontrol-bom/1.0.1) to `1.0.1`. The [quickstart](../../getting-started/quickstart/) includes Maven and Gradle examples. The Java 21 and Spring Boot 3.5.x requirements are unchanged.
+
+- **Trusted proxies.** Equivalent IPv6 spellings in `X-Forwarded-For` and `Forwarded` now agree. An invalid numeric port above 65535 causes the resolver to fall back to the immediate peer.
+- **Adaptive limits.** Unrelated policy edits and garbage collection preserve the multiplier and cooldown. The [adaptive guide](../../reference/concurrency-and-adaptive/) explains when state resets.
+- **Admin clients.** Send rollback as `{"toVersion":1}`. Extra fields and quoted numbers return 400. Send the ETag unchanged in `If-Match`. Malformed tags return 412. Admin errors respect `trafficcontrol.problem.base-uri`.
+- **Dashboards.** Select or aggregate by the new `policy` label on `trafficcontrol.adaptive.signal`. The built-in telemetry provider still shares its sample buffer across requests.
+- **Configuration.** Startup checks cover rollback and handle a trailing slash on the admin base path. Null path rules report `V-018`, invalid Redis topology refresh periods report `V-022`, and polling below one second generates a `W-001` warning.
+
+Review the [dependency advisories](../../legal/security/#dependency-advisories) for your application. This patch does not upgrade the Spring or Reactor versions.
 
 ## 1.0.0
 

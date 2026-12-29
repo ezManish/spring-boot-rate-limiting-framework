@@ -4,7 +4,7 @@ This Spring Boot application imports the TrafficControl BOM and resolves the sta
 
 ## Run the tests
 
-Use Java 21 and Maven 3.9 from the repository root. The default dependency version is `1.0.0`. Maven uses its local cache and configured repositories. Use a fresh Maven repository if you need to verify publication independently of locally installed artifacts.
+Use Java 21 and Maven 3.9 from the repository root. The default dependency version is `1.0.1`. Maven uses its local cache and configured repositories. Use a fresh Maven repository if you need to verify publication independently of locally installed artifacts.
 
 ```bash
 mvn -f integration-tests/consumer/pom.xml verify
@@ -14,7 +14,7 @@ To test workspace changes, first install the matching modules and BOM locally. K
 
 ```bash
 mvn install
-mvn -f integration-tests/consumer/pom.xml -Dtrafficcontrol.version=1.0.0 verify
+mvn -f integration-tests/consumer/pom.xml -Dtrafficcontrol.version=1.0.1 verify
 ```
 
 The consumer pins Tomcat 10.1.63, Jackson 2.23.0, Netty 4.1.142.Final and Log4j 2.26.1 in its own POM. Applications importing the TrafficControl BOM manage their own runtime dependencies. See the [dependency review](../../DEPENDENCY_OVERRIDES.md).

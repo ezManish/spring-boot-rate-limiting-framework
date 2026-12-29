@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use TrafficControl in your research, please cite this software and include the version you used."
 type: software
 title: TrafficControl
-version: "1.0.0"
+version: "1.0.1"
 date-released: 2026-12-29
 authors:
   - given-names: Manish

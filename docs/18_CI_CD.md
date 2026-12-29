@@ -31,20 +31,20 @@ The [documentation workflow](../.github/workflows/docs.yml) builds the Astro sit
 
 ## 4. Release
 
-The reactor and independent BOM target `1.0.0`. To check this checkout on a Java 21 Linux host with Docker, run the following from the repository root.
+The reactor and independent BOM target `1.0.1`. To check this checkout on a Java 21 Linux host with Docker, run the following from the repository root.
 
 ```bash
 mvn -B -Pintegration spotless:check install
-mvn -B -f integration-tests/consumer/pom.xml -Dtrafficcontrol.version=1.0.0 verify
+mvn -B -f integration-tests/consumer/pom.xml -Dtrafficcontrol.version=1.0.1 verify
 npm --prefix website ci
 npm --prefix website run build
 ```
 
-The [1.0.0 verification report](28_VERIFICATION.md) records Linux and Windows checks, the deferred Azure result and a separate consumer run using artifacts downloaded from Central. Review [dependency advisories](../DEPENDENCY_OVERRIDES.md) before each release.
+The [verification report](28_VERIFICATION.md) records 1.0.1 release checks, the separate consumer run against Maven Central and earlier 1.0.0 performance results. Review [dependency advisories](../DEPENDENCY_OVERRIDES.md) before each release.
 
-Run [Verify release candidate](../.github/workflows/release-checks.yml) manually to rehearse a version such as `1.0.0` without publishing. Linux runs Spotless and the integration suite, installs the versioned reactor locally and verifies the standalone consumer against that BOM. Windows builds the same version and runs the PowerShell showcase on port 18080. Neither job receives publishing credentials.
+Run [Verify release candidate](../.github/workflows/release-checks.yml) manually to rehearse a version such as `1.0.1` without publishing. Linux runs Spotless and the integration suite, installs the versioned reactor locally and verifies the standalone consumer against that BOM. Windows builds the same version and runs the PowerShell showcase on port 18080. Neither job receives publishing credentials.
 
-The [release workflow](../.github/workflows/release.yml) runs those checks before submitting a signed bundle. Pushing a version tag such as `v1.0.0` or dispatching **Publish to Maven Central** starts this submission. The release profile excludes bench and demo. The standalone consumer is outside the reactor. The default is `autoPublish=false`. Review and publish validated deployments in the Central Portal separately. The [one-time 1.0.0 workflow](https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/runs/52527553995) uses the original tag after verifying library source equality. Only that release is configured for automatic publication after validation.
+The [release workflow](../.github/workflows/release.yml) runs those checks before submitting a signed bundle. Pushing a version tag such as `v1.0.1` or dispatching **Publish to Maven Central** starts this submission. The release profile excludes bench and demo. The standalone consumer is outside the reactor. The default is `autoPublish=false`. Review and publish validated deployments in the Central Portal separately. For [1.0.1](https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/runs/52584810073), the deployment ID in the upload log identified the validated bundle for manual publication. The [one-time 1.0.0 workflow](https://github.com/ezManish/spring-boot-rate-limiting-framework/actions/runs/52527553995) uses the original tag after verifying library source equality. Only that release is configured for automatic publication after validation.
 
 Keep installation examples on the available release until the new artifacts resolve from Central. Then update the README, quickstarts, site examples, release notes, [support table](../SECURITY.md), site security page and consumer default together. Replace the candidate heading with the published version and date and update its incoming links. Verify the consumer with a fresh Maven repository.
 

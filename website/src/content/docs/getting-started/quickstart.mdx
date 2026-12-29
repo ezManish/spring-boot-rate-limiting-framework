@@ -1,11 +1,11 @@
 ---
 title: 5-Minute Quickstart
-description: Add TrafficControl 1.0.0 to a Spring Boot 3.5 application and test local and Docker Redis rate limiting in minutes.
+description: Add TrafficControl 1.0.1 to a Spring Boot 3.5 application and test local and Docker Redis rate limiting in minutes.
 ---
 
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 
-Follow these steps to take a fresh Spring Boot Servlet application to working local and distributed Redis rate limiting using **Maven Central `1.0.0`**.
+Follow these steps to take a fresh Spring Boot Servlet application to working local and distributed Redis rate limiting using **Maven Central `1.0.1`**.
 
 See the [migration notes](../../guides/release-notes/) when upgrading an existing application.
 
@@ -20,7 +20,7 @@ See the [migration notes](../../guides/release-notes/) when upgrading an existin
 
 2. ### Add TrafficControl Dependencies
 
-   Import `io.github.ezmanish:trafficcontrol-bom:1.0.0` so all TrafficControl module versions stay aligned.
+   Import `io.github.ezmanish:trafficcontrol-bom:1.0.1` so all TrafficControl module versions stay aligned.
 
    <Tabs syncKey="build-tool">
      <TabItem label="Maven (pom.xml)">
@@ -30,7 +30,7 @@ See the [migration notes](../../guides/release-notes/) when upgrading an existin
            <dependency>
              <groupId>io.github.ezmanish</groupId>
              <artifactId>trafficcontrol-bom</artifactId>
-             <version>1.0.0</version>
+             <version>1.0.1</version>
              <type>pom</type>
              <scope>import</scope>
            </dependency>
@@ -68,7 +68,7 @@ See the [migration notes](../../guides/release-notes/) when upgrading an existin
      <TabItem label="Gradle (build.gradle.kts)">
        ```kotlin
        dependencies {
-           implementation(platform("io.github.ezmanish:trafficcontrol-bom:1.0.0"))
+           implementation(platform("io.github.ezmanish:trafficcontrol-bom:1.0.1"))
            implementation("org.springframework.boot:spring-boot-starter-web")
            implementation("io.github.ezmanish:trafficcontrol-spring-boot-starter")
 

@@ -35,6 +35,8 @@ trafficcontrol:
 
 Configure the edge proxy to strip untrusted forwarding headers and supply the actual client address. TrafficControl reads repeated lines in order and walks the chain from right to left until the first untrusted IP. It accepts literal IPs in `X-Forwarded-For` and RFC 7239 `Forwarded` parameters such as `for="[2001:db8::1]:443"`. An invalid hop on the trusted side or disagreement between the two header families falls back to the immediate peer.
 
+In 1.0.1, the resolver compares parsed address bytes when both headers are present. For example, `2001:db8::1` and `2001:DB8:0:0::1` agree. The resolver keeps the spelling from the selected `X-Forwarded-For` hop. A numeric port above 65535 in a checked `Forwarded` hop is invalid.
+
 ## Dynamic SpEL Keys (`keyExpression`)
 
 `@RateLimit` supports `keyExpression`, evaluated safely inside Spring's read-only `SimpleEvaluationContext` (`forReadOnlyDataBinding`):

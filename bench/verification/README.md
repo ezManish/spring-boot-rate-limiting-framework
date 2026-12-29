@@ -18,7 +18,7 @@ Use JDK 21, Docker with Redis 7, Python 3 with the `python` command, and Go 1.21
 
 ```bash
 mvn install
-mvn -f Test_TrafficControl/pom.xml -Dtrafficcontrol.version=1.0.0 -Dmaven.test.skip=true package
+mvn -f Test_TrafficControl/pom.xml -Dtrafficcontrol.version=1.0.1 -Dmaven.test.skip=true package
 export QA_JAR="$PWD/Test_TrafficControl/target/trafficcontrol-qa-backend-1.0.0.jar"
 export DRIVERS="$PWD/bench/verification"
 work=$(mktemp -d)
